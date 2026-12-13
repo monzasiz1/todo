@@ -40,13 +40,13 @@ npm run cap:sync       # baut Web-App + kopiert dist/ in android/app/.../public/
 
 ## API-URL für nativen Build
 
-Im Web läuft die App same-origin (`/api`). In der nativen App läuft die WebView von `capacitor://localhost` — `/api` zeigt ins Leere. Setze in einer **`.env.production.local`** (nicht committen!):
+Im Web läuft die App same-origin (`/api`). In der nativen App läuft die WebView von `capacitor://localhost` — `/api` zeigt ins Leere. Setze in einer **`.env.production.local`** (nicht committen!) oder in der CI:
 
 ```
 VITE_API_BASE_URL=https://deine-produktions-domain.de/api
 ```
 
-Das wird beim nächsten `vite build` in den nativen Bundle eingebaut.
+Für den iOS-Build ist `https://www.beequ.de/api` als Fallback hinterlegt, falls die Variable fehlt oder keine HTTPS-URL mit `/api` am Ende ist. Ein gültiger expliziter Wert überschreibt den Fallback.
 
 ## Was bereits konfiguriert ist
 
@@ -70,11 +70,15 @@ Das wird beim nächsten `vite build` in den nativen Bundle eingebaut.
 
 ```bash
 cd frontend
+npm install @capacitor/ios@^8.3.4
 npx cap add ios          # einmalig
-npm run cap:sync         # Build + Sync
+npm run build
+npx cap sync ios
 npx cap open ios         # öffnet Xcode
 
 # In Xcode:
 #   Signing & Capabilities → Team auswählen
 #   Product → Archive → App Store Connect Upload
 ```
+
+Vor der Einreichung bitte die [iOS-App-Store-Checkliste](./APP-STORE-IOS.md) abarbeiten. Insbesondere müssen die digitalen Pro-/Team-Abos in der iOS-App über StoreKit angeboten und serverseitig verifiziert werden; der aktuelle Stripe-Webcheckout ist dafür keine fertige iOS-Zahlungslösung.
