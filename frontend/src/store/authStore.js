@@ -8,6 +8,36 @@ const FRIENDS_CACHE_KEY = 'beequ_friends_cache_v1';
 const NOTIF_CACHE_KEY = 'beequ_notifications_cache_v1';
 const PROFILE_CACHE_KEY = 'beequ_profile_cache_v1';
 
+function readStoredUser() {
+  let raw;
+  try {
+    raw = localStorage.getItem('user');
+  } catch (error) {
+    console.warn('[authStore] Could not read cached user.', error);
+    return null;
+  }
+
+  if (!raw) return null;
+
+  try {
+    const user = JSON.parse(raw);
+    if (user === null) return null;
+    if (typeof user !== 'object' || Array.isArray(user)) {
+      throw new TypeError('Cached user is not an object.');
+    }
+    return user;
+  } catch (error) {
+    console.warn('[authStore] Invalid cached user; clearing local authentication state.', error);
+    try {
+      localStorage.removeItem('user');
+      localStorage.removeItem('token');
+    } catch (storageError) {
+      console.warn('[authStore] Could not clear invalid cached authentication state.', storageError);
+    }
+    return null;
+  }
+}
+
 async function detachCurrentPushSubscription(tokenOverride = null) {
   try {
     const token = tokenOverride || localStorage.getItem('token');
@@ -124,7 +154,7 @@ function clearLocalAppCaches() {
 }
 
 export const useAuthStore = create((set) => ({
-  user: JSON.parse(localStorage.getItem('user') || 'null'),
+  user: readStoredUser(),
   token: localStorage.getItem('token') || null,
   loading: false,
   error: null,
