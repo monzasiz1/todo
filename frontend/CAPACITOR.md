@@ -70,15 +70,11 @@ Für den iOS-Build ist `https://www.beequ.de/api` als Fallback hinterlegt, falls
 
 ```bash
 cd frontend
-npm install @capacitor/ios@^8.3.4
 npx cap add ios          # einmalig
-npm run build
-npx cap sync ios
+npm run cap:sync         # Build + Sync
 npx cap open ios         # öffnet Xcode
 
 # In Xcode:
 #   Signing & Capabilities → Team auswählen
 #   Product → Archive → App Store Connect Upload
 ```
-
-Vor der Einreichung bitte die [iOS-App-Store-Checkliste](./APP-STORE-IOS.md) abarbeiten. Insbesondere müssen die digitalen Pro-/Team-Abos in der iOS-App über StoreKit angeboten und serverseitig verifiziert werden; der aktuelle Stripe-Webcheckout ist dafür keine fertige iOS-Zahlungslösung.
