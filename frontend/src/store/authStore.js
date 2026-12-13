@@ -177,6 +177,20 @@ export const useAuthStore = create((set) => ({
         set({ loading: false });
         return { requires2FA: true };
       }
+      const hasValidSession = typeof data?.token === 'string'
+        && data.token.length > 0
+        && data.user
+        && typeof data.user === 'object'
+        && !Array.isArray(data.user);
+      if (!hasValidSession) {
+        const responseMessage = [data?.error, data?.message].find((message) => (
+          typeof message === 'string'
+          && message.trim()
+          && message.length <= 200
+          && !/<\/?[a-z][^>]*>/i.test(message)
+        ));
+        throw new Error(responseMessage || 'Der Login-Dienst hat keine gültige Antwort geliefert. Bitte prüfe die API-Konfiguration im iOS-Build.');
+      }
       localStorage.setItem('token', data.token);
       localStorage.setItem('user', JSON.stringify(data.user));
       set({ user: data.user, token: data.token, loading: false });
