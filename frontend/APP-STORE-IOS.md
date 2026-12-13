@@ -46,7 +46,8 @@ TestFlight hoch. Er reicht die App nicht automatisch zur App-Store-Prüfung ein.
 Vor dem ersten Build in Codemagic:
 
 1. Unter **Team integrations → Developer Portal** den App-Store-Connect-Key
-   einrichten und als Integration **BeeQu ASC** benennen.
+   einrichten. Der Integrationsname in Codemagic muss mit `app_store_connect`
+   in `codemagic.yaml` übereinstimmen (aktuell **BeeQuApp**).
 2. Unter **Code signing identities** eine passende Apple-Distribution-
    Signatur und ein App-Store-Provisioning-Profil für `com.beequ.app`
    bereitstellen. Alternativ die automatische Signierung über die eingerichtete
