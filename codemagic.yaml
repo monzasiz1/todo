@@ -21,6 +21,7 @@ workflows:
       - name: Build web app and sync Capacitor
         script: |
           cd frontend
+          export CAPACITOR_BUILD=true
           npm run build
           if [ ! -d ios ]; then
             npx cap add ios
