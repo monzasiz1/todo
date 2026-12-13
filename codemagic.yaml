@@ -40,6 +40,23 @@ workflows:
           xcode-project build-ipa \
             --project "frontend/ios/App/App.xcodeproj" \
             --scheme "App"
+      - name: Verify bundled web assets
+        script: |
+          IPA=$(find build/ios/ipa -type f -name '*.ipa' -print -quit)
+          if [ -z "$IPA" ]; then
+            echo "ERROR: No IPA was produced."
+            exit 1
+          fi
+          IPA_FILES=$(unzip -Z1 "$IPA")
+          if ! printf '%s\n' "$IPA_FILES" | grep -Eq '^Payload/[^/]+\.app/public/index\.html$'; then
+            echo "ERROR: The IPA is missing the bundled web entry point."
+            exit 1
+          fi
+          if ! printf '%s\n' "$IPA_FILES" | grep -Eq '^Payload/[^/]+\.app/public/assets/[^/]+$'; then
+            echo "ERROR: The IPA is missing its bundled web assets."
+            exit 1
+          fi
+          echo "Verified bundled web entry point and assets in the IPA."
     artifacts:
       - build/ios/ipa/*.ipa
       - build/ios/ipa/*.app.dSYM.zip

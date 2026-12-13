@@ -2,7 +2,8 @@
 
 ## Status im Repository
 
-- Die App nutzt Capacitor (`com.beequ.app` / `BeeQu`) und die vorhandene Konfiguration enthält bereits iOS-Hintergrund- und Insets-Einstellungen.
+- Die App nutzt Capacitor (`com.beequ.app` / `BeeQu`). iOS verwendet `contentInset: "never"`; die Oberfläche berücksichtigt die Safe Areas über CSS.
+- Die Store-App lädt ihre Web-Oberfläche aus dem IPA-Paket. `server.url` darf im Release-Build nicht auf die Website zeigen; die Web-App unter `beequ.de` bleibt davon unabhängig.
 - Das iOS-Projekt wird mit `@capacitor/ios` erst auf macOS über `npm run ios:add` erzeugt.
 - Die Preis-Seite startet den bestehenden Stripe-Checkout und das Stripe-Kundenportal. Pro und Team schalten digitale App-Funktionen frei. Diese Zahlungsstrecke darf nicht unverändert in einer iOS-App für Käufe digitaler Funktionen verwendet werden; dafür muss StoreKit / In-App Purchase integriert werden.
 - Eine Kontolöschung ist in der Profilseite vorhanden. Vor der Einreichung muss der Ablauf auch in der nativen App geprüft werden.
@@ -21,7 +22,7 @@
 Im Verzeichnis `frontend` ausführen:
 
 ```bash
-npm install @capacitor/ios@^8.3.4
+npm install @capacitor/ios@^8.5.0
 npm run ios:add
 npm run ios:sync
 npm run ios:open
@@ -41,7 +42,12 @@ Im Repository liegt eine `codemagic.yaml`. Nach dem Push auf GitHub und dem
 Aktualisieren der Konfiguration in Codemagic kann der Workflow **BeeQu iOS -
 TestFlight** gestartet werden. Er baut die Web-App, erzeugt/synchronisiert das
 Capacitor-iOS-Projekt auf macOS, signiert die App und lädt den Build zu
-TestFlight hoch. Er reicht die App nicht automatisch zur App-Store-Prüfung ein.
+TestFlight hoch. Für den iOS-Build setzt der Workflow `CAPACITOR_BUILD=true`,
+damit Vite relative Asset-Pfade in das lokale IPA-Bundle schreibt. Die API
+bleibt über `VITE_API_BASE_URL` erreichbar; die Website wird nicht ersetzt oder
+mit der Store-App gekoppelt. Vor dem Upload prüft der Workflow, ob das IPA den
+lokalen Web-Einstiegspunkt und die Assets tatsächlich enthält. Er reicht die App
+nicht automatisch zur App-Store-Prüfung ein.
 
 Vor dem ersten Build in Codemagic:
 
