@@ -1,10 +1,13 @@
-﻿// API-Basis:
-//  - Im Web (Vercel etc.) → relativer Pfad "/api" (Same-Origin).
-//  - In nativem Capacitor-Build → absolute Production-URL aus VITE_API_BASE_URL,
-//    weil die App von capacitor://localhost laeuft und "/api" sonst ins Leere
-//    zeigt. Setze die Variable in einer .env.production.local oder im Build-CI.
-const API_URL = (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL)
-  || '/api';
+﻿// Im nativen Bundle zeigt /api auf capacitor://localhost statt auf den API-Server.
+const configuredApiUrl = (import.meta.env?.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+const isBundledNativeBuild = import.meta.env?.BASE_URL === './';
+const hasValidNativeApiUrl = /^https:\/\/[^/]+\/api$/i.test(configuredApiUrl);
+if (isBundledNativeBuild && configuredApiUrl && !hasValidNativeApiUrl) {
+  console.warn('[api] Native VITE_API_BASE_URL must be HTTPS and end in /api; using the BeeQu production API.');
+}
+const API_URL = isBundledNativeBuild
+  ? (hasValidNativeApiUrl ? configuredApiUrl : 'https://www.beequ.de/api')
+  : (configuredApiUrl || '/api');
 
 import { enqueueRequest } from './offlineQueue';
 

@@ -60,8 +60,10 @@ Vor dem ersten Build in Codemagic:
    Developer-Portal-Integration verwenden.
 3. Die geheime Variablengruppe **beequ-ios-build** mit den Build-Variablen
    `VITE_API_BASE_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` und
-   `VITE_REVENUECAT_IOS_API_KEY` anlegen. `VITE_API_BASE_URL` muss die
-   erreichbare Produktions-API inklusive `/api` sein. Werte nicht in die
+   `VITE_REVENUECAT_IOS_API_KEY` anlegen. `VITE_API_BASE_URL` soll auf die
+   erreichbare HTTPS-Produktions-API inklusive `/api` zeigen; fehlt die
+   Variable oder ist sie ungültig, verwendet der native Build
+   `https://www.beequ.de/api` als Fallback. Geheime Werte nicht in die
    YAML-Datei oder ins Git-Repository schreiben.
 4. In App Store Connect zuerst den App-Eintrag mit der Bundle-ID
    `com.beequ.app` anlegen. In Codemagic die YAML-Konfiguration laden bzw.
