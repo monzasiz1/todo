@@ -25,6 +25,10 @@ workflows:
             npx cap add ios
           fi
           npx cap sync ios
+      - name: Install iOS CocoaPods
+        script: |
+          cd frontend/ios/App
+          pod install
       - name: Set app version and build number
         script: |
           VERSION=$(node -p "require('./frontend/package.json').version")
