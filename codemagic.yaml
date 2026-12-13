@@ -11,6 +11,7 @@ workflows:
         bundle_identifier: com.beequ.app
       groups:
         - beequ-ios-build
+      node: 22.0.0
       xcode: latest
     scripts:
       - name: Install frontend dependencies
