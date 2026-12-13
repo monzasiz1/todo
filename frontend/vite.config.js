@@ -64,6 +64,7 @@ function precacheManifestPlugin() {
 }
 
 export default defineConfig({
+  base: process.env.CAPACITOR_BUILD === 'true' ? './' : '/',
   plugins: [react(), precacheManifestPlugin()],
   server: {
     port: 5173,
