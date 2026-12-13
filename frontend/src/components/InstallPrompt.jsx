@@ -10,6 +10,12 @@ export default function InstallPrompt() {
   const [isInstalled, setIsInstalled] = useState(false);
 
   useEffect(() => {
+    const isNativeApp = typeof window !== 'undefined'
+      && !!window.Capacitor
+      && (typeof window.Capacitor.isNativePlatform !== 'function'
+        || window.Capacitor.isNativePlatform());
+    if (isNativeApp) return undefined;
+
     // Check if already installed
     if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
       setIsInstalled(true);
