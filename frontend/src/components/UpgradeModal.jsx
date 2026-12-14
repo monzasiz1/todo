@@ -1,12 +1,12 @@
 ﻿import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Check, Sparkles, Users, Zap } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { PLANS } from '../lib/plans';
 import { api } from '../utils/api';
 import { useAuthStore } from '../store/authStore';
 import { useBillingPlan } from '../hooks/useBillingPlan';
+import AppleSubscriptionNotice from './AppleSubscriptionNotice';
 import {
   getAppleEntitlementId,
   getApplePackages,
@@ -17,7 +17,6 @@ import {
 
 const PLAN_ICONS = { free: Zap, pro: Sparkles, team: Users };
 const APPLE_SUBSCRIPTIONS_URL = 'https://apps.apple.com/account/subscriptions';
-const APPLE_STANDARD_EULA_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
 const PLAN_HIGHLIGHTS = {
   free: ['Bis zu 30 Aufgaben', '2 eigene Kategorien', '1 eigene Gruppe · max. 3 Mitglieder', 'Budget mit max. 20 Einträgen', 'Nur 5 KI-Anfragen / Monat'],
   pro:  ['Unbegrenzte Aufgaben & Kategorien', '200 KI-Anfragen / Monat', 'Unbegrenztes Budget', '2 eigene Gruppen · bis 5 Mitglieder', 'Wiederkehrende Aufgaben', 'Kalender-Sync · Anhänge · Statistiken'],
@@ -344,25 +343,15 @@ export default function UpgradeModal({ onClose, feature, recommendPlan = 'pro' }
               >
                 {restoring ? 'Käufe werden wiederhergestellt…' : 'Käufe wiederherstellen'}
               </button>
-              <p className="upgrade-modal-footer">
-                Die Zahlung wird nach der Kaufbestätigung deinem Apple Account belastet. Das Abo verlängert
-                sich automatisch, sofern du es nicht mindestens 24 Stunden vor Ende des Abrechnungszeitraums
-                kündigst. Verwalten oder kündigen kannst du es in deinen Apple-Aboeinstellungen.
-                {' '}
-                <Link to="/datenschutz">Datenschutzerklärung</Link>
-                {' · '}
-                <Link to="/agb">AGB</Link>
-                {' · '}
-                <a href={APPLE_STANDARD_EULA_URL} target="_blank" rel="noreferrer">Apple Standard-EULA</a>
-              </p>
+              <AppleSubscriptionNotice />
             </>
           )}
 
-          <p className="upgrade-modal-footer">
-            {nativeIOS
-              ? 'Sichere Zahlung und Abo-Verwaltung über Apple.'
-              : 'Sichere Zahlung über Stripe · Jederzeit kündbar'}
-          </p>
+          {!nativeIOS && (
+            <p className="upgrade-modal-footer">
+              Sichere Zahlung über Stripe · Jederzeit kündbar
+            </p>
+          )}
         </motion.div>
       </motion.div>
     </AnimatePresence>,

@@ -1,10 +1,11 @@
 import { useState, useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Check, ArrowLeft, Sparkles, Settings, Leaf, TreeDeciduous, Wind, Infinity as InfinityIcon, Wallet, Repeat, Paperclip } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { PLANS } from '../lib/plans';
 import { usePlan } from '../hooks/usePlan';
 import { useBillingPlan } from '../hooks/useBillingPlan';
+import AppleSubscriptionNotice from '../components/AppleSubscriptionNotice';
 import { api } from '../utils/api';
 import { useAuthStore } from '../store/authStore';
 import {
@@ -17,7 +18,6 @@ import {
 
 const PLAN_COLORS = { free: '#8E8E93', pro: '#007AFF', team: '#5856D6' };
 const APPLE_SUBSCRIPTIONS_URL = 'https://apps.apple.com/account/subscriptions';
-const APPLE_STANDARD_EULA_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
 
 const PLAN_BANNERS = {
   free:  { gradient: 'linear-gradient(135deg, #E5E5EA 0%, #D1D1D6 100%)', icon: '✓', iconBg: '#fff', iconColor: '#34C759', textColor: '#1c1c1e', subColor: '#6e6e73', pattern: 'dots' },
@@ -489,23 +489,7 @@ export default function PricingPage() {
       )}
 
       {nativeIOS && (
-        <div className="pricing-provider-note" role="note">
-          <p>
-            Die Zahlung wird nach der Kaufbestätigung deinem Apple Account belastet. Das Abo verlängert
-            sich automatisch, sofern du es nicht mindestens 24 Stunden vor Ende des Abrechnungszeitraums
-            kündigst. Die Verlängerung wird innerhalb von 24 Stunden vor Ablauf berechnet. Verwalten oder
-            kündigen kannst du es in deinen Apple-Aboeinstellungen.
-          </p>
-          <p>
-            <Link to="/datenschutz">Datenschutzerklärung</Link>
-            {' · '}
-            <Link to="/agb">AGB</Link>
-            {' · '}
-            <a href={APPLE_STANDARD_EULA_URL} target="_blank" rel="noreferrer">
-              Apple Standard-EULA
-            </a>
-          </p>
-        </div>
+        <AppleSubscriptionNotice />
       )}
 
       {!nativeIOS && (
@@ -590,11 +574,11 @@ export default function PricingPage() {
         </motion.div>
       )}
 
-      <p className="pricing-disclaimer">
-        {nativeIOS
-          ? 'Zahlung und Aboverwaltung über deinen Apple Account. Abos verlängern sich automatisch, sofern sie nicht mindestens 24 Stunden vor Ablauf gekündigt werden.'
-          : 'Sichere Zahlung über Stripe · Alle Preise inkl. MwSt. · Jederzeit kündbar.'}
-      </p>
+      {!nativeIOS && (
+        <p className="pricing-disclaimer">
+          Sichere Zahlung über Stripe · Alle Preise inkl. MwSt. · Jederzeit kündbar.
+        </p>
+      )}
     </div>
   );
 }
