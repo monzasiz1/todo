@@ -31,6 +31,7 @@
 
 const { getPool } = require('./_lib/db');
 const { verifyToken, cors } = require('./_lib/auth');
+const crypto = require('crypto');
 
 // Lazily konstruieren, damit Builds ohne ENV-Variablen nicht crashen.
 let stripeClient = null;
@@ -77,6 +78,8 @@ async function ensureSchema(pool) {
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_updated_at TIMESTAMPTZ`);
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_comp BOOLEAN NOT NULL DEFAULT FALSE`);
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_cancel_at_period_end BOOLEAN NOT NULL DEFAULT FALSE`);
+  await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_source TEXT`);
+  await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS apple_product_id TEXT`);
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_users_stripe_customer ON users(stripe_customer_id)`);
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_users_stripe_sub      ON users(stripe_subscription_id)`);
   schemaReady = true;
@@ -152,10 +155,13 @@ async function applySubscriptionToUser(pool, subscription) {
              plan_interval = NULL,
              plan_expires_at = $2,
              plan_cancel_at_period_end = FALSE,
+             subscription_source = 'stripe',
+             apple_product_id = NULL,
              stripe_subscription_id = $3,
              plan_updated_at = NOW()
        WHERE stripe_customer_id = $1
-         AND COALESCE(plan_comp, FALSE) = FALSE`,
+         AND COALESCE(plan_comp, FALSE) = FALSE
+         AND COALESCE(subscription_source, 'stripe') <> 'apple'`,
       [customerId, periodEnd, subscription.id || null]
     );
     return;
@@ -167,10 +173,13 @@ async function applySubscriptionToUser(pool, subscription) {
            plan_interval = $3,
            plan_expires_at = $4,
            plan_cancel_at_period_end = $5,
+           subscription_source = 'stripe',
+           apple_product_id = NULL,
            stripe_subscription_id = $6,
            plan_updated_at = NOW()
      WHERE stripe_customer_id = $1
-       AND COALESCE(plan_comp, FALSE) = FALSE`,
+       AND COALESCE(plan_comp, FALSE) = FALSE
+       AND COALESCE(subscription_source, 'stripe') <> 'apple'`,
     [customerId, mapped.plan, mapped.interval, periodEnd, cancelAtPeriodEnd, subscription.id]
   );
 }
@@ -186,6 +195,10 @@ module.exports = async function handler(req, res) {
     if (req.method !== 'POST') return res.status(405).end();
     return handleWebhook(req, res);
   }
+  if (action === 'apple-webhook') {
+    if (req.method !== 'POST') return res.status(405).end();
+    return handleRevenueCatWebhook(req, res);
+  }
 
   cors(res);
   if (req.method === 'OPTIONS') return res.status(200).end();
@@ -193,10 +206,12 @@ module.exports = async function handler(req, res) {
   try {
     if (req.method === 'POST' && action === 'checkout')  return await handleCheckout(req, res);
     if (req.method === 'POST' && action === 'portal')    return await handlePortal(req, res);
+    if (req.method === 'POST' && action === 'apple-eligibility') return await handleAppleEligibility(req, res);
+    if (req.method === 'POST' && action === 'apple-verify') return await handleAppleVerify(req, res);
     if (req.method === 'GET'  && action === 'session')   return await handleSession(req, res);
   } catch (err) {
     console.error('[billing] Fehler:', err);
-    return res.status(500).json({ error: err.message || 'Interner Fehler' });
+    return res.status(err.status || 500).json({ error: err.message || 'Interner Fehler' });
   }
 
   return res.status(404).json({ error: 'Nicht gefunden' });
@@ -238,7 +253,7 @@ async function handleCheckout(req, res) {
   // Checkout starten (sonst zwei parallele Subscriptions). Plan-Wechsel
   // (hoch/runter) laufen über das Customer-Portal mit Proration.
   const subRow = await pool.query(
-    `SELECT plan, stripe_subscription_id FROM users WHERE id = $1`,
+    `SELECT plan, stripe_subscription_id, subscription_source FROM users WHERE id = $1`,
     [user.id]
   );
   const cur = subRow.rows[0] || {};
@@ -249,6 +264,12 @@ async function handleCheckout(req, res) {
       error: 'Du hast bereits ein aktives Abo. Bitte wechsle deinen Plan über „Abo verwalten".',
       code: 'subscription_exists',
       use_portal: true,
+    });
+  }
+  if (cur.subscription_source === 'apple' && (cur.plan === 'pro' || cur.plan === 'team')) {
+    return res.status(409).json({
+      error: 'Dein Abo wird über Apple verwaltet. Bitte ändere oder kündige es in deinen Apple-Aboeinstellungen.',
+      code: 'apple_subscription_exists',
     });
   }
 
@@ -283,6 +304,17 @@ async function handlePortal(req, res) {
 
   const pool = getPool();
   await ensureSchema(pool);
+  const { rows } = await pool.query(
+    'SELECT plan, subscription_source FROM users WHERE id = $1',
+    [user.id]
+  );
+  const current = rows[0] || {};
+  if (current.subscription_source === 'apple' && (current.plan === 'pro' || current.plan === 'team')) {
+    return res.status(409).json({
+      error: 'Dein Abo wird über Apple verwaltet. Bitte ändere oder kündige es in deinen Apple-Aboeinstellungen.',
+      code: 'apple_subscription_exists',
+    });
+  }
   const customerId = await ensureCustomer(pool, user);
 
   const stripe = getStripe();
@@ -292,6 +324,58 @@ async function handlePortal(req, res) {
     return_url: `${base}/app/profile`,
   });
   return res.json({ url: session.url });
+}
+
+async function handleAppleEligibility(req, res) {
+  const user = verifyToken(req);
+  if (!user) return res.status(401).json({ error: 'Nicht autorisiert' });
+
+  const pool = getPool();
+  await ensureSchema(pool);
+  const { rows } = await pool.query(
+    `SELECT plan, plan_comp, stripe_subscription_id, subscription_source
+       FROM users WHERE id = $1`,
+    [user.id]
+  );
+  const account = rows[0];
+  if (!account) return res.status(404).json({ error: 'Nutzer nicht gefunden' });
+
+  if (account.plan_comp) {
+    return res.status(409).json({
+      error: 'Dein Plan ist bereits freigeschaltet.',
+      code: 'plan_already_active',
+    });
+  }
+  if (account.plan === 'pro' || account.plan === 'team') {
+    return res.status(409).json({
+      error: account.subscription_source === 'apple'
+        ? 'Für dieses Konto ist bereits ein Apple-Abo aktiv.'
+        : 'Für dieses Konto ist bereits ein Abo aktiv. Bitte kündige oder ändere es zuerst über den bisherigen Zahlungsanbieter.',
+      code: 'subscription_exists',
+    });
+  }
+
+  if (account.stripe_subscription_id && account.subscription_source !== 'apple') {
+    let subscription;
+    try {
+      subscription = await getStripe().subscriptions.retrieve(account.stripe_subscription_id);
+    } catch (error) {
+      console.error('[billing] Stripe-Abo vor Apple-Kauf konnte nicht geprüft werden:', error);
+      return res.status(503).json({
+        error: 'Das bestehende Abo konnte nicht sicher geprüft werden. Bitte versuche es später erneut.',
+        code: 'subscription_check_unavailable',
+      });
+    }
+
+    if (['active', 'trialing', 'past_due', 'unpaid', 'incomplete', 'paused'].includes(subscription.status)) {
+      return res.status(409).json({
+        error: 'Für dieses Konto besteht noch ein Stripe-Abo. Bitte verwalte oder beende es zuerst, bevor du ein Apple-Abo startest.',
+        code: 'subscription_exists',
+      });
+    }
+  }
+
+  return res.json({ allowed: true });
 }
 
 // ── /session ───────────────────────────────────────────────────────────────
@@ -323,6 +407,193 @@ async function handleSession(req, res) {
       ? new Date(sub.current_period_end * 1000)
       : null,
   });
+}
+
+async function fetchRevenueCatSubscriber(appUserId) {
+  const apiKey = process.env.REVENUECAT_SECRET_API_KEY;
+  if (!apiKey) {
+    const error = new Error('REVENUECAT_SECRET_API_KEY ist nicht konfiguriert');
+    error.status = 503;
+    throw error;
+  }
+
+  const response = await fetch(
+    `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(String(appUserId))}`,
+    { headers: { Authorization: `Bearer ${apiKey}` } }
+  );
+  if (!response.ok) {
+    const error = new Error(`RevenueCat-Abo konnte nicht geprüft werden (${response.status})`);
+    error.status = response.status === 401 || response.status === 403 ? 502 : 503;
+    throw error;
+  }
+  return response.json();
+}
+
+function activeAppleEntitlement(subscriber, entitlementId) {
+  const entitlement = subscriber?.entitlements?.[entitlementId];
+  if (!entitlement || !entitlement.product_identifier) return null;
+
+  const subscription = subscriber.subscriptions?.[entitlement.product_identifier];
+  if (!subscription || !['app_store', 'mac_app_store'].includes(subscription.store)) return null;
+
+  const expiresAt = entitlement.expires_date
+    ? new Date(entitlement.expires_date)
+    : null;
+  const gracePeriodEndsAt = entitlement.grace_period_expires_date
+    ? new Date(entitlement.grace_period_expires_date)
+    : null;
+  const effectiveEnd = gracePeriodEndsAt
+    && (!expiresAt || gracePeriodEndsAt > expiresAt)
+    ? gracePeriodEndsAt
+    : expiresAt;
+  if (effectiveEnd && (!Number.isFinite(effectiveEnd.getTime()) || effectiveEnd.getTime() <= Date.now())) {
+    return null;
+  }
+
+  return {
+    productId: entitlement.product_identifier,
+    expiresAt: effectiveEnd,
+    cancelAtPeriodEnd: Boolean(subscription.unsubscribe_detected_at),
+  };
+}
+
+async function syncAppleSubscription(pool, userId) {
+  const proEntitlementId = process.env.REVENUECAT_PRO_ENTITLEMENT || 'pro';
+  const teamEntitlementId = process.env.REVENUECAT_TEAM_ENTITLEMENT || 'team';
+  if (proEntitlementId === teamEntitlementId) {
+    const error = new Error('RevenueCat Pro- und Team-Entitlements müssen unterschiedlich sein');
+    error.status = 503;
+    throw error;
+  }
+
+  const response = await fetchRevenueCatSubscriber(userId);
+  const subscriber = response?.subscriber;
+  if (!subscriber || typeof subscriber !== 'object') {
+    const error = new Error('RevenueCat hat keinen gültigen Abostatus zurückgegeben');
+    error.status = 502;
+    throw error;
+  }
+
+  const teamSubscription = activeAppleEntitlement(subscriber, teamEntitlementId);
+  const proSubscription = activeAppleEntitlement(subscriber, proEntitlementId);
+  const active = teamSubscription
+    ? { plan: 'team', ...teamSubscription }
+    : proSubscription
+      ? { plan: 'pro', ...proSubscription }
+      : null;
+
+  const { rows } = await pool.query(
+    `SELECT plan, plan_comp, plan_expires_at, plan_cancel_at_period_end,
+            stripe_subscription_id, subscription_source
+       FROM users WHERE id = $1`,
+    [userId]
+  );
+  const user = rows[0];
+  if (!user) {
+    const error = new Error('Nutzer nicht gefunden');
+    error.status = 404;
+    throw error;
+  }
+  if (user.plan_comp) return { plan: user.plan, expires_at: user.plan_expires_at };
+
+  const hasStripePlan = user.subscription_source !== 'apple'
+    && Boolean(user.stripe_subscription_id)
+    && (user.plan === 'pro' || user.plan === 'team');
+  if (active && hasStripePlan) {
+    const error = new Error('Für dieses Konto ist bereits ein aktives Abo vorhanden.');
+    error.status = 409;
+    throw error;
+  }
+
+  if (!active && user.subscription_source !== 'apple') {
+    return { plan: user.plan || 'free', expires_at: user.plan_expires_at };
+  }
+
+  const interval = active
+    ? (/year|annual/i.test(active.productId) ? 'year' : 'month')
+    : null;
+  await pool.query(
+    `UPDATE users
+        SET plan = $2,
+            plan_interval = $3,
+            plan_expires_at = $4,
+            plan_cancel_at_period_end = $5,
+            subscription_source = $6,
+            apple_product_id = $7,
+            plan_updated_at = NOW()
+      WHERE id = $1
+        AND COALESCE(plan_comp, FALSE) = FALSE`,
+    [
+      userId,
+      active?.plan || 'free',
+      interval,
+      active?.expiresAt || user.plan_expires_at,
+      active?.cancelAtPeriodEnd || false,
+      active ? 'apple' : null,
+      active?.productId || null,
+    ]
+  );
+
+  return {
+    plan: active?.plan || 'free',
+    expires_at: active?.expiresAt || user.plan_expires_at,
+  };
+}
+
+async function handleAppleVerify(req, res) {
+  const user = verifyToken(req);
+  if (!user) return res.status(401).json({ error: 'Nicht autorisiert' });
+  const pool = getPool();
+  await ensureSchema(pool);
+  const result = await syncAppleSubscription(pool, user.id);
+  return res.json(result);
+}
+
+async function handleRevenueCatWebhook(req, res) {
+  const expectedToken = process.env.REVENUECAT_WEBHOOK_AUTH_TOKEN;
+  const providedToken = req.headers.authorization || '';
+  if (!expectedToken) {
+    console.error('[billing] REVENUECAT_WEBHOOK_AUTH_TOKEN ist nicht konfiguriert');
+    return res.status(503).json({ error: 'Webhook ist nicht konfiguriert' });
+  }
+  const expectedHeader = `Bearer ${expectedToken}`;
+  const expectedBuffer = Buffer.from(expectedHeader);
+  const providedBuffer = Buffer.from(providedToken);
+  if (expectedBuffer.length !== providedBuffer.length
+      || !crypto.timingSafeEqual(expectedBuffer, providedBuffer)) {
+    return res.status(401).json({ error: 'Nicht autorisiert' });
+  }
+
+  let payload;
+  try {
+    const raw = await readRawBody(req);
+    payload = raw.length ? JSON.parse(raw.toString('utf8')) : null;
+  } catch (error) {
+    return res.status(400).json({ error: `Webhook-Body ungültig: ${error.message}` });
+  }
+
+  const event = payload?.event;
+  const candidateIds = [
+    event?.app_user_id,
+    event?.original_app_user_id,
+    ...(Array.isArray(event?.aliases) ? event.aliases : []),
+  ];
+  const appUserId = candidateIds.find((candidate) => /^\d+$/.test(String(candidate || '')));
+  if (!appUserId) return res.status(400).json({ error: 'Kein verknüpfter App-User im Webhook' });
+
+  try {
+    const pool = getPool();
+    await ensureSchema(pool);
+    await syncAppleSubscription(pool, appUserId);
+    return res.json({ received: true });
+  } catch (error) {
+    if (error.status === 409) {
+      console.error('[billing] RevenueCat-Abo konnte wegen bestehendem Stripe-Abo nicht synchronisiert werden');
+      return res.json({ received: true, ignored: true });
+    }
+    console.error('[billing] RevenueCat-Webhook fehlgeschlagen:', error);
+    return res.status(error.status || 500).json({ error: error.message || 'Interner Fehler' });
+  }
 }
 
 // ── /webhook ───────────────────────────────────────────────────────────────

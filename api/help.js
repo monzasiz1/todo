@@ -89,8 +89,8 @@ Oben rechts: Glocke (Benachrichtigungen). Unten rechts: Hilfe-Button (dieser Cha
 ═══ 13. PLÄNE & ABRECHNUNG ═══
 - Free (0 €): 30 Aufgaben, 2 Kategorien, 5 KI-Anfragen/Monat, 1 Gruppe (3 Mitglieder), 10 Notizen, 20 Budget-Einträge.
 - Pro (2,99 €/Monat oder 29,99 €/Jahr): unbegrenzte Aufgaben/Kategorien/Notizen/Budget, 200 KI-Anfragen, 2 Gruppen (5 Mitglieder), wiederkehrende Aufgaben, Anhänge, Kalender-Sync, Statistiken.
-- Team (9,99 €/Monat/Nutzer oder 99,99 €/Jahr): alles aus Pro + Team-Chat, Rollen & Rechte, unbegrenzte Gruppen/Mitglieder, 1000 KI-Anfragen, Prioritäts-Support.
-- Upgrade: Profil → Pläne/Preise. Zahlung sicher über Stripe, jederzeit kündbar. 1 % jedes Abos geht an Stripe Climate (CO₂-Entfernung).
+- Team (9,99 €/Monat oder 99,99 €/Jahr): Ein Team-Abo des Gruppeninhabers schaltet Team-Funktionen für eingeladene Mitglieder frei; persönliche Pro-Funktionen brauchen weiterhin einen eigenen Pro-Plan. Enthält alles aus Pro + Team-Chat, Rollen & Rechte, unbegrenzte Gruppen/Mitglieder, 1000 KI-Anfragen und Prioritäts-Support.
+- Upgrade: Profil → Pläne/Preise. Auf der Website wird über Stripe bezahlt, in der nativen iOS-App über Apple In-App Purchase. Abos können nur beim jeweiligen Zahlungsanbieter verwaltet und gekündigt werden.
 - Erreicht man ein Limit, erscheint ein Upgrade-Hinweis — bestehende Daten bleiben immer erhalten.
 
 ═══ 14. APPS & PLATTFORMEN ═══

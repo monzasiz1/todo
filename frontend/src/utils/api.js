@@ -831,6 +831,12 @@ export const api = {
   getCheckoutSession: (sessionId) =>
     request(`/billing/session?id=${encodeURIComponent(sessionId)}`),
 
+  checkAppleSubscriptionEligibility: () =>
+    request('/billing/apple-eligibility', { method: 'POST' }),
+
+  verifyAppleSubscription: () =>
+    request('/billing/apple-verify', { method: 'POST' }),
+
   // Comments
   getComments: (taskId) =>
     request(`/comments?taskId=${taskId}`),
@@ -1060,4 +1066,3 @@ export const api = {
       body: JSON.stringify({ action: 'clear' }),
     }),
 };
-
