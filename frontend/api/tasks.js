@@ -2,6 +2,7 @@ const { getPool } = require('./_lib/db');
 const { verifyToken, cors } = require('./_lib/auth');
 const { cacheManager } = require('./_lib/cache');
 const { sendPushToUser } = require('./_lib/pushService');
+const { broadcast: realtimeBroadcast } = require('./_lib/realtimeBroadcast');
 
 const REMINDER_GRACE_WINDOW = '6 hours';
 const EVENT_REMINDER_OFFSET = '5 hours';
@@ -74,20 +75,21 @@ function addDaysYMD(ymd, days) {
   return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() };
 }
 
-function addMonthsYMD(ymd, months) {
+function addMonthsYMD(ymd, months, preferredDay = ymd.d) {
   let y = ymd.y;
   let m = ymd.m + (Number(months) || 0);
   while (m > 12) { m -= 12; y += 1; }
   while (m < 1)  { m += 12; y -= 1; }
-  const d = Math.min(ymd.d, daysInMonth(y, m));
+  const d = Math.min(preferredDay, daysInMonth(y, m));
   return { y, m, d };
 }
 
-function calcNextDate(currentDate, rule, interval) {
+function calcNextDate(currentDate, rule, interval, anchorDate = currentDate) {
   if (!currentDate || !rule) return null;
   const i = Math.max(1, Number(interval) || 1);
   const ymd = parseYMD(currentDate);
   if (!ymd) return null;
+  const anchorYmd = parseYMD(anchorDate) || ymd;
 
   switch (rule) {
     case 'daily': {
@@ -103,13 +105,13 @@ function calcNextDate(currentDate, rule, interval) {
       return formatYMD(r.y, r.m, r.d);
     }
     case 'monthly': {
-      const r = addMonthsYMD(ymd, i);
+      const r = addMonthsYMD(ymd, i, anchorYmd.d);
       return formatYMD(r.y, r.m, r.d);
     }
     case 'yearly': {
       const y = ymd.y + i;
-      const d = Math.min(ymd.d, daysInMonth(y, ymd.m));
-      return formatYMD(y, ymd.m, d);
+      const d = Math.min(anchorYmd.d, daysInMonth(y, anchorYmd.m));
+      return formatYMD(y, anchorYmd.m, d);
     }
     case 'weekdays': {
       let cur = addDaysYMD(ymd, 1);
@@ -184,7 +186,7 @@ function expandRecurringTemplate(template, rangeStart, rangeEnd) {
 
     const interval = Math.max(1, Number(template.recurrence_interval) || 1);
 
-    let cursor = calcNextDate(templateDate, template.recurrence_rule, interval);
+    let cursor = calcNextDate(templateDate, template.recurrence_rule, interval, templateDate);
     if (!cursor) {
       console.warn(`[expandRecurringTemplate] template ${template.id}: calcNextDate liefert null`,
         { rule: template.recurrence_rule, interval, templateDate });
@@ -193,7 +195,7 @@ function expandRecurringTemplate(template, rangeStart, rangeEnd) {
 
     let guard = 0;
     while (cursor < startStr && guard < 10000) {
-      const next = calcNextDate(cursor, template.recurrence_rule, interval);
+      const next = calcNextDate(cursor, template.recurrence_rule, interval, templateDate);
       if (!next || next <= cursor) break;
       cursor = next;
       guard++;
@@ -221,7 +223,7 @@ function expandRecurringTemplate(template, rangeStart, rangeEnd) {
           recurrence_parent_id: template.id,
         });
       }
-      const next = calcNextDate(cursor, template.recurrence_rule, interval);
+      const next = calcNextDate(cursor, template.recurrence_rule, interval, templateDate);
       if (!next || next <= cursor) break;
       cursor = next;
       guard++;
@@ -346,10 +348,25 @@ function mergeWithVirtual(concreteTasks, templates, rangeStart, rangeEnd, dismis
   // ausgeblendete Instanz wieder rein-rendern, weil die konkrete Reihe
   // vom dismissalFilter aus concreteTasks gefiltert wurde).
   const concreteKeys = new Set();
+  const seenConcreteKeys = new Set();
+  const uniqueConcreteTasks = [];
+  const excludedKeys = dismissedKeys instanceof Set ? dismissedKeys : new Set();
 
   for (const t of concreteTasks) {
+    if (!t) continue;
+    const dateStr = toIsoDateStr(t.date) || 'null';
+    const seriesDateKey = t.recurrence_parent_id
+      ? `${t.recurrence_parent_id}:${dateStr}`
+      : null;
+    if (seriesDateKey && excludedKeys.has(seriesDateKey)) continue;
+    const occurrenceKey = t.recurrence_parent_id
+      ? `series:${t.recurrence_parent_id}:${dateStr}`
+      : `task:${t.id}`;
+    if (seenConcreteKeys.has(occurrenceKey)) continue;
+    seenConcreteKeys.add(occurrenceKey);
+    uniqueConcreteTasks.push(t);
+
     if (t && t.recurrence_parent_id) {
-      const dateStr = toIsoDateStr(t.date) || 'null';
       concreteKeys.add(`${t.recurrence_parent_id}:${dateStr}`);
     }
   }
@@ -384,11 +401,24 @@ function mergeWithVirtual(concreteTasks, templates, rangeStart, rangeEnd, dismis
     }
   }
 
-  return [...concreteTasks, ...virtual].sort((a, b) => {
+  return [...uniqueConcreteTasks, ...virtual].sort((a, b) => {
     const da = toIsoDateStr(a && a.date ? a.date : '') || '';
     const db = toIsoDateStr(b && b.date ? b.date : '') || '';
     return da < db ? -1 : da > db ? 1 : 0;
   });
+}
+
+function hidePersonalCategoryFromNonOwner(row, isExplicitNonOwner) {
+  // Friend-share must not leak the owner's private category or color.
+  // Group categories stay on group_category_* and are unchanged here.
+  if (!row || !isExplicitNonOwner || !['shared', 'selected_users'].includes(row.visibility)) return row;
+  return {
+    ...row,
+    category_id: null,
+    category_name: null,
+    category_color: null,
+    category_icon: null,
+  };
 }
 
 function normalizeTaskRow(row) {
@@ -399,7 +429,7 @@ function normalizeTaskRow(row) {
     ? (!(row.group_id && row.visibility === 'selected_users') || row.is_owner === true)
     : row.can_see_private_share_info === true;
 
-  return {
+  return hidePersonalCategoryFromNonOwner({
     ...row,
     teams_join_url: row.teams_join_url || null,
     teams_meeting_id: row.teams_meeting_id || null,
@@ -432,7 +462,7 @@ function normalizeTaskRow(row) {
     can_edit: row.can_edit === undefined || row.can_edit === null
       ? (row.is_owner === true)
       : row.can_edit === true,
-  };
+  }, row.is_owner === false);
 }
 
 function normalizeTaskRows(rows) {
@@ -441,7 +471,7 @@ function normalizeTaskRows(rows) {
 
 function buildDashboardCacheKey(userId, completedFilter, limit, horizonDays, completedLookbackDays) {
   const completedScope = completedFilter === null ? 'all' : String(completedFilter);
-  return `dashboard:v2:user:${userId}:${completedScope}:${limit}:h${horizonDays}:c${completedLookbackDays}`;
+  return `dashboard:v3:user:${userId}:${completedScope}:${limit}:h${horizonDays}:c${completedLookbackDays}`;
 }
 
 function buildDashboardOrderByClause() {
@@ -589,6 +619,62 @@ const COLLAB_CACHE_TTL_MS = 5 * 60 * 1000;
 
 let dismissalsEnabledCache = null;
 let dismissalsEnabledCacheAt = 0;
+let recurrenceExceptionsSchemaReady = false;
+
+async function ensureRecurrenceExceptionsSchema(pool) {
+  if (recurrenceExceptionsSchemaReady) return;
+  await pool.query(`CREATE TABLE IF NOT EXISTS task_recurrence_exceptions (
+    recurrence_parent_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    occurrence_date DATE NOT NULL,
+    deleted_by INTEGER NOT NULL REFERENCES users(id),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (recurrence_parent_id, occurrence_date)
+  )`);
+  recurrenceExceptionsSchemaReady = true;
+}
+
+async function getRecurrenceExceptionKeys(pool, parentIds) {
+  const ids = [...new Set((parentIds || []).map(Number).filter(Number.isSafeInteger))];
+  if (!ids.length) return new Set();
+  await ensureRecurrenceExceptionsSchema(pool);
+  const result = await pool.query(
+    `SELECT recurrence_parent_id, occurrence_date
+       FROM task_recurrence_exceptions
+      WHERE recurrence_parent_id = ANY($1::int[])`,
+    [ids]
+  );
+  return new Set(result.rows.map((row) => `${row.recurrence_parent_id}:${toIsoDateStr(row.occurrence_date)}`));
+}
+
+async function notifyRecurringOccurrenceDeleted(pool, parentId, ownerId) {
+  const recipients = await pool.query(
+    `SELECT DISTINCT user_id FROM (
+       SELECT $2::int AS user_id
+       UNION ALL
+       SELECT tp.user_id FROM task_permissions tp
+        WHERE tp.task_id = $1 AND tp.can_view = true
+       UNION ALL
+       SELECT CASE WHEN f.user_id = $2 THEN f.friend_id ELSE f.user_id END AS user_id
+         FROM friends f
+        WHERE f.status = 'accepted'
+          AND ($2 = f.user_id OR $2 = f.friend_id)
+          AND EXISTS (SELECT 1 FROM tasks t WHERE t.id = $1 AND t.visibility = 'shared')
+       UNION ALL
+       SELECT gm.user_id
+         FROM group_tasks gt
+         JOIN group_members gm ON gm.group_id = gt.group_id
+        WHERE gt.task_id = $1
+     ) visible_users
+     WHERE user_id IS NOT NULL`,
+    [parentId, ownerId]
+  );
+  await Promise.all((recipients.rows || []).map(async ({ user_id: recipientId }) => {
+    await cacheManager.invalidateByEvent(String(recipientId), 'task_deleted').catch(() => {});
+    await realtimeBroadcast(`rt-tasks-${recipientId}`, 'task_changed', { change: 'recurrence_occurrence_deleted' }).catch((err) => {
+      console.error('[tasks] recurrence delete broadcast failed:', err.message);
+    });
+  }));
+}
 
 async function getDismissalsEnabled(pool) {
   const now = Date.now();
@@ -879,6 +965,17 @@ module.exports = async function handler(req, res) {
         } catch { /* ignore */ }
       }
 
+      const recurrenceParentIds = [
+        ...(concreteResult.rows || []).map((row) => row.recurrence_parent_id),
+        ...(templateResult.rows || []).map((row) => row.id),
+      ].filter(Boolean);
+      try {
+        const exceptionKeys = await getRecurrenceExceptionKeys(pool, recurrenceParentIds);
+        for (const key of exceptionKeys) dismissedKeys.add(key);
+      } catch (exceptionError) {
+        console.error('[TASKS-RANGE] Recurrence exceptions could not be loaded:', exceptionError.message);
+      }
+
       // 3. Merge concrete + virtual, deduplicating overrides
       const merged = normalizeTaskRows(mergeWithVirtual(
         concreteResult.rows || [],
@@ -928,7 +1025,8 @@ module.exports = async function handler(req, res) {
       // Try with collaboration visibility first
       try {
         result = await pool.query(
-          `SELECT t.id, t.user_id, t.title, t.time, t.reminder_at, t.completed,
+            `SELECT t.id, t.user_id, t.visibility, t.title, t.time, t.reminder_at, t.completed,
+              (t.user_id = $1) AS is_owner,
                   CASE
                     WHEN t.type = 'event' AND t.date IS NOT NULL
                       THEN ${EVENT_DUE_AT_SQL}
@@ -1306,7 +1404,12 @@ module.exports = async function handler(req, res) {
         if (hasTime) addSet('time', time);
         if (hasTimeEnd) addSet('time_end', time_end || null);
         if (hasPriority) addSet('priority', priority);
-        if (hasCategoryId) addSet('category_id', category_id);
+        if (hasCategoryId) {
+          const ownerCheck = await pool.query('SELECT user_id FROM tasks WHERE id = $1 LIMIT 1', [taskId]);
+          if (Number(ownerCheck.rows[0]?.user_id) === Number(user.id)) {
+            addSet('category_id', category_id);
+          }
+        }
         if (hasReminderAt) addSet('reminder_at', reminder_at);
         if (hasRecurrenceRule) addSet('recurrence_rule', recurrence_rule || null);
         if (hasRecurrenceInterval) addSet('recurrence_interval', recurrence_interval || 1);
@@ -1441,9 +1544,49 @@ module.exports = async function handler(req, res) {
       let resolvedRawId = rawId;
       const virtual = parseVirtualId(rawId);
       if (virtual) {
+        if (mode === 'full') {
+          const parentId = Number(virtual.parentId);
+          if (!Number.isSafeInteger(parentId) || parentId <= 0) {
+            return res.status(400).json({ error: 'Ungültige Serien-ID' });
+          }
+          const parentResult = await pool.query(
+            'SELECT id, user_id FROM tasks WHERE id = $1 LIMIT 1',
+            [parentId]
+          );
+          const parent = parentResult.rows[0];
+          if (!parent) return res.status(404).json({ error: 'Serie nicht gefunden' });
+
+          const isOwner = Number(parent.user_id) === Number(user.id);
+          let isGroupAdmin = false;
+          if (!isOwner) {
+            const adminCheck = await pool.query(
+              `SELECT 1 FROM group_tasks gt
+                 JOIN group_members gm ON gm.group_id = gt.group_id
+                WHERE gt.task_id = $1 AND gm.user_id = $2 AND gm.role IN ('owner','admin')
+                LIMIT 1`,
+              [parentId, user.id]
+            );
+            isGroupAdmin = adminCheck.rowCount > 0;
+          }
+          if (!isOwner && !isGroupAdmin) {
+            return res.status(403).json({ error: 'Nur der Ersteller oder ein Gruppen-Admin kann dieses Vorkommen für alle löschen' });
+          }
+          const editCheck = await canEditGroupTask(pool, parentId, user.id);
+          if (!editCheck.allowed) return res.status(403).json({ error: editCheck.message || 'Keine Berechtigung' });
+
+          await ensureRecurrenceExceptionsSchema(pool);
+          await pool.query(
+            `INSERT INTO task_recurrence_exceptions (recurrence_parent_id, occurrence_date, deleted_by)
+             VALUES ($1, $2, $3)
+             ON CONFLICT (recurrence_parent_id, occurrence_date) DO NOTHING`,
+            [parentId, virtual.date, user.id]
+          );
+          await notifyRecurringOccurrenceDeleted(pool, parentId, parent.user_id);
+          return res.json({ success: true, action: 'full', recurrence_exception: true });
+        }
         if (mode !== 'dismiss') {
           return res.status(400).json({
-            error: 'Einzelne Wiederholungen können nur aus dem eigenen Kalender entfernt werden. Für endgültiges Löschen die Serie bearbeiten.',
+            error: 'Bitte zwischen „Aus meinem Kalender entfernen“ und „Für alle löschen“ wählen.',
           });
         }
         let concrete = null;
@@ -1462,7 +1605,7 @@ module.exports = async function handler(req, res) {
       if (!Number.isFinite(taskId)) return res.status(400).json({ error: 'Ungültige ID' });
 
       const ownerCheck = await pool.query(
-        'SELECT user_id FROM tasks WHERE id = $1',
+        'SELECT user_id, recurrence_parent_id, date FROM tasks WHERE id = $1',
         [taskId]
       );
       if (ownerCheck.rows.length === 0) {
@@ -1501,8 +1644,21 @@ module.exports = async function handler(req, res) {
       }
 
       if (action === 'full') {
+        const recurrenceParentId = Number(ownerCheck.rows[0].recurrence_parent_id);
+        if (Number.isSafeInteger(recurrenceParentId) && recurrenceParentId > 0) {
+          await ensureRecurrenceExceptionsSchema(pool);
+          await pool.query(
+            `INSERT INTO task_recurrence_exceptions (recurrence_parent_id, occurrence_date, deleted_by)
+             VALUES ($1, $2, $3)
+             ON CONFLICT (recurrence_parent_id, occurrence_date) DO NOTHING`,
+            [recurrenceParentId, toIsoDateStr(ownerCheck.rows[0].date), user.id]
+          );
+          await pool.query('DELETE FROM tasks WHERE id = $1', [taskId]);
+          await notifyRecurringOccurrenceDeleted(pool, recurrenceParentId, ownerCheck.rows[0].user_id);
+          return res.json({ success: true, action, recurrence_exception: true });
+        }
         // Cascade entfernt group_tasks, task_permissions, task_dismissals etc.
-        await pool.query('DELETE FROM tasks WHERE id = $1', [taskId]);
+        await pool.query('DELETE FROM tasks WHERE id = $1 OR recurrence_parent_id = $1', [taskId]);
       } else {
         // Dismiss: NUR Dismissal-Eintrag setzen. task_permissions bleibt erhalten,
         // sonst lässt sich der ursprüngliche Zugriff (selected_users) nicht
@@ -2080,6 +2236,13 @@ module.exports = async function handler(req, res) {
             } catch { /* ignore */ }
           }
 
+          const recurrenceParentIds = [
+            ...(result.rows || []).map((row) => row.recurrence_parent_id),
+            ...(tplResult.rows || []).map((row) => row.id),
+          ].filter(Boolean);
+          const exceptionKeys = await getRecurrenceExceptionKeys(pool, recurrenceParentIds);
+          for (const key of exceptionKeys) dashDismissedKeys.add(key);
+
           // Merge concrete + virtual tasks
           mergedTasks = normalizeTaskRows(mergeWithVirtual(result.rows || [], tplResult.rows || [], dashWindowStart, horizonEndStr, dashDismissedKeys));
         } catch (mergeErr) {
@@ -2298,9 +2461,15 @@ module.exports = async function handler(req, res) {
       // Wenn keine Enddatum für Wiederholung angegeben: Standard 5 Jahre
       let recurrenceEnd = recurrence_end || null;
       if (recurrenceRule && !recurrenceEnd && date) {
-        const defaultEnd = new Date(date + 'T00:00:00');
-        defaultEnd.setFullYear(defaultEnd.getFullYear() + 5);
-        recurrenceEnd = defaultEnd.toISOString().split('T')[0];
+        const startYmd = parseYMD(date);
+        if (startYmd) {
+          const endYear = startYmd.y + 5;
+          recurrenceEnd = formatYMD(
+            endYear,
+            startYmd.m,
+            Math.min(startYmd.d, daysInMonth(endYear, startYmd.m))
+          );
+        }
       }
 
       // Virtual recurrence: store ONLY the template row.

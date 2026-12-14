@@ -42,6 +42,12 @@ const WK_H     = 64;   // px per hour
 const MOBILE_BREAKPOINT = 768;
 const CALENDAR_DESKTOP_BREAKPOINT = 1180;
 const CALENDAR_WEEK_DEFAULT_BREAKPOINT = 1024;
+const isTabletTouchDevice = () => (
+  typeof window !== 'undefined'
+  && typeof navigator !== 'undefined'
+  && navigator.maxTouchPoints > 0
+  && Math.min(window.screen?.width || window.innerWidth, window.screen?.height || window.innerHeight) >= 600
+);
 const DEFAULT_HOLIDAY_COLOR = '#D92C2C';
 const CALENDAR_HOLIDAY_STATE_KEY = 'beequ_calendar_holiday_state';
 const CALENDAR_HOLIDAY_COLOR_KEY = 'beequ_calendar_holiday_color';
@@ -97,8 +103,22 @@ const normalizeCategoryKey = (value) => {
     .replace(/ß/g, 'ss');
 };
 
+const SHARED_WITH_ME_COLOR = '#4C7BD9';
+
+const getVisiblePersonalCategoryColor = (task) => (
+  task?.is_owner === false ? null : (task?.category_color || null)
+);
+
+const getTaskAccentColor = (task) => (
+  getVisiblePersonalCategoryColor(task)
+  || task?.group_category_color
+  || task?.group_color
+  || (task?.is_owner === false ? SHARED_WITH_ME_COLOR : '#4C7BD9')
+);
+
 const getEventGlowClass = (task) => {
   if (task?.type !== 'event') return '';
+  if (task?.is_owner === false) return 'cal-event-glow-default';
   const key = normalizeCategoryKey(task?.category_name);
   if (key.includes('arbeit')) return 'cal-event-glow-work';
   if (key.includes('persönlich')) return 'cal-event-glow-personal';
@@ -292,7 +312,7 @@ const getTaskSource = (t) => {
     return {
       key: 'shared:with-me',
       name: 'Mit dir geteilt',
-      color: '#FF9500',
+      color: SHARED_WITH_ME_COLOR,
     };
   }
   if (t.category_id || t.category_name) {
@@ -303,6 +323,58 @@ const getTaskSource = (t) => {
     };
   }
   return { key: 'default:persönlich', name: 'Persönlich', color: '#4C7BD9' };
+};
+
+const getCalendarSourceBadges = (task) => {
+  const sources = [];
+  const isOwner = task?.is_owner === true;
+  const isGroupMember = task?.is_group_member === true;
+
+  if ((task?.group_id || task?.group_name) && (isOwner || isGroupMember)) {
+    sources.push({
+      key: 'group',
+      name: task.group_name || 'Gruppe',
+      color: task.group_color || '#5856D6',
+      avatarUrl: task.group_image_url || null,
+    });
+  }
+
+  if (task?.is_owner === false && ['shared', 'selected_users'].includes(task.visibility)) {
+    sources.push({
+      key: 'friend',
+      name: task.creator_name || 'Freund',
+      color: task.creator_color || SHARED_WITH_ME_COLOR,
+      avatarUrl: task.creator_avatar_url || null,
+    });
+  }
+
+  return sources;
+};
+
+const getCalendarSourceClass = (task) => {
+  const sourceCount = getCalendarSourceBadges(task).length;
+  if (!sourceCount) return '';
+  return ` has-calendar-source${sourceCount > 1 ? ' has-multiple-calendar-sources' : ''}`;
+};
+
+const CalendarSourceBadges = ({ task, size = 15 }) => {
+  const sources = getCalendarSourceBadges(task);
+  if (!sources.length) return null;
+
+  return (
+    <span className="calendar-source-badges" aria-label={sources.map((source) => source.name).join(', ')}>
+      {sources.map((source) => (
+        <AvatarBadge
+          key={source.key}
+          className="calendar-source-avatar"
+          name={source.name}
+          color={source.color}
+          avatarUrl={source.avatarUrl}
+          size={size}
+        />
+      ))}
+    </span>
+  );
 };
 
 export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeChange, onTaskUpdated, onTaskCreated }) {
@@ -336,7 +408,8 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
   // â”€â”€ Debounced viewport state for tablet stability â”€â”€
   const [viewportState, setViewportState] = useState({
     isDesktop: window.innerWidth >= MOBILE_BREAKPOINT,
-    isWideDesktopCalendar: window.innerWidth >= CALENDAR_DESKTOP_BREAKPOINT
+    isWideDesktopCalendar: window.innerWidth >= CALENDAR_DESKTOP_BREAKPOINT,
+    isTabletTouch: isTabletTouchDevice(),
   });
   // Drag / Resize state
   const [dragInfo, setDragInfo] = useState(null);
@@ -753,7 +826,8 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
     debounce(() => {
       setViewportState({
         isDesktop: window.innerWidth >= MOBILE_BREAKPOINT,
-        isWideDesktopCalendar: window.innerWidth >= CALENDAR_DESKTOP_BREAKPOINT
+        isWideDesktopCalendar: window.innerWidth >= CALENDAR_DESKTOP_BREAKPOINT,
+        isTabletTouch: isTabletTouchDevice(),
       });
     }, 100), // Faster debounce (100ms) for all devices
     []
@@ -1050,12 +1124,12 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
 
   // â”€â”€ Touch Swipe-Navigation (Mobile + Tablet) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const handleSwipeTouchStart = (e) => {
-    if (deviceType === 'desktop') return;
+    if (!navigator.maxTouchPoints) return;
     swipeRef.current = { startX: e.touches[0].clientX, startY: e.touches[0].clientY };
   };
 
   const handleSwipeTouchEnd = (e) => {
-    if (deviceType === 'desktop') return;
+    if (!navigator.maxTouchPoints) return;
     const dx = e.changedTouches[0].clientX - swipeRef.current.startX;
     const dy = e.changedTouches[0].clientY - swipeRef.current.startY;
     // Nur als horizontaler Swipe werten wenn dx dominant und groÃŸ genug
@@ -1522,10 +1596,9 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                   {decoratedDayTasks.slice(0, maxVisiblePerCell).map(({ t, seg, assignedLane }, renderIdx) => {
                     const ended = isEventEnded(t, nowTs);
                     const isHolidayTask = isHolidayEntry(t);
-                    const categoryAccent = t.category_color || t.group_category_color;
                     const accentColor = ended
                       ? 'rgba(142,142,147,0.6)'
-                      : (categoryAccent || t.group_color || '#4C7BD9');
+                      : getTaskAccentColor(t);
                     let multiClass = '';
                     if (seg) {
                       if (seg.startIdx === seg.endIdx) multiClass = 'multi-day-single';
@@ -1558,7 +1631,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                     return (
                       <div
                         key={t.id}
-                        className={`calendar-day-task ${multiClass} ${t.completed ? 'completed' : ''} ${t.group_id ? 'group-task' : ''} ${ended ? 'ended-event' : ''} ${isHolidayTask ? 'holiday-entry' : ''} ${dragInfo?.task.id === t.id ? 'cal-dragging' : ''}${multiDayPct != null ? ' has-progress' : ''}`}
+                        className={`calendar-day-task ${multiClass} ${t.completed ? 'completed' : ''} ${t.group_id ? 'group-task' : ''} ${ended ? 'ended-event' : ''} ${isHolidayTask ? 'holiday-entry' : ''} ${dragInfo?.task.id === t.id ? 'cal-dragging' : ''}${multiDayPct != null ? ' has-progress' : ''}${getCalendarSourceClass(t)}`}
                         style={isMobile ? {
                           visibility: isHiddenSegment ? 'hidden' : 'visible',
                           pointerEvents: isHiddenSegment ? 'none' : 'auto',
@@ -1597,9 +1670,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                           handleDayClick(d);
                         }}
                       >
-                        {!isMobile && t.group_id && (
-                          <AvatarBadge name={t.group_name} color={t.group_color || '#5856D6'} avatarUrl={t.group_image_url} size={10} />
-                        )}
+                        <CalendarSourceBadges task={t} size={10} />
                         {showTaskLabel && t.teams_join_url && <Video size={10} className="calendar-day-task-teams-icon" />}
                         {showTaskLabel && t.time && deviceType === 'desktop' && <span className="calendar-day-task-time">{t.time.slice(0, 5)}</span>}
                         {showTaskLabel && <span className="calendar-day-task-title">{t.title}</span>}
@@ -1823,7 +1894,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                         ? (seg.span === 1 ? 'allday-span-single' : 'allday-span-start')
                         : '';
 
-                      const accent = t.category_color || t.group_category_color || t.group_color || '#4C7BD9';
+                      const accent = getTaskAccentColor(t);
                       // Mehrtages-Termin: vergangene Tage anteilig grau
                       const multiDayProgress = (seg.isMultiDay && seg.span > 1 && !doneOrOld)
                         ? buildMultiDayBackground(
@@ -1841,7 +1912,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                       return (
                         <button
                           key={t.id}
-                          className={`desktop-week-all-day-event ${spanClass}${getEventGlowClass(t) ? ` ${getEventGlowClass(t)}` : ''}${ended ? ' ended-event' : ''}${t.completed ? ' completed' : ''}${multiDayPct != null ? ' has-progress' : ''}`}
+                          className={`desktop-week-all-day-event ${spanClass}${getEventGlowClass(t) ? ` ${getEventGlowClass(t)}` : ''}${ended ? ' ended-event' : ''}${t.completed ? ' completed' : ''}${multiDayPct != null ? ' has-progress' : ''}${getCalendarSourceClass(t)}`}
                           style={{
                             background: doneOrOld ? 'rgba(142,142,147,0.4)' : (multiDayBg || accent),
                             position: 'absolute',
@@ -1854,6 +1925,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                           }}
                           onClick={(e) => { e.stopPropagation(); openCalendarEntry(t); }}
                         >
+                          <CalendarSourceBadges task={t} size={11} />
                           {t.teams_join_url && <Video size={11} className="calendar-inline-teams-icon" />}
                           <span className={doneOrOld ? 'cal-allday-strike' : ''}>{t.title}{isHolidayEntry(t) && ' (Feiertag)'}</span>
                           {ended && !t.completed && <span style={{ opacity: 0.75, marginLeft: 3 }}>· beendet</span>}
@@ -1985,13 +2057,13 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                   const minDisplayHeight = 28;
                   const eventBg = doneOrEnded
                     ? 'rgba(142, 142, 147, 0.72)'
-                    : (t.group_category_color || t.category_color || t.group_color || '#4C7BD9');
+                    : (getTaskAccentColor(t));
                   const desktopWeekRenderKey = `${String(t.id)}_${taskStart}_${taskEnd}_${t.time || 'na'}_${t.time_end || 'na'}`;
 
                   return (
                     <div
                       key={desktopWeekRenderKey}
-                      className={`desktop-week-event${getEventGlowClass(t) ? ` ${getEventGlowClass(t)}` : ''}${ended ? ' ended-event' : ''}${t.completed ? ' completed' : ''}${dragInfo?.task.id === t.id || isResizingThis ? ' cal-dragging' : ''}${dropFeedback?.id === t.id ? ' cal-snap' : ''}`}
+                      className={`desktop-week-event${getEventGlowClass(t) ? ` ${getEventGlowClass(t)}` : ''}${ended ? ' ended-event' : ''}${t.completed ? ' completed' : ''}${dragInfo?.task.id === t.id || isResizingThis ? ' cal-dragging' : ''}${dropFeedback?.id === t.id ? ' cal-snap' : ''}${getCalendarSourceClass(t)}`}
                       style={{
                         left: isSingleDay ? singleDayLeft : `calc((100% / 7) * ${startIdx} + 4px)`,
                         width: isSingleDay ? singleDayWidth : `calc((100% / 7) * ${spanDays} - 8px)`,
@@ -2011,6 +2083,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                       }}
                     >
                       {t.teams_join_url && <Video size={12} className="calendar-event-teams-icon" />}
+                      <CalendarSourceBadges task={t} size={12} />
                       {!ended && (
                         <div
                           className="cal-resize-handle cal-resize-handle-top"
@@ -2024,7 +2097,6 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                         />
                       )}
                       <div className="cal-event-header-row">
-                        {t.group_id && <AvatarBadge name={t.group_name} color={t.group_color || '#5856D6'} avatarUrl={t.group_image_url} size={11} />}
                         <span className="desktop-week-event-title">{t.title}</span>
                       </div>
                       <span className="desktop-week-event-time">
@@ -2143,7 +2215,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                       const ended = isEventEnded(t, nowTs);
                       const doneOrOld = t.completed || ended;
                       const spanWidth = seg.span > 1 ? `calc(${seg.span * 100}% + ${(seg.span - 1) * 8}px)` : undefined;
-                      const accent = t.category_color || t.group_category_color || t.group_color || '#4C7BD9';
+                      const accent = getTaskAccentColor(t);
                       const segStartStr = format(addDays(days[0], seg.startIdx), 'yyyy-MM-dd');
                       const segEndStr = format(addDays(days[0], seg.endIdx), 'yyyy-MM-dd');
                       const multiDayProgress = (seg.isMultiDay && seg.span > 1 && !doneOrOld)
@@ -2183,7 +2255,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                         <div
                           key={`mwadt-${t.id}`}
                           className={`mobile-week-allday-pill${doneOrOld ? ' done' : ''}`}
-                          style={{ background: doneOrOld ? 'rgba(142,142,147,0.35)' : (t.category_color || t.group_category_color || t.group_color || '#4C7BD9') }}
+                          style={{ background: doneOrOld ? 'rgba(142,142,147,0.35)' : (getTaskAccentColor(t)) }}
                           onClick={(e) => { e.stopPropagation(); openCalendarEntry(t); }}
                         >
                           <span>{t.title}{isHolidayEntry(t) && ' (Feiertag)'}</span>
@@ -2266,13 +2338,13 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                     return (
                       <div
                         key={t.id}
-                        className={`mobile-week-event${getEventGlowClass(t) ? ` ${getEventGlowClass(t)}` : ''}${ended ? ' ended-event' : ''}${t.completed ? ' completed' : ''}${dragInfo?.task.id === t.id || isResizingThis ? ' cal-dragging' : ''}${dropFeedback?.id === t.id ? ' cal-snap' : ''}`}
+                        className={`mobile-week-event${getEventGlowClass(t) ? ` ${getEventGlowClass(t)}` : ''}${ended ? ' ended-event' : ''}${t.completed ? ' completed' : ''}${dragInfo?.task.id === t.id || isResizingThis ? ' cal-dragging' : ''}${dropFeedback?.id === t.id ? ' cal-snap' : ''}${getCalendarSourceClass(t)}`}
                         style={{
                           top: `${top}px`, height: `${height}px`,
                           left: `calc(${lane * lanePercent}% + 1px)`,
                           width: `calc(${lanePercent}% - 2px)`,
                           right: 'auto',
-                          background: doneOrEnded ? 'rgba(142, 142, 147, 0.72)' : (t.category_color || t.group_category_color || t.group_color || '#4C7BD9'),
+                          background: doneOrEnded ? 'rgba(142, 142, 147, 0.72)' : (getTaskAccentColor(t)),
                           touchAction: 'none',
                         }}
                         onPointerDown={(e) => {
@@ -2283,6 +2355,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                         onClick={(e) => { e.stopPropagation(); if (!wasDragging.current) openCalendarEntry(t); }}
                       >
                           {t.teams_join_url && <Video size={11} className="calendar-event-teams-icon mobile" />}
+                        <CalendarSourceBadges task={t} size={10} />
                         {!ended && (
                           <div
                             className="cal-resize-handle cal-resize-handle-top"
@@ -2376,7 +2449,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
               const doneOrOld = t.completed || ended;
               const color    = doneOrOld
                 ? 'rgba(142,142,147,0.35)'
-                : (t.category_color || t.group_category_color || t.group_color || '#4C7BD9');
+                : (getTaskAccentColor(t));
               return (
                 <button
                   key={`adtop-${t.id}`}
@@ -2442,12 +2515,12 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
             const laneLeft = availableLeft + (lane * laneWidth);
             const mobileEventBg = doneOrEnded
               ? 'rgba(142, 142, 147, 0.72)'
-              : (t.group_category_color || t.category_color || t.group_color || '#4C7BD9');
+              : (getTaskAccentColor(t));
 
             return (
               <div
                 key={t.id}
-                className={`mobile-day-event${getEventGlowClass(t) ? ` ${getEventGlowClass(t)}` : ''}${ended ? ' ended-event' : ''}${t.completed ? ' completed' : ''}${dragInfo?.task.id === t.id || isResizingThis ? ' cal-dragging' : ''}${dropFeedback?.id === t.id ? ' cal-snap' : ''}`}
+                className={`mobile-day-event${getEventGlowClass(t) ? ` ${getEventGlowClass(t)}` : ''}${ended ? ' ended-event' : ''}${t.completed ? ' completed' : ''}${dragInfo?.task.id === t.id || isResizingThis ? ' cal-dragging' : ''}${dropFeedback?.id === t.id ? ' cal-snap' : ''}${getCalendarSourceClass(t)}`}
                 style={{
                   left: `${laneLeft}%`,
                   width: `${laneWidth}%`,
@@ -2469,6 +2542,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                 }}
               >
                 {t.teams_join_url && <Video size={11} className="calendar-event-teams-icon mobile" />}
+                <CalendarSourceBadges task={t} size={11} />
                 {!ended && (
                   <div
                     className="cal-resize-handle cal-resize-handle-top"
@@ -2476,7 +2550,6 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                   />
                 )}
                 <div className="cal-event-header-row">
-                  {t.group_id && <AvatarBadge name={t.group_name} color={t.group_color || '#5856D6'} avatarUrl={t.group_image_url} size={11} />}
                   <strong className="cal-event-title-text">{t.title}</strong>
                 </div>
                 {height >= 30 && (
@@ -2515,19 +2588,26 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
 
   // â”€â”€ Universal fullscreen toggle optimized for all devices â”€â”€
   const toggleCalendarFullscreen = useCallback(async () => {
-    if (isMobile) return; // Fullscreen not useful on mobile
+    if (isMobile && !viewportState.isTabletTouch) return;
     
     const element = calendarWrapperRef.current;
     if (!element) return;
 
     const activeFullscreenElement = document.fullscreenElement || document.webkitFullscreenElement;
+    const isNativeFullscreen = activeFullscreenElement === element;
     
     try {
-      if (activeFullscreenElement === element) {
+      if (isCalendarFullscreen || isNativeFullscreen) {
+        if (!isNativeFullscreen) {
+          setIsCalendarFullscreen(false);
+          return;
+        }
         if (document.exitFullscreen) {
           await document.exitFullscreen();
         } else if (document.webkitExitFullscreen) {
           document.webkitExitFullscreen();
+        } else {
+          setIsCalendarFullscreen(false);
         }
         return;
       }
@@ -2535,12 +2615,15 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
       if (element.requestFullscreen) {
         await element.requestFullscreen();
       } else if (element.webkitRequestFullscreen) {
-        element.webkitRequestFullscreen();
+        await element.webkitRequestFullscreen();
+      } else {
+        setIsCalendarFullscreen(true);
       }
     } catch {
-      // Ignore fullscreen rejections from browser policies.
+      // iOS/PWA may reject element fullscreen; the fixed-position CSS mode still works.
+      setIsCalendarFullscreen(true);
     }
-  }, [isMobile]);
+  }, [isMobile, isCalendarFullscreen, viewportState.isTabletTouch]);
 
   // â”€â”€ Get device-specific easing â”€â”€ 
   const getEasing = useCallback(() => {
@@ -2550,6 +2633,10 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
       default: return animProps.easingDesktop;
     }
   }, [deviceType, animProps]);
+
+  const calendarPortalTarget = isCalendarFullscreen && calendarWrapperRef.current
+    ? calendarWrapperRef.current
+    : document.body;
 
   return (
     <motion.div
@@ -2590,7 +2677,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
           </div>
 
           <div className="cal-header-controls">
-            {!isMobile && (
+            {(!isMobile || viewportState.isTabletTouch) && (
               <button
                 className={`calendar-fs-btn ${isCalendarFullscreen ? 'active' : ''}`}
                 onClick={toggleCalendarFullscreen}
@@ -2750,7 +2837,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
             </div>
           </motion.div>
         </div>,
-        document.body
+        calendarPortalTarget
       )}
 
       {showHolidaySettings && createPortal(
@@ -2854,7 +2941,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
             </footer>
           </motion.div>
         </div>,
-        document.body
+        calendarPortalTarget
       )}
 
       <CalendarImportModal
@@ -2882,7 +2969,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
             <button className={view === 'month' ? 'active' : ''} onClick={() => setView('month')}>Monat</button>
           </div>
         </div>,
-        document.body
+        calendarPortalTarget
       )}
 
       {detailTask && createPortal(
@@ -2904,13 +2991,9 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
           opacity: 0.85,
           transform: 'rotate(2deg) scale(1.08)',
           maxWidth: 180,
-          background: (dragInfo.task.category_color || dragInfo.task.group_category_color)
-            ? `${(dragInfo.task.category_color || dragInfo.task.group_category_color)}25`
-            : dragInfo.task.group_id ? `${dragInfo.task.group_color || '#5856D6'}20` : 'var(--primary-bg)',
-          color: (dragInfo.task.category_color || dragInfo.task.group_category_color)
-            ? (dragInfo.task.category_color || dragInfo.task.group_category_color)
-            : dragInfo.task.group_id ? (dragInfo.task.group_color || '#5856D6') : 'var(--primary)',
-          borderLeft: `3px solid ${(dragInfo.task.category_color || dragInfo.task.group_category_color) || (dragInfo.task.group_id ? (dragInfo.task.group_color || '#5856D6') : 'var(--primary)')}`,
+          background: `${getTaskAccentColor(dragInfo.task)}25`,
+          color: getTaskAccentColor(dragInfo.task),
+          borderLeft: `3px solid ${getTaskAccentColor(dragInfo.task)}`,
 
           borderRadius: 4,
           padding: '3px 8px',

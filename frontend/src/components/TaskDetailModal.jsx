@@ -226,14 +226,12 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
     };
   }, []);
 
-  // Notes beim Oeffnen der Task immer frisch laden. Wichtig: Team-Notes von
-  // anderen Usern koennen sonst wegen 30s-Cachefenster kurz fehlen.
+  // Notizen erst laden, wenn der Picker gebraucht wird. Beim bloßen Öffnen
+  // der Task-Details ist ein zusätzlicher Listen-Request unnötig.
   useEffect(() => {
-    if (!task?.id) return;
-    try { fetchNotesStore?.({ force: true }); } catch {}
-    // Nur beim Oeffnen pruefen – kein Loop wenn notesAll sich aendert
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [task?.id]);
+    if (!notePickerOpen) return;
+    fetchNotesStore?.({ maxAgeMs: 30000 });
+  }, [notePickerOpen, fetchNotesStore]);
 
   useEffect(() => {
     if (!isMobile || pageMode) return;
@@ -653,7 +651,7 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
       const timeStr = task.time.slice(0, 5) + (task.time_end ? ` – ${task.time_end.slice(0, 5)}` : '');
       lines.push(`Uhrzeit: ${timeStr}`);
     }
-    if (task.category_name) lines.push(`Kategorie: ${task.category_name}`);
+    if (isOwnerResolved && task.category_name) lines.push(`Kategorie: ${task.category_name}`);
     if (task.priority) {
       const prioLabels = { low: 'Niedrig', medium: 'Mittel', high: 'Hoch', urgent: 'Dringend' };
       lines.push(`Priorität: ${prioLabels[task.priority] || task.priority}`);
@@ -876,9 +874,9 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
   const content = (
     <motion.div
       className={`task-detail-modal${pageMode ? ' task-detail-page-mode' : ''}${isMobile ? ' is-mobile-fullscreen' : ''}${!isEvent ? ' is-task-detail' : ''}`}
-      initial={isMobile ? { y: '100%' } : (pageMode ? { opacity: 0, x: 30 } : { opacity: 0, y: 24 })}
+      initial={isMobile ? { y: '100%' } : (pageMode ? { opacity: 0, x: 30 } : false)}
       animate={isMobile ? { y: pullOffset } : (pageMode ? { opacity: 1, x: 0 } : { opacity: 1, y: 0 })}
-      exit={isMobile ? { y: '100%' } : (pageMode ? {} : { opacity: 0, y: 16 })}
+      exit={isMobile ? { y: '100%' } : (pageMode ? {} : undefined)}
       transition={{
         type: 'tween',
         duration: isMobile ? (pullOffset > 0 ? 0 : 0.16) : (pageMode ? 0.22 : 0.2),
@@ -1051,7 +1049,7 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
               <div className="task-detail-item-value" style={{ color: priority.color }}>{priority.label}</div>
             </div>
           </div>
-          {task.category_name && (
+          {isOwnerResolved && task.category_name && (
             <div className="task-detail-item">
               <div className="task-detail-item-icon" style={{ color: task.category_color || 'var(--primary)' }}><Tag size={18} /></div>
               <div>
@@ -1690,8 +1688,9 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
       onClose={() => setDeleteChoiceOpen(false)}
       taskTitle={task?.title}
       taskType={task?.type}
-      canFullDelete={(isOwnerResolved || isGroupAdminTask) && !String(task?.id || '').startsWith('v_')}
+      canFullDelete={isOwnerResolved || isGroupAdminTask}
       isOwner={isOwnerResolved}
+      isRecurringOccurrence={String(task?.id || '').startsWith('v_')}
       onFullDelete={() => { deleteTask(task.id, { mode: 'full' }); onClose(); }}
       onDismiss={() => { deleteTask(task.id, { mode: 'dismiss' }); onClose(); }}
     />
