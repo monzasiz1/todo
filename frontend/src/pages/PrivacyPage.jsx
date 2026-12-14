@@ -11,7 +11,8 @@ const sections = [
   {
     title: '2. Verarbeitete Daten',
     text: [
-      'Bei der Nutzung von BeeQu können insbesondere folgende Daten verarbeitet werden: Kontaktdaten (z. B. E-Mail-Adresse), Profildaten, Aufgaben- und Kalenderinhalte, Gruppen- und Chatdaten sowie technische Nutzungsdaten.',
+      'Bei der Nutzung von BeeQu können insbesondere folgende Daten verarbeitet werden: Kontaktdaten (z. B. E-Mail-Adresse), Profildaten, Aufgaben- und Kalenderinhalte, Gruppen- und Chatdaten, technische Nutzungsdaten sowie Abo- und Kaufstatus (z. B. Produkt, Zahlungsanbieter und Laufzeit).',
+      'Zahlungsdaten werden bei Web-Abos direkt durch Stripe und bei iOS-Abos durch Apple verarbeitet. BeeQu erhält dabei den für die Bereitstellung des Plans erforderlichen Status; RevenueCat übermittelt und synchronisiert den Status von Apple-Abos.',
       'Bei Uploads können zudem Dateimetadaten verarbeitet werden, soweit dies für die Bereitstellung der Funktion erforderlich ist.',
     ],
   },
@@ -32,8 +33,8 @@ const sections = [
   {
     title: '5. Empfänger und Auftragsverarbeitung',
     text: [
-      'Zur technischen Bereitstellung können externe Dienstleister als Auftragsverarbeiter eingesetzt werden (z. B. Hosting, Datenbank, E-Mail-Versand).',
-      'Mit solchen Dienstleistern werden, soweit erforderlich, Verträge zur Auftragsverarbeitung geschlossen.',
+      'Zur technischen Bereitstellung können externe Dienstleister als Auftragsverarbeiter eingesetzt werden, insbesondere Hosting/Datenbank (Supabase), E-Mail-Versand, Stripe für Web-Zahlungen sowie Apple und RevenueCat für iOS-In-App-Abos.',
+      'Vor dem Live-Betrieb sind die tatsächlich eingesetzten Anbieter, deren Rollen und Datenstandorte zu prüfen und die erforderlichen Verträge zur Auftragsverarbeitung abzuschließen.',
     ],
   },
   {

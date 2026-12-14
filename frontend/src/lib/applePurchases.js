@@ -1,0 +1,80 @@
+const PRODUCT_IDS = {
+  pro: {
+    month: 'com.beequ.app.pro.monthly',
+    year: 'com.beequ.app.pro.yearly',
+  },
+  team: {
+    month: 'com.beequ.app.team.monthly',
+    year: 'com.beequ.app.team.yearly',
+  },
+};
+
+let configuredUserId = null;
+let purchasesPromise = null;
+
+export function isNativeIOS() {
+  return typeof window !== 'undefined'
+    && window.Capacitor?.getPlatform?.() === 'ios';
+}
+
+async function getPurchases(userId) {
+  if (!isNativeIOS()) throw new Error('Apple In-App-Käufe sind nur in der iOS-App verfügbar.');
+  if (!userId) throw new Error('Bitte melde dich an, bevor du ein Abo verwaltest.');
+
+  const apiKey = import.meta.env.VITE_REVENUECAT_IOS_API_KEY;
+  if (!apiKey) throw new Error('Die iOS-Käufe sind noch nicht konfiguriert.');
+
+  const userIdString = String(userId);
+  const { Purchases } = await import('@revenuecat/purchases-capacitor');
+  if (!purchasesPromise) {
+    purchasesPromise = Purchases.configure({
+      apiKey,
+      appUserID: userIdString,
+    }).then(() => {
+      configuredUserId = userIdString;
+      return Purchases;
+    }).catch((error) => {
+      purchasesPromise = null;
+      throw error;
+    });
+  }
+
+  const purchases = await purchasesPromise;
+  if (configuredUserId !== userIdString) {
+    await purchases.logIn({ appUserID: userIdString });
+    configuredUserId = userIdString;
+  }
+  return purchases;
+}
+
+export async function getApplePackages(userId) {
+  const purchases = await getPurchases(userId);
+  const offerings = await purchases.getOfferings();
+  const packages = offerings.current?.availablePackages || [];
+
+  return Object.fromEntries(
+    Object.entries(PRODUCT_IDS).flatMap(([plan, intervals]) =>
+      Object.entries(intervals).map(([interval, productId]) => [
+        `${plan}_${interval}`,
+        packages.find((item) => item.product?.identifier === productId) || null,
+      ])
+    )
+  );
+}
+
+export async function purchaseApplePackage(userId, aPackage) {
+  const purchases = await getPurchases(userId);
+  return purchases.purchasePackage({ aPackage });
+}
+
+export async function restoreApplePurchases(userId) {
+  const purchases = await getPurchases(userId);
+  return purchases.restorePurchases();
+}
+
+export function getAppleEntitlementId(plan) {
+  if (plan === 'team') {
+    return import.meta.env.VITE_REVENUECAT_TEAM_ENTITLEMENT || 'team';
+  }
+  return import.meta.env.VITE_REVENUECAT_PRO_ENTITLEMENT || 'pro';
+}

@@ -1,12 +1,23 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Check, ArrowLeft, Sparkles, Settings, Leaf, TreeDeciduous, Wind, Infinity as InfinityIcon, Wallet, Repeat, Paperclip } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { PLANS } from '../lib/plans';
 import { usePlan } from '../hooks/usePlan';
+import { useBillingPlan } from '../hooks/useBillingPlan';
 import { api } from '../utils/api';
+import { useAuthStore } from '../store/authStore';
+import {
+  getAppleEntitlementId,
+  getApplePackages,
+  isNativeIOS,
+  purchaseApplePackage,
+  restoreApplePurchases,
+} from '../lib/applePurchases';
 
 const PLAN_COLORS = { free: '#8E8E93', pro: '#007AFF', team: '#5856D6' };
+const APPLE_SUBSCRIPTIONS_URL = 'https://apps.apple.com/account/subscriptions';
+const APPLE_STANDARD_EULA_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
 
 const PLAN_BANNERS = {
   free:  { gradient: 'linear-gradient(135deg, #E5E5EA 0%, #D1D1D6 100%)', icon: '✓', iconBg: '#fff', iconColor: '#34C759', textColor: '#1c1c1e', subColor: '#6e6e73', pattern: 'dots' },
@@ -86,7 +97,18 @@ function formatLimit(value) {
   return new Intl.NumberFormat('de-DE').format(value);
 }
 
-function PriceDisplay({ plan, annual }) {
+function PriceDisplay({ plan, annual, storePrice, nativePriceUnavailable }) {
+  if (storePrice) {
+    return (
+      <>
+        <span className="pricing-price-amount">{storePrice}</span>
+        <span className="pricing-price-sub">/{annual ? 'Jahr' : 'Monat'}</span>
+      </>
+    );
+  }
+  if (nativePriceUnavailable) {
+    return <span className="pricing-price-amount">Im App Store nicht verfügbar</span>;
+  }
   if (plan.id === 'free') {
     return <span className="pricing-price-amount">Kostenlos</span>;
   }
@@ -105,23 +127,58 @@ function PriceDisplay({ plan, annual }) {
 
 export default function PricingPage() {
   const navigate = useNavigate();
-  const { planId } = usePlan();
+  const { planId: localPlanId } = usePlan();
+  const {
+    plan: serverPlanId,
+    subscriptionSource,
+    loading: billingPlanLoading,
+    error: billingPlanError,
+  } = useBillingPlan();
+  const userId = useAuthStore((state) => state.user?.id);
+  const refreshUser = useAuthStore((state) => state.refreshUser);
   const [loading, setLoading] = useState(null);
   const [errorMsg, setErrorMsg] = useState(null);
   const [annual, setAnnual] = useState(false);
+  const [applePackages, setApplePackages] = useState({});
+  const [restoring, setRestoring] = useState(false);
+  const nativeIOS = isNativeIOS();
 
+  const planId = serverPlanId || localPlanId;
   const interval = annual ? 'year' : 'month';
   const hasPaidPlan = planId === 'pro' || planId === 'team';
+  const activeProvider = subscriptionSource || (hasPaidPlan ? 'stripe' : null);
+
+  useEffect(() => {
+    if (!nativeIOS || !userId) return undefined;
+    let active = true;
+    getApplePackages(userId)
+      .then((packages) => {
+        if (active) setApplePackages(packages);
+      })
+      .catch((error) => {
+        if (active) setErrorMsg(error?.message || 'App-Store-Produkte konnten nicht geladen werden.');
+      });
+    return () => { active = false; };
+  }, [nativeIOS, userId]);
 
   const handleSelect = async (targetPlanId) => {
     if (targetPlanId === planId || loading) return;
     setErrorMsg(null);
 
-    // Wer bereits ein bezahltes Abo hat, wechselt den Plan (egal ob höher,
-    // niedriger oder zu Free) NICHT über einen neuen Checkout — sonst entstünde
-    // ein zweites Abo. Solche Wechsel laufen über das Stripe-Portal, das die
-    // anteilige Verrechnung (Proration) und Kündigung sauber übernimmt.
+    if (nativeIOS && (billingPlanLoading || billingPlanError || !serverPlanId)) {
+      setErrorMsg(billingPlanError?.message || 'Der Abo-Status wird noch geprüft. Bitte versuche es gleich erneut.');
+      return;
+    }
+
     if (hasPaidPlan) {
+      if (activeProvider === 'apple') {
+        window.location.assign(APPLE_SUBSCRIPTIONS_URL);
+        return;
+      }
+      if (nativeIOS) {
+        setErrorMsg('Für dieses Konto ist bereits ein Abo aktiv. Ein weiteres Abo kann hier nicht gestartet werden.');
+        return;
+      }
       return handleManageSubscription();
     }
 
@@ -142,6 +199,28 @@ export default function PricingPage() {
 
     setLoading(targetPlanId);
     try {
+      if (nativeIOS) {
+        const selectedPackage = applePackages[`${targetPlanId}_${interval}`];
+        if (!selectedPackage) {
+          throw new Error('Dieses Abo ist im App Store noch nicht verfügbar.');
+        }
+        const eligibility = await api.checkAppleSubscriptionEligibility();
+        if (eligibility?.allowed !== true) {
+          throw new Error('Für dieses Konto ist kein neuer Apple-Abo-Kauf möglich.');
+        }
+        const { customerInfo } = await purchaseApplePackage(userId, selectedPackage);
+        const entitlementId = getAppleEntitlementId(targetPlanId);
+        if (!customerInfo?.entitlements?.active?.[entitlementId]) {
+          throw new Error('Apple hat den Kauf nicht als aktives Abo bestätigt.');
+        }
+        const synced = await api.verifyAppleSubscription();
+        if (synced?.plan !== targetPlanId && !(targetPlanId === 'pro' && synced?.plan === 'team')) {
+          throw new Error('Der Kauf ist erfolgt, aber BeeQu konnte den Abo-Status noch nicht bestätigen. Bitte versuche „Käufe wiederherstellen“.');
+        }
+        await refreshUser();
+        window.location.reload();
+        return;
+      }
       const { url } = await api.createCheckoutSession(targetPlanId, interval);
       if (!url) throw new Error('Keine Checkout-URL erhalten');
       try {
@@ -158,6 +237,15 @@ export default function PricingPage() {
   };
 
   const handleManageSubscription = async () => {
+    if (activeProvider === 'apple') {
+      window.location.assign(APPLE_SUBSCRIPTIONS_URL);
+      return;
+    }
+    if (nativeIOS) {
+      setErrorMsg('Dieses Abo wird außerhalb der iOS-App verwaltet. Es wurde kein weiteres Abo gestartet.');
+      return;
+    }
+
     setLoading('portal');
     setErrorMsg(null);
     try {
@@ -168,6 +256,22 @@ export default function PricingPage() {
       console.error(err);
       setErrorMsg(err?.message || 'Portal konnte nicht geöffnet werden');
       setLoading(null);
+    }
+  };
+
+  const handleRestorePurchases = async () => {
+    setRestoring(true);
+    setErrorMsg(null);
+    try {
+      await restoreApplePurchases(userId);
+      await api.verifyAppleSubscription();
+      await refreshUser();
+      window.location.reload();
+    } catch (error) {
+      console.error(error);
+      setErrorMsg(error?.message || 'Käufe konnten nicht wiederhergestellt werden.');
+    } finally {
+      setRestoring(false);
     }
   };
 
@@ -199,7 +303,7 @@ export default function PricingPage() {
           aria-label="Jahresabrechnung umschalten"
         />
         <span className={annual ? 'active' : ''}>
-          Jährlich <span className="pricing-save-badge">−17%</span>
+          Jährlich {!nativeIOS && <span className="pricing-save-badge">−17%</span>}
         </span>
       </div>
 
@@ -230,7 +334,15 @@ export default function PricingPage() {
                 <div className="pricing-card-banner-text">
                   <div className="pricing-card-name" style={{ color: banner.textColor }}>{p.label}</div>
                   <div className="pricing-card-price" style={{ color: banner.subColor }}>
-                    <PriceDisplay plan={p} annual={annual} />
+                    <PriceDisplay
+                      plan={p}
+                      annual={annual}
+                      storePrice={nativeIOS && p.id !== 'free'
+                        ? applePackages[`${p.id}_${interval}`]?.product?.priceString
+                        : null}
+                      nativePriceUnavailable={nativeIOS && p.id !== 'free'
+                        && !applePackages[`${p.id}_${interval}`]}
+                    />
                   </div>
                   {p.tagline && (
                     <div className="pricing-card-tagline" style={{ color: banner.subColor }}>
@@ -238,7 +350,7 @@ export default function PricingPage() {
                     </div>
                   )}
                 </div>
-                {p.id !== 'free' && (
+                {p.id !== 'free' && !nativeIOS && (
                   <div className="pricing-climate-badge" title="1% deines Abos geht an CO₂-Entfernung via Stripe Climate">
                     <Leaf size={11} />
                     <span>1% CO₂</span>
@@ -275,17 +387,20 @@ export default function PricingPage() {
                 className={`pricing-cta-btn ${isFeatured ? 'primary' : 'secondary'} ${isCurrent ? 'current' : ''}`}
                 style={!isFeatured && !isCurrent ? { borderColor: color, color } : {}}
                 onClick={() => handleSelect(p.id)}
-                disabled={isCurrent || isLoading || !!loading}
+                disabled={isCurrent || isLoading || !!loading
+                  || (nativeIOS && p.id !== 'free'
+                    && (billingPlanLoading || !!billingPlanError || !serverPlanId || hasPaidPlan
+                      || !applePackages[`${p.id}_${interval}`]))}
               >
                 {isLoading
-                  ? p.id === 'free' ? 'Wird gewechselt…' : 'Checkout wird gestartet…'
+                  ? p.id === 'free' ? 'Wird gewechselt…' : nativeIOS ? 'Kauf wird gestartet…' : 'Checkout wird gestartet…'
                   : isCurrent
                     ? 'Aktueller Plan'
                     : hasPaidPlan
-                      ? 'Plan wechseln'
+                      ? nativeIOS ? 'Abo bereits aktiv' : 'Plan wechseln'
                       : p.id === 'free'
                         ? 'Zu Free wechseln'
-                        : `${p.label} wählen`}
+                        : nativeIOS ? `${p.label} abonnieren` : `${p.label} wählen`}
               </button>
             </motion.div>
           );
@@ -327,13 +442,21 @@ export default function PricingPage() {
               );
             })}
           </div>
-          <p className="pricing-upgrade-foot">
-            Mit <strong>Pro</strong> schon ab <strong>2,50 €/Monat</strong> · jederzeit kündbar
-          </p>
+          {!nativeIOS && (
+            <p className="pricing-upgrade-foot">
+              Mit <strong>Pro</strong> schon ab <strong>2,50 €/Monat</strong> · jederzeit kündbar
+            </p>
+          )}
         </motion.div>
       )}
 
-      {hasPaidPlan && (
+      {nativeIOS && hasPaidPlan && activeProvider !== 'apple' && (
+        <p className="pricing-provider-note" role="status">
+          Für dieses Konto ist bereits ein Abo aktiv. Ein weiteres Abo wird in der iOS-App nicht gestartet.
+        </p>
+      )}
+
+      {hasPaidPlan && (!nativeIOS || activeProvider === 'apple') && (
         <button
           type="button"
           className="pricing-manage-btn"
@@ -341,21 +464,58 @@ export default function PricingPage() {
           disabled={loading === 'portal'}
         >
           <Settings size={14} />
-          {loading === 'portal' ? 'Wird geöffnet…' : 'Abo verwalten / kündigen'}
+          {loading === 'portal'
+            ? 'Wird geöffnet…'
+            : activeProvider === 'apple' ? 'Apple-Abo verwalten' : 'Abo verwalten / kündigen'}
+        </button>
+      )}
+
+      {nativeIOS && (
+        <button
+          type="button"
+          className="pricing-manage-btn"
+          onClick={handleRestorePurchases}
+          disabled={restoring || !!loading}
+        >
+          {restoring ? 'Käufe werden wiederhergestellt…' : 'Käufe wiederherstellen'}
         </button>
       )}
 
       {errorMsg && (
         <div className="pricing-error" role="alert">{errorMsg}</div>
       )}
+      {!errorMsg && billingPlanError && (
+        <div className="pricing-error" role="alert">{billingPlanError.message}</div>
+      )}
 
-      <motion.div
-        className="pricing-climate-section"
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, delay: 0.3 }}
-      >
-        <div className="pricing-climate-hero" aria-hidden="true">
+      {nativeIOS && (
+        <div className="pricing-provider-note" role="note">
+          <p>
+            Die Zahlung wird nach der Kaufbestätigung deinem Apple Account belastet. Das Abo verlängert
+            sich automatisch, sofern du es nicht mindestens 24 Stunden vor Ende des Abrechnungszeitraums
+            kündigst. Die Verlängerung wird innerhalb von 24 Stunden vor Ablauf berechnet. Verwalten oder
+            kündigen kannst du es in deinen Apple-Aboeinstellungen.
+          </p>
+          <p>
+            <Link to="/datenschutz">Datenschutzerklärung</Link>
+            {' · '}
+            <Link to="/agb">AGB</Link>
+            {' · '}
+            <a href={APPLE_STANDARD_EULA_URL} target="_blank" rel="noreferrer">
+              Apple Standard-EULA
+            </a>
+          </p>
+        </div>
+      )}
+
+      {!nativeIOS && (
+        <motion.div
+          className="pricing-climate-section"
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, delay: 0.3 }}
+        >
+          <div className="pricing-climate-hero" aria-hidden="true">
           <svg viewBox="0 0 240 120" preserveAspectRatio="xMidYMid slice">
             <defs>
               <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
@@ -379,58 +539,61 @@ export default function PricingPage() {
               <circle cx="162" cy="72" r="9" />
               <rect x="170" y="82" width="4" height="12" fill="#3E2A1A" />
             </g>
-          </svg>
-          <div className="pricing-climate-stripe">
-            <span>powered by</span>
-            <strong>Stripe Climate</strong>
-          </div>
-        </div>
-        <div className="pricing-climate-body">
-          <div className="pricing-climate-title">
-            <Leaf size={18} />
-            <h3>Du arbeitest – wir helfen dem Klima.</h3>
-          </div>
-          <p className="pricing-climate-text">
-            <strong>1&nbsp;%</strong> von jedem zahlenden Abo fließt automatisch in <strong>Stripe Climate</strong>
-            – zertifizierte Verfahren zur Entfernung von CO₂ aus der Atmosphäre.
-            Du musst nichts extra tun: Wenn du dein Abo nutzt, leistest du einen Beitrag.
-          </p>
-          <div className="pricing-climate-stats">
-            <div className="pricing-climate-stat">
-              <TreeDeciduous size={18} />
-              <div>
-                <div className="pricing-climate-stat-num">1 %</div>
-                <div className="pricing-climate-stat-lbl">deines Abos für CO₂-Entfernung</div>
-              </div>
+            </svg>
+            <div className="pricing-climate-stripe">
+              <span>powered by</span>
+              <strong>Stripe Climate</strong>
             </div>
-            <div className="pricing-climate-stat">
-              <Wind size={18} />
-              <div>
-                <div className="pricing-climate-stat-num">100 %</div>
-                <div className="pricing-climate-stat-lbl">zertifiziert &amp; transparent</div>
-              </div>
-            </div>
-            <div className="pricing-climate-stat">
+          </div>
+          <div className="pricing-climate-body">
+            <div className="pricing-climate-title">
               <Leaf size={18} />
-              <div>
-                <div className="pricing-climate-stat-num">0 €</div>
-                <div className="pricing-climate-stat-lbl">Aufpreis für dich</div>
+              <h3>Du arbeitest – wir helfen dem Klima.</h3>
+            </div>
+            <p className="pricing-climate-text">
+              <strong>1&nbsp;%</strong> von jedem zahlenden Abo fließt automatisch in <strong>Stripe Climate</strong>
+              – zertifizierte Verfahren zur Entfernung von CO₂ aus der Atmosphäre.
+              Du musst nichts extra tun: Wenn du dein Abo nutzt, leistest du einen Beitrag.
+            </p>
+            <div className="pricing-climate-stats">
+              <div className="pricing-climate-stat">
+                <TreeDeciduous size={18} />
+                <div>
+                  <div className="pricing-climate-stat-num">1 %</div>
+                  <div className="pricing-climate-stat-lbl">deines Abos für CO₂-Entfernung</div>
+                </div>
+              </div>
+              <div className="pricing-climate-stat">
+                <Wind size={18} />
+                <div>
+                  <div className="pricing-climate-stat-num">100 %</div>
+                  <div className="pricing-climate-stat-lbl">zertifiziert &amp; transparent</div>
+                </div>
+              </div>
+              <div className="pricing-climate-stat">
+                <Leaf size={18} />
+                <div>
+                  <div className="pricing-climate-stat-num">0 €</div>
+                  <div className="pricing-climate-stat-lbl">Aufpreis für dich</div>
+                </div>
               </div>
             </div>
+            <a
+              className="pricing-climate-link"
+              href="https://stripe.com/climate"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Mehr über Stripe Climate erfahren →
+            </a>
           </div>
-          <a
-            className="pricing-climate-link"
-            href="https://stripe.com/climate"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Mehr über Stripe Climate erfahren →
-          </a>
-        </div>
-      </motion.div>
+        </motion.div>
+      )}
 
       <p className="pricing-disclaimer">
-        Sichere Zahlung über Stripe · Alle Preise inkl. MwSt. · Jederzeit kündbar.
+        {nativeIOS
+          ? 'Zahlung und Aboverwaltung über deinen Apple Account. Abos verlängern sich automatisch, sofern sie nicht mindestens 24 Stunden vor Ablauf gekündigt werden.'
+          : 'Sichere Zahlung über Stripe · Alle Preise inkl. MwSt. · Jederzeit kündbar.'}
       </p>
     </div>
   );

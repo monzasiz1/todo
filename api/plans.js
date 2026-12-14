@@ -3,11 +3,8 @@
  *
  * GET  /api/plans        – public: list all plans
  * GET  /api/plans/me     – auth: current user's plan
- * POST /api/plans/upgrade – auth: simulate plan upgrade (dev/test)
+ * POST /api/plans/upgrade – auth: reject direct paid-plan changes; allow free only
  *   body: { plan: 'pro' | 'team' | 'free' }
- *
- * In production replace the upgrade handler with a real
- * payment provider webhook (Stripe, LemonSqueezy, etc.).
  */
 
 const { getPool } = require('./_lib/db');
@@ -19,7 +16,7 @@ const VALID_PLANS = ['free', 'pro', 'team'];
 const PLAN_DEFS = {
   free:  { id: 'free',  label: 'Free',  price: 0,    priceLabel: 'Kostenlos' },
   pro:   { id: 'pro',   label: 'Pro',   price: 2.99, priceLabel: '2,99 €/Monat' },
-  team:  { id: 'team',  label: 'Team',  price: 9.99, priceLabel: '9,99 €/Monat/Nutzer' },
+  team:  { id: 'team',  label: 'Team',  price: 9.99, priceLabel: '9,99 €/Monat' },
 };
 
 module.exports = async function handler(req, res) {
@@ -41,8 +38,9 @@ module.exports = async function handler(req, res) {
     if (!user) return res.status(401).json({ error: 'Nicht autorisiert' });
 
     const pool = getPool();
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_source TEXT`);
     const result = await pool.query(
-      'SELECT plan, plan_expires_at FROM users WHERE id = $1',
+      'SELECT plan, plan_expires_at, subscription_source FROM users WHERE id = $1',
       [user.id]
     );
     if (!result.rows.length) return res.status(404).json({ error: 'Nutzer nicht gefunden' });
@@ -56,13 +54,13 @@ module.exports = async function handler(req, res) {
     return res.json({
       plan: planId,
       expires_at: row.plan_expires_at ?? null,
+      subscription_source: row.subscription_source ?? null,
       ai_usage: aiUsage, // { used, limit, period, remaining }
     });
   }
 
   // ── POST /api/plans/upgrade ────────────────────────────────────────────
-  // Produktiv: bezahlte Pläne laufen über Stripe (POST /api/billing/checkout).
-  // Dieser Endpoint erlaubt nur noch das freiwillige Downgrade auf "free".
+  // Purchases and cancellations must be handled by their original provider.
   if (req.method === 'POST' && action === 'upgrade') {
     const user = verifyToken(req);
     if (!user) return res.status(401).json({ error: 'Nicht autorisiert' });
@@ -74,12 +72,31 @@ module.exports = async function handler(req, res) {
 
     if (plan !== 'free') {
       return res.status(402).json({
-        error: 'Bezahlte Plaene werden ueber Stripe abgerechnet.',
+        error: 'Bezahlte Pläne müssen über den Zahlungsanbieter des jeweiligen Kanals abgeschlossen werden.',
         checkout: '/api/billing/checkout',
       });
     }
 
     const pool = getPool();
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_source TEXT`);
+    const current = await pool.query(
+      'SELECT plan, subscription_source FROM users WHERE id = $1',
+      [user.id]
+    );
+    const currentPlan = current.rows[0]?.plan;
+    const source = current.rows[0]?.subscription_source;
+    if (currentPlan === 'pro' || currentPlan === 'team') {
+      if (source === 'apple') {
+        return res.status(409).json({
+          error: 'Dein Abo wird über Apple verwaltet. Bitte kündige es in deinen Apple-Aboeinstellungen.',
+          code: 'apple_subscription_exists',
+        });
+      }
+      return res.status(409).json({
+        error: 'Ein bezahlter Plan kann nicht direkt beendet werden. Bitte verwalte ihn über den ursprünglichen Zahlungsanbieter.',
+        code: 'subscription_exists',
+      });
+    }
     await pool.query(
       `UPDATE users
          SET plan = 'free',
