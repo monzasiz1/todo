@@ -861,58 +861,65 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
   useEffect(() => {
     const wrapper = calendarWrapperRef.current;
     if (!wrapper || typeof window === 'undefined') return;
-    if (window.innerWidth < CALENDAR_DESKTOP_BREAKPOINT) return;
 
+    // Muss zur CSS-Media-Query passen, ab der `resize: both` aktiv ist.
+    const RESIZE_MIN_VIEWPORT = 1025;
     const hKey = getUserSpecificKey('beequ_calendar_desktop_h');
     const wKey = getUserSpecificKey('beequ_calendar_desktop_w');
+    const isResizableViewport = () => window.innerWidth >= RESIZE_MIN_VIEWPORT;
 
-    // Maximal verfuegbare Breite ermitteln (Parent-Container = .app-main bzw.
-    // .app-content-shell). Faellt der User von einem grossen Monitor zurueck
-    // auf z.B. ein MacBook 13", war eine zuvor gespeicherte Breite (z.B.
-    // 2000px) größer als der Viewport und der Kalender ragte rechts raus.
+    // Maximal verfuegbare Breite (Parent-Container), damit eine auf einem
+    // grossen Monitor gespeicherte Breite nie ueber den Rand ragt.
     const getMaxWidth = () => {
       const parent = wrapper.parentElement;
       const parentW = parent ? parent.clientWidth : window.innerWidth;
-      // Ein wenig Sicherheitsabstand, damit nichts am Rand klemmt.
-      return Math.max(640, parentW - 4);
+      return Math.max(0, parentW - 4);
     };
 
-    // Restore
-    try {
-      const savedH = localStorage.getItem(hKey);
-      const ph = savedH ? parseInt(savedH, 10) : NaN;
-      if (Number.isFinite(ph) && ph >= 480 && ph <= 8000) {
-        wrapper.style.height = `${ph}px`;
-      }
-      const savedW = localStorage.getItem(wKey);
-      const pw = savedW ? parseInt(savedW, 10) : NaN;
-      if (Number.isFinite(pw) && pw >= 640 && pw <= 12000) {
+    // Inline-Groesse nur auf Desktop setzen. Auf Tablet/Handy (oder nach
+    // Drehen/Verkleinern des Fensters) immer entfernen, sonst bleibt eine
+    // feste Desktop-Breite haengen und rechts entsteht ein leerer Streifen.
+    let applying = false;
+    const applySize = () => {
+      applying = true;
+      try {
+        if (!isResizableViewport()) {
+          wrapper.style.width = '';
+          wrapper.style.height = '';
+          return;
+        }
+        const ph = parseInt(localStorage.getItem(hKey) || '', 10);
+        wrapper.style.height = Number.isFinite(ph) && ph >= 480 && ph <= 8000 ? `${ph}px` : '';
+        const pw = parseInt(localStorage.getItem(wKey) || '', 10);
         const maxW = getMaxWidth();
-        wrapper.style.width = `${Math.min(pw, maxW)}px`;
+        // Gespeicherte Breite >= verfuegbare Breite → einfach volle Breite (CSS 100%).
+        wrapper.style.width = Number.isFinite(pw) && pw >= 640 && pw < maxW ? `${pw}px` : '';
+      } catch {
+        // ignore
+      } finally {
+        requestAnimationFrame(() => { applying = false; });
       }
-    } catch {
-      // ignore
-    }
+    };
 
-    // Wenn das Fenster verkleinert wird, gespeicherte Breite hart clampen,
-    // damit der Kalender nie über den sichtbaren Bereich hinausragt.
+    applySize();
+    let resizeRaf = 0;
     const onWindowResize = () => {
-      const maxW = getMaxWidth();
-      const currentW = wrapper.getBoundingClientRect().width;
-      if (currentW > maxW) {
-        wrapper.style.width = `${maxW}px`;
-      }
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(applySize);
     };
     window.addEventListener('resize', onWindowResize);
-    // Einmal initial nach Restore ausführen (falls Parent inzwischen
-    // schmaler ist als zur Zeit des Speicherns).
-    onWindowResize();
 
-    // Persist on resize (debounced via rAF, ignore initial mount)
+    // Nur echte Groessenaenderungen durch den User (Ziehen am Griff) merken –
+    // nicht, wenn sich das Fenster aendert oder wir selbst die Groesse setzen.
     let raf = 0;
     let didMount = false;
+    let lastWindowW = window.innerWidth;
     const ro = new ResizeObserver((entries) => {
       if (!didMount) { didMount = true; return; }
+      const windowChanged = window.innerWidth !== lastWindowW;
+      lastWindowW = window.innerWidth;
+      if (applying || windowChanged || !isResizableViewport()) return;
+      if (!wrapper.style.width && !wrapper.style.height) return; // kein User-Resize
       const entry = entries[0];
       if (!entry) return;
       const h = Math.round(entry.contentRect.height);
@@ -920,12 +927,8 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
       if (raf) cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         try {
-          if (h >= 480 && h <= 8000) {
-            localStorage.setItem(hKey, String(h));
-          }
-          if (w >= 640 && w <= 12000) {
-            localStorage.setItem(wKey, String(w));
-          }
+          if (h >= 480 && h <= 8000) localStorage.setItem(hKey, String(h));
+          if (w >= 640 && w <= 12000) localStorage.setItem(wKey, String(w));
         } catch {
           // ignore quota errors
         }
@@ -937,6 +940,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
       ro.disconnect();
       window.removeEventListener('resize', onWindowResize);
       if (raf) cancelAnimationFrame(raf);
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
     };
   }, []);
 
