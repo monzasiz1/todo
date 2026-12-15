@@ -345,7 +345,11 @@ export default function FriendsList({ onClose }) {
           <div className="friend-profile-error">
             <Lock size={32} strokeWidth={1.5} />
             <p>Profil nicht sichtbar</p>
-            <span>{viewProfile.friend?.name} hat ihr Profil auf privat gestellt.</span>
+            <span>
+              {/privat/i.test(viewProfile.error || '')
+                ? `${viewProfile.friend?.name || 'Diese Person'} hat das Profil auf privat gestellt.`
+                : (viewProfile.error || 'Profil konnte nicht geladen werden.')}
+            </span>
           </div>
         )}
 

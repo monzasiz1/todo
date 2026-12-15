@@ -436,34 +436,76 @@ export function useRealtime({ userId, enabled = true } = {}) {
       const presence = supabase.channel('rt-presence', {
         config: { presence: { key: String(userId) } },
       });
+      // Online-Liste immer aus dem vollständigen Presence-State ableiten.
+      // Früher wurde bei 'leave' der User direkt entfernt – war er auf einem
+      // zweiten Gerät/Tab noch verbunden, erschien er fälschlich offline.
+      const syncOnlineFromState = () => {
+        const state = presence.presenceState();
+        // state ist { '<userId>': [{ ...meta }, ...] } – nur Keys mit Metas zählen
+        const ids = Object.keys(state)
+          .filter((k) => Array.isArray(state[k]) && state[k].length > 0)
+          .map((k) => Number(k))
+          .filter(Boolean);
+        useStatusStore.getState().setOnlineUsers(ids);
+      };
+      const isForeground = () =>
+        typeof document === 'undefined' || document.visibilityState !== 'hidden';
+      const trackSelf = async () => {
+        try {
+          await presence.track({ user_id: userId, online_at: Date.now() });
+          setRealtimeActive(true);
+          setStatus({ presenceTracked: true });
+        } catch (e) {
+          setStatus({ presenceTracked: false, trackErr: e?.message });
+        }
+      };
       presence
-        .on('presence', { event: 'sync' }, () => {
-          const state = presence.presenceState();
-          // state ist { '<userId>': [{ ...meta }, ...] }
-          const ids = Object.keys(state).map((k) => Number(k)).filter(Boolean);
-          useStatusStore.getState().setOnlineUsers(ids);
-        })
-        .on('presence', { event: 'join' }, ({ key }) => {
-          if (key) useStatusStore.getState().addOnline(key);
-        })
-        .on('presence', { event: 'leave' }, ({ key }) => {
-          if (key) useStatusStore.getState().removeOnline(key);
-        })
+        .on('presence', { event: 'sync' }, syncOnlineFromState)
+        .on('presence', { event: 'join' }, syncOnlineFromState)
+        .on('presence', { event: 'leave' }, syncOnlineFromState)
         .subscribe(async (status, err) => {
           setStatus({ presenceChannel: status, presenceErr: err?.message });
           if (status === 'SUBSCRIBED') {
-            try {
-              await presence.track({ user_id: userId, online_at: Date.now() });
-              setRealtimeActive(true);
-              setStatus({ presenceTracked: true });
-            } catch (e) {
-              setStatus({ presenceTracked: false, trackErr: e?.message });
-            }
+            // Nur als online melden, wenn die App wirklich im Vordergrund ist.
+            if (isForeground()) await trackSelf();
+          } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            // Ohne Verbindung wissen wir nicht, wer online ist – lieber keinen
+            // grünen Punkt zeigen als einen veralteten.
+            useStatusStore.getState().setOnlineUsers([]);
           }
         });
+
+      // App im Hintergrund (iOS: App gewechselt / Bildschirm aus) => offline
+      // melden; zurück im Vordergrund => wieder online. Ohne das blieb man
+      // auf iOS noch so lange "online", bis der Socket irgendwann abriss.
+      const onPageHide = () => {
+        try { presence.untrack(); } catch { /* ignore */ }
+      };
+      const onVisibility = () => {
+        if (!isForeground()) {
+          try { presence.untrack(); } catch { /* ignore */ }
+          // Eigene Liste ist im Hintergrund nicht aktuell -> leeren; beim
+          // Zurückkehren liefert der nächste 'sync' den echten Stand.
+          useStatusStore.getState().setOnlineUsers([]);
+        } else if (presence.state === 'joined') {
+          trackSelf();
+          syncOnlineFromState();
+        }
+        // Ist der Channel nicht 'joined', trackt der SUBSCRIBED-Callback
+        // nach dem automatischen Reconnect.
+      };
+      try {
+        document.addEventListener('visibilitychange', onVisibility);
+        window.addEventListener('pagehide', onPageHide);
+      } catch { /* ignore */ }
+
       _rt.channels.push({
         channel: presence,
         cancel: () => {
+          try {
+            document.removeEventListener('visibilitychange', onVisibility);
+            window.removeEventListener('pagehide', onPageHide);
+          } catch { /* ignore */ }
           try { presence.untrack(); } catch { /* ignore */ }
         },
       });

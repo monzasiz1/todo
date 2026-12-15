@@ -24,6 +24,12 @@ workflows:
         script: |
           cd frontend
           export CAPACITOR_BUILD=true
+          if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_ANON_KEY" ]; then
+            echo "WARNING: VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY fehlen in der Codemagic-Gruppe beequ-ios-build."
+            echo "WARNING: Realtime (Online-Punkt, Tipp-Anzeige, Live-Chat) ist in diesem iOS-Build deaktiviert."
+          else
+            echo "Supabase Realtime ist fuer den iOS-Build konfiguriert."
+          fi
           npm run build
           if [ ! -d ios ]; then
             npx cap add ios
