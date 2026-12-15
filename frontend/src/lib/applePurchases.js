@@ -47,12 +47,25 @@ async function getPurchases(userId) {
   return purchases;
 }
 
+function describeStoreError(error) {
+  const parts = [error?.message || String(error)];
+  if (error?.code !== undefined && error?.code !== null) parts.push(`Code ${error.code}`);
+  if (error?.underlyingErrorMessage) parts.push(error.underlyingErrorMessage);
+  return parts.join(' · ');
+}
+
 export async function getApplePackages(userId) {
   const purchases = await getPurchases(userId);
-  const offerings = await purchases.getOfferings();
-  const packages = offerings.current?.availablePackages || [];
+  let offerings;
+  try {
+    offerings = await purchases.getOfferings();
+  } catch (error) {
+    throw new Error(`App-Store-Abos konnten nicht geladen werden: ${describeStoreError(error)}`);
+  }
+  const current = offerings?.current;
+  const packages = current?.availablePackages || [];
 
-  return Object.fromEntries(
+  const result = Object.fromEntries(
     Object.entries(PRODUCT_IDS).flatMap(([plan, intervals]) =>
       Object.entries(intervals).map(([interval, productId]) => [
         `${plan}_${interval}`,
@@ -60,6 +73,16 @@ export async function getApplePackages(userId) {
       ])
     )
   );
+
+  // Sonst zeigt die Seite nur still „nicht verfügbar“ und niemand sieht, warum.
+  if (!Object.values(result).some(Boolean)) {
+    const received = packages.map((item) => item.product?.identifier).filter(Boolean);
+    throw new Error(
+      `App-Store-Abos konnten nicht geladen werden (Angebot: ${current?.identifier || 'keins'}, `
+      + `Produkte: ${received.length ? received.join(', ') : 'keine'}).`
+    );
+  }
+  return result;
 }
 
 export async function purchaseApplePackage(userId, aPackage) {
