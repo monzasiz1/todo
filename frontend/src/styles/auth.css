@@ -579,116 +579,37 @@ html[data-theme="dark"]:has(.bq-auth-page) body {
   overscroll-behavior: none;
 }
 
-/* ════════════════════════════════════════════════════════════
-   PEEKING BUDDIES: Bienen-Kerlchen gucken ueber das
-   Registrieren-Fenster (Haende an der Kante, Kopf dahinter).
-═══════════════════════════════════════════════════════════════ */
-.peek-buddies {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 0;
-  z-index: 5;
-  pointer-events: none;
-}
-.peek-buddy {
-  position: absolute;
-  bottom: 0; /* = Oberkante des Fensters */
-  width: var(--w);
-  height: calc(var(--w) * 0.9);
-  transform: translateX(-50%);
-}
-/* Kopf wird an der Fensterkante abgeschnitten → wirkt "dahinter" */
-.peek-head-clip {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-}
-.peek-bob {
-  width: 100%;
-  height: 100%;
-  transform: translateY(100%);
-  animation:
-    peekEnter 0.75s cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--d) + 0.25s) both,
-    peekDuck var(--duck) ease-in-out calc(var(--d) + 3s) infinite;
-}
-.peek-shy-shift {
-  width: 100%;
-  height: 100%;
-  transition: transform 0.35s cubic-bezier(0.34, 1.4, 0.64, 1);
-}
-.peek-head { display: block; width: 100%; height: 100%; }
-
-.peek-eyes {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: peekBlink 4s ease-in-out infinite;
-}
-.peek-pupils { animation: peekLook 6s ease-in-out infinite; }
-
-/* Haende greifen die Kante (vor dem Fenster) */
-.peek-hand {
-  position: absolute;
-  bottom: -7px;
-  width: calc(var(--w) * 0.36);
-  height: auto;
-  opacity: 0;
-  animation: peekGrab 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) var(--d) both;
-  transition: transform 0.35s cubic-bezier(0.34, 1.4, 0.64, 1);
-}
-.peek-hand-l { left: calc(var(--w) * 0.02); }
-.peek-hand-r { right: calc(var(--w) * 0.02); }
-
-/* Passwortfeld aktiv: Augen zuhalten */
-.peek-buddies.is-shy .peek-shy-shift { transform: translateY(8%); }
-.peek-buddies.is-shy .peek-hand-l {
-  transform: translate(calc(var(--w) * 0.17), calc(var(--w) * -0.07 - 7px)) rotate(-10deg);
-}
-.peek-buddies.is-shy .peek-hand-r {
-  transform: translate(calc(var(--w) * -0.17), calc(var(--w) * -0.07 - 7px)) rotate(10deg);
-}
-.peek-buddies.is-shy .peek-bob { animation-play-state: running, paused; }
-
-@keyframes peekGrab {
-  from { opacity: 0; translate: 0 14px; }
-  to   { opacity: 1; translate: 0 0; }
-}
-@keyframes peekEnter {
-  from { transform: translateY(100%); }
-  to   { transform: translateY(12%); }
-}
-@keyframes peekDuck {
-  0%, 84% { transform: translateY(12%); }
-  88%, 92% { transform: translateY(100%); }
-  96%      { transform: translateY(5%); }
-  100%     { transform: translateY(12%); }
-}
-@keyframes peekBlink {
-  0%, 92%, 100% { transform: scaleY(1); }
-  95%           { transform: scaleY(0.1); }
-}
-@keyframes peekLook {
-  0%, 20%, 100% { transform: translateX(0); }
-  30%, 45%      { transform: translateX(-2.5px); }
-  60%, 75%      { transform: translateX(2.5px); }
-}
-
-/* Handy: etwas kleiner */
-@media (max-width: 480px) {
-  .peek-buddy-blue   { --w: 52px !important; }
-  .peek-buddy-bee    { --w: 64px !important; }
-  .peek-buddy-violet { --w: 48px !important; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .peek-bob { animation: none; transform: translateY(12%); }
-  .peek-hand { animation: none; opacity: 1; }
-  .peek-eyes, .peek-pupils { animation: none; }
-}
-
 /* Platz ueber dem Fenster fuer die Kerlchen */
 .bq-auth-page:has(.peek-buddies) .bq-auth-form-panel { margin-top: 64px; }
 @media (max-width: 600px) {
   .bq-auth-page:has(.peek-buddies) .bq-auth-form-panel { margin-top: calc(70px + env(safe-area-inset-top, 0px)); }
+}
+
+/* Handy + Tastatur offen: Fenster liegt im sichtbaren Bereich, nur der Inhalt scrollt.
+   So bleiben die Kerlchen ueber der Fensterkante immer zu sehen. */
+@media (max-width: 600px) {
+  html.auth-kb-open,
+  html.auth-kb-open body { overflow: hidden; }
+  html.auth-kb-open .bq-auth-page {
+    align-items: flex-start;
+    height: var(--auth-vvh, 100dvh);
+    min-height: 0;
+    overflow: hidden;
+  }
+  html.auth-kb-open .bq-auth-form-panel {
+    max-height: calc(var(--auth-vvh, 100dvh) - 70px - env(safe-area-inset-top, 0px));
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding-top: 22px;
+    padding-bottom: 12px;
+  }
+  html.auth-kb-open .bq-auth-form-inner {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+  html.auth-kb-open .bq-auth-back { display: none; }
 }

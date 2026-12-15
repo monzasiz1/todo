@@ -3,12 +3,15 @@ import '../styles/auth.css';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import beeMark from '../assets/bee-mark.png';
+import PeekingBuddies from '../components/PeekingBuddies';
+import { useAuthKeyboardDock } from '../hooks/useAuthKeyboardDock';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AlertCircle, ArrowLeft, ArrowRight, Key, Mail, ShieldCheck } from 'lucide-react';
 
 const ease = [0.25, 0.46, 0.45, 0.94];
 
 export default function Login() {
+  useAuthKeyboardDock();
   const location = useLocation();
   const [email, setEmail]       = useState('');
   const [password, setPassword] = useState('');
@@ -44,6 +47,7 @@ export default function Login() {
         <img src={beeMark} className="bq-auth-bee-img" alt="" draggable="false" />
       </div>
       <div className="bq-auth-form-panel">
+        <PeekingBuddies />
         {showPwReset && (
           <motion.div
             className="bq-auth-success"

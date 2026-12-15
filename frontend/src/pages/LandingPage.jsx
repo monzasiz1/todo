@@ -11,6 +11,7 @@ import {
 import { PLANS } from '../lib/plans';
 import { useAuthStore } from '../store/authStore';
 import '../styles/landing-v2.css';
+import PeekingBuddies from '../components/PeekingBuddies';
 
 /* ─────────────── data (preserved verbatim) ─────────────── */
 
@@ -536,6 +537,7 @@ export default function LandingPage() {
           >
             <div className="lp-hero-phone-glow" aria-hidden />
             <div className="lp-hero-phone">
+              <PeekingBuddies positions={['28%', '50%', '72%']} scale={0.62} className="peek-on-phone" />
               <div className="lp-hero-phone-screen">
                 <PhoneStatusBar />
                 <img src="/bilder/homehandy.png" alt="BeeQu App — Home" draggable={false} />
