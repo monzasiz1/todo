@@ -1,6 +1,7 @@
 ﻿import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Check, Sparkles, Users, Zap } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { PLANS } from '../lib/plans';
 import { api } from '../utils/api';
@@ -349,7 +350,9 @@ export default function UpgradeModal({ onClose, feature, recommendPlan = 'pro' }
 
           {!nativeIOS && (
             <p className="upgrade-modal-footer">
-              Sichere Zahlung über Stripe · Jederzeit kündbar
+              Sichere Zahlung über Stripe · Zum Laufzeitende kündbar ·{' '}
+              <Link to="/agb">AGB</Link> · <Link to="/datenschutz">Datenschutz</Link> ·{' '}
+              <Link to="/impressum">Impressum</Link>
             </p>
           )}
         </motion.div>

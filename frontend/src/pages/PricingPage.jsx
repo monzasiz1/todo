@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Check, ArrowLeft, Sparkles, Settings, Leaf, TreeDeciduous, Wind, Infinity as InfinityIcon, Wallet, Repeat, Paperclip } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { PLANS } from '../lib/plans';
 import { usePlan } from '../hooks/usePlan';
 import { useBillingPlan } from '../hooks/useBillingPlan';
@@ -576,7 +576,9 @@ export default function PricingPage() {
 
       {!nativeIOS && (
         <p className="pricing-disclaimer">
-          Sichere Zahlung über Stripe · Alle Preise inkl. MwSt. · Jederzeit kündbar.
+          Sichere Zahlung über Stripe · Preise wie im Checkout ausgewiesen · Kündigung über die Aboverwaltung.{' '}
+          <Link to="/agb">AGB</Link> · <Link to="/datenschutz">Datenschutz</Link> ·{' '}
+          <Link to="/impressum">Impressum</Link>
         </p>
       )}
     </div>

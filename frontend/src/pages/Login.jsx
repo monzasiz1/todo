@@ -141,6 +141,13 @@ export default function Login() {
             <span>Noch kein Konto?</span>
             <Link to="/register">Kostenlos registrieren</Link>
           </div>
+          <p className="bq-auth-consent">
+            <Link to="/datenschutz">Datenschutz</Link>
+            {' · '}
+            <Link to="/agb">AGB</Link>
+            {' · '}
+            <Link to="/impressum">Impressum</Link>
+          </p>
         </motion.div>
       </div>
     </div>

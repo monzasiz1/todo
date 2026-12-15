@@ -20,6 +20,7 @@ export default function AppleSubscriptionNotice() {
         <nav className="apple-subscription-notice-links" aria-label="Rechtliche Informationen">
           <Link to="/datenschutz">Datenschutz</Link>
           <Link to="/agb">AGB</Link>
+          <Link to="/impressum">Impressum</Link>
           <a href={APPLE_STANDARD_EULA_URL} target="_blank" rel="noopener noreferrer">
             Apple Standard-EULA
             <ExternalLink size={12} aria-hidden="true" />
