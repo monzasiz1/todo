@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useDragControls } from 'framer-motion';
-import { Bell, BellRing, X, Clock, Users, CheckCircle2, Sparkles, Settings, ArrowLeft, RefreshCw, AlertCircle, Wifi, WifiOff } from 'lucide-react';
+import { Bell, BellRing, X, Clock, Users, CheckCircle2, Sparkles, Settings, ArrowLeft, RefreshCw, AlertCircle, Wifi, WifiOff, MessageCircle } from 'lucide-react';
 import { useNotificationStore } from '../store/notificationStore';
 import { formatDistanceToNow, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
@@ -16,12 +16,13 @@ const TYPE_CONFIG = {
   team_task_created: { icon: Users, color: '#5856D6' },
   task_completed: { icon: CheckCircle2, color: '#34C759' },
   group_message: { icon: Users, color: '#2F80ED' },
+  task_comment: { icon: MessageCircle, color: '#34AADC' },
   test: { icon: Bell, color: '#34C759' },
 };
 
 const SETTINGS_CONFIG = [
   { key: 'reminder', icon: Clock, color: '#FF9500', label: 'Erinnerungen', desc: 'Termin-Erinnerung (5 Std. vorher) und Erinnerung geplant', prefKeys: ['reminder'] },
-  { key: 'group_activity', icon: Users, color: '#2F80ED', label: 'Gruppen-Benachrichtigungen', desc: 'Neue Gruppenaufgaben und Gruppennachrichten', prefKeys: ['team_task', 'group_message'] },
+  { key: 'group_activity', icon: Users, color: '#2F80ED', label: 'Gruppen-Benachrichtigungen', desc: 'Neue Gruppenaufgaben, Kommentare und Gruppennachrichten', prefKeys: ['team_task', 'group_message'] },
   { key: 'daily_tasks', icon: CheckCircle2, color: '#007AFF', label: 'Tägliche Zusammenfassung', desc: 'Offene Aufgaben am Abend', prefKeys: ['daily_tasks'] },
   { key: 'engagement', icon: Sparkles, color: '#AF52DE', label: 'Motivations-Tipps', desc: 'Nach längerer Inaktivität', prefKeys: ['engagement'] },
 ];
