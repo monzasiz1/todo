@@ -351,9 +351,6 @@ export const useAuthStore = create((set) => ({
     clearLocalAppCaches();
     set({ user: null, token: null });
 
-    const isPwa = window.matchMedia('(display-mode: standalone)').matches
-      || window.navigator.standalone === true;
-    const isElectron = typeof window !== 'undefined' && !!window.electronApp;
     const isCapacitor = typeof window !== 'undefined'
       && !!window.Capacitor
       && (typeof window.Capacitor.isNativePlatform !== 'function'
@@ -365,7 +362,8 @@ export const useAuthStore = create((set) => ({
       return;
     }
 
-    const target = (isPwa || isElectron) ? '/app/login' : '/';
+    // Nach dem Abmelden immer zurueck in den Login (nicht auf die Landing).
+    const target = '/app/login';
 
     // Navigation auf den nächsten Tick verschieben + replace(): die Storage-/
     // SW-Arbeit ist dann abgeschlossen und kollidiert nicht mit dem
