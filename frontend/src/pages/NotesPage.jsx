@@ -1,7 +1,7 @@
 ﻿import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback, memo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, useDragControls } from 'framer-motion';
-import { Plus, ZoomIn, ZoomOut, X, CalendarDays, Pin, CheckSquare, Calendar, Check, Archive, RotateCcw, Trash2, LayoutGrid, Link2, Unlink, Maximize2, Wand2, Palette, Search, MoreHorizontal } from 'lucide-react';
+import { Plus, ZoomIn, ZoomOut, X, CalendarDays, Pin, CheckSquare, Calendar, Check, Archive, RotateCcw, Trash2, LayoutGrid, Link2, Unlink, Maximize2, Wand2, Palette, Search, MoreHorizontal, Hash } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useOpenTask } from '../hooks/useOpenTask';
 import TaskDetailModal from '../components/TaskDetailModal';
@@ -2362,34 +2362,6 @@ export default function NotesPage() {
             />
           ))}
 
-          {notes.length === 0 && (
-            <div className="empty-board">
-              <div className="empty-board-content">
-                <div className="empty-board-icon"><Pin size={32} /></div>
-                <h2>Dein Notizen-Board ist leer</h2>
-                <p>Sammle Ideen, Skizzen und Aufgaben - frei platzierbar, durchsuchbar und mit Hashtags filterbar.</p>
-                <button className="board-control-btn primary large" onClick={handleCreateNote}>
-                  <Plus size={18} />
-                  Erste Notiz erstellen
-                </button>
-                <div className="empty-board-tiles">
-                  <div className="empty-board-tile">
-                    <strong>Frei platzieren</strong>
-                    <span>Notizen per Drag &amp; Drop verschieben oder Auto-Layout nutzen.</span>
-                  </div>
-                  <div className="empty-board-tile">
-                    <strong>#Hashtags</strong>
-                    <span>Schreibe <code>#idee</code> oder <code>#bug</code> - Tags werden automatisch erkannt und filterbar.</span>
-                  </div>
-                  <div className="empty-board-tile">
-                    <strong>Verknüpfen</strong>
-                    <span>Notizen mit Aufgaben oder anderen Notizen verbinden - inkl. Whiteboard-Modus.</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
           {notes.length > 0
             && matchedNoteIds != null
             && matchedNoteIds.size === 0 && (
@@ -2420,6 +2392,34 @@ export default function NotesPage() {
             </div>
           )}
         </div>
+
+        {/* Leer-Zustand ausserhalb des gezoomten Boards: bleibt mittig und klein */}
+        {notes.length === 0 && (
+          <div className="empty-board empty-board--fresh">
+            <motion.div
+              className="notes-empty-card"
+              initial={{ opacity: 0, y: 14, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+            >
+              <span className="notes-empty-glow" aria-hidden="true" />
+              <div className="notes-empty-icon" aria-hidden="true">
+                <Pin size={22} strokeWidth={2.3} />
+              </div>
+              <h2>Noch keine Notizen</h2>
+              <p>Halte Ideen fest, sortiere sie frei und finde alles per #Tag wieder.</p>
+              <button type="button" className="notes-empty-cta" onClick={handleCreateNote}>
+                <Plus size={17} strokeWidth={2.6} />
+                Erste Notiz erstellen
+              </button>
+              <div className="notes-empty-chips">
+                <span><LayoutGrid size={12} /> Frei platzieren</span>
+                <span><Hash size={12} /> Tags</span>
+                <span><Link2 size={12} /> Verknüpfen</span>
+              </div>
+            </motion.div>
+          </div>
+        )}
       </div>
 
       {showMobileHint && (
