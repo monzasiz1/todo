@@ -41,7 +41,6 @@ export default function Login() {
   return (
     <div className="bq-auth-page">
       <div className="bq-auth-bee" aria-hidden="true">
-        <img src={beeMark} className="bq-auth-bee-glow" alt="" draggable="false" />
         <img src={beeMark} className="bq-auth-bee-img" alt="" draggable="false" />
       </div>
       <div className="bq-auth-form-panel">
