@@ -5367,6 +5367,76 @@ body.cal-is-dragging * {
   color: var(--text-tertiary);
 }
 
+.apple-subscription-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 760px;
+  margin: 18px auto 24px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--surface-2), var(--card-solid));
+  box-shadow: var(--shadow-sm);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.apple-subscription-notice-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--primary-bg);
+  color: var(--primary);
+}
+
+.apple-subscription-notice-content {
+  min-width: 0;
+}
+
+.apple-subscription-notice-title {
+  display: block;
+  margin: 1px 0 5px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.apple-subscription-notice-content p {
+  margin: 0;
+}
+
+.apple-subscription-notice-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 10px;
+}
+
+.upgrade-modal .apple-subscription-notice {
+  margin-top: 14px;
+  margin-bottom: 0;
+}
+
+.apple-subscription-notice-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.apple-subscription-notice-links a:hover {
+  text-decoration: underline;
+}
+
 /* ========== PLAN GATE ========== */
 .plan-gate-wrap {
   position: relative;
