@@ -54,11 +54,30 @@ function describeStoreError(error) {
   return parts.join(' · ');
 }
 
+const STORE_TIMEOUT_MS = 15000;
+
+// Ein haengender Aufruf meldet sonst weder Erfolg noch Fehler.
+function withTimeout(promise, step) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`Zeitüberschreitung bei: ${step}`)),
+      STORE_TIMEOUT_MS
+    );
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 export async function getApplePackages(userId) {
-  const purchases = await getPurchases(userId);
+  let purchases;
+  try {
+    purchases = await withTimeout(getPurchases(userId), 'Verbindung zu RevenueCat');
+  } catch (error) {
+    throw new Error(`App-Store-Abos konnten nicht geladen werden: ${describeStoreError(error)}`);
+  }
   let offerings;
   try {
-    offerings = await purchases.getOfferings();
+    offerings = await withTimeout(purchases.getOfferings(), 'Laden der Produkte');
   } catch (error) {
     throw new Error(`App-Store-Abos konnten nicht geladen werden: ${describeStoreError(error)}`);
   }
