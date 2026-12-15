@@ -8,7 +8,8 @@ import { api } from '../utils/api';
 // TaskDetailModal ist gross und nur sichtbar, wenn der User eine Karte
 // oeffnet - lazy ausgliedern, um das Initial-Bundle zu verkleinern.
 const TaskDetailModal = lazy(() => import('./TaskDetailModal'));
-const TaskEditModal = lazy(() => import('./TaskEditModal'));
+const loadTaskEditModal = () => import('./TaskEditModal');
+const TaskEditModal = lazy(loadTaskEditModal);
 import { Check, Trash2, Clock, Calendar, CalendarCheck, GripVertical, Lock, Users, UserCheck, Repeat, Paperclip, Video, Circle, ThumbsDown, MapPin, Pencil, Share2 } from 'lucide-react';
 import { format, parseISO, isToday, isTomorrow, isPast } from 'date-fns';
 import { de } from 'date-fns/locale';
@@ -43,6 +44,7 @@ function TaskCard({ task, index, disableLayout = false, showDashboardDateTile = 
   const swipeWrapRef = useRef(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [editTask, setEditTask] = useState(null);
+  const editPrefetchRef = useRef(null); // { id, promise } – vorab geladene Aufgabendaten
 
   const formatDate = (dateStr) => {
     if (!dateStr) return null;
@@ -410,15 +412,31 @@ function TaskCard({ task, index, disableLayout = false, showDashboardDateTile = 
   };
   // Bearbeiten oeffnet direkt das Bearbeiten-Fenster (nicht die Detailansicht).
   // Dashboard-Tasks sind "lite", daher vorher vollstaendige Daten laden.
+  // Vorladen, sobald die Aktionen sichtbar werden: Code des Fensters + volle Daten.
+  // Beim Tippen auf "Bearbeiten" ist dann alles da und das Fenster oeffnet sofort.
+  const prefetchEdit = () => {
+    if (!canEdit) return;
+    loadTaskEditModal().catch(() => {});
+    const taskId = String(task?.id ?? '');
+    if (!taskId || taskId.startsWith('v_')) return;
+    if (editPrefetchRef.current?.id === taskId) return;
+    editPrefetchRef.current = { id: taskId, promise: api.getTask(taskId).catch(() => null) };
+  };
+  useEffect(() => {
+    if (swipeOpen) prefetchEdit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [swipeOpen]);
+
   const handleSwipeEdit = (e) => {
     e.stopPropagation();
     closeSwipe();
     if (!canEdit) { openTask(task); return; }
     const taskId = String(task?.id ?? '');
     if (!taskId || taskId.startsWith('v_')) { setEditTask(task); return; }
-    api.getTask(taskId)
-      .then((fresh) => setEditTask(fresh && String(fresh.id) === taskId ? { ...task, ...fresh } : task))
-      .catch(() => setEditTask(task));
+    prefetchEdit();
+    const { promise } = editPrefetchRef.current;
+    editPrefetchRef.current = null; // naechstes Mal wieder frisch laden
+    promise.then((fresh) => setEditTask(fresh && String(fresh.id) === taskId ? { ...task, ...fresh } : task));
   };
   const handleSwipeDelete = (e) => {
     e.stopPropagation();
