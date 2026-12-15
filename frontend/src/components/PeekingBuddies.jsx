@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import '../styles/peek-buddies.css';
 
 /**
  * Kleine Bienen-Kerlchen, die sich von hinten an der Oberkante des
@@ -60,7 +61,7 @@ function Head({ b }) {
   );
 }
 
-export default function PeekingBuddies() {
+export default function PeekingBuddies({ positions, scale = 1, className = '' }) {
   const [shy, setShy] = useState(false);
 
   useEffect(() => {
@@ -76,14 +77,18 @@ export default function PeekingBuddies() {
   }, []);
 
   return (
-    <div className={`peek-buddies${shy ? ' is-shy' : ''}`} aria-hidden="true">
-      {BUDDIES.map((b) => (
+    <div
+      className={`peek-buddies${shy ? ' is-shy' : ''}${className ? ` ${className}` : ''}`}
+      style={scale !== 1 ? { '--peek-scale': scale } : undefined}
+      aria-hidden="true"
+    >
+      {BUDDIES.map((b, i) => (
         <div
           key={b.id}
           className={`peek-buddy peek-buddy-${b.id}`}
           style={{
-            left: b.left,
-            '--w': `${b.w}px`,
+            left: positions?.[i] ?? b.left,
+            '--w': `calc(${b.w}px * var(--peek-scale, 1))`,
             '--d': `${b.delay}s`,
             '--duck': `${b.duck}s`,
           }}

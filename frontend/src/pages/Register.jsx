@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import beeMark from '../assets/bee-mark.png';
+import { useAuthKeyboardDock } from '../hooks/useAuthKeyboardDock';
 import PeekingBuddies from '../components/PeekingBuddies';
 import { motion } from 'framer-motion';
 import { AlertCircle, ArrowRight, CalendarDays, Key, Mail, Sparkles, User, UsersRound } from 'lucide-react';
@@ -9,6 +10,7 @@ import { AlertCircle, ArrowRight, CalendarDays, Key, Mail, Sparkles, User, Users
 const ease = [0.25, 0.46, 0.45, 0.94];
 
 export default function Register() {
+  useAuthKeyboardDock();
   const [name, setName]         = useState('');
   const [email, setEmail]       = useState('');
   const [password, setPassword] = useState('');
