@@ -14614,7 +14614,7 @@ body.cal-is-dragging * {
   background: rgba(0, 0, 0, 0.4);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  z-index: 1001;
+  z-index: 10400; /* ueber Friends-Panel (mobil 10300) und BottomNav (10100) */
   display: flex;
   justify-content: center;
   align-items: flex-start;
