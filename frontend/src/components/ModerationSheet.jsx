@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Flag, Ban, Loader2 } from 'lucide-react';
+import { Flag, Ban, Loader2, Trash2 } from 'lucide-react';
 import { api } from '../utils/api';
 import { useModerationStore } from '../store/moderationStore';
 import { useTaskStore } from '../store/taskStore';
@@ -24,8 +24,9 @@ const REASONS = [
  *   blockTarget?: { id, name, avatar_color?, avatar_url? } — Nutzer, der
  *     blockiert werden kann (bei Gruppen-Meldungen weglassen)
  *   onBlocked?(userId)
+ *   onAdminDelete?() — nur fuer Gruppen-Owner/Admins: Nachricht fuer alle loeschen
  */
-export default function ModerationSheet({ open, onClose, target, blockTarget, onBlocked }) {
+export default function ModerationSheet({ open, onClose, target, blockTarget, onBlocked, onAdminDelete }) {
   const addToast = useTaskStore((s) => s.addToast);
   const blockUser = useModerationStore((s) => s.blockUser);
   const [step, setStep] = useState(blockTarget ? 'menu' : 'report');
@@ -132,6 +133,15 @@ export default function ModerationSheet({ open, onClose, target, blockTarget, on
                       <span className="dt-choice-btn-hint">Du siehst keine Nachrichten dieser Person mehr.</span>
                     </span>
                   </button>
+                  {onAdminDelete && (
+                    <button type="button" className="dt-choice-btn dt-choice-btn-danger" onClick={() => setStep('adminDelete')}>
+                      <span className="dt-choice-btn-icon"><Trash2 size={20} /></span>
+                      <span className="dt-choice-btn-content">
+                        <span className="dt-choice-btn-label">Nachricht löschen</span>
+                        <span className="dt-choice-btn-hint">Als Gruppen-Admin für alle Mitglieder entfernen.</span>
+                      </span>
+                    </button>
+                  )}
                 </div>
               </>
             )}
@@ -216,6 +226,31 @@ export default function ModerationSheet({ open, onClose, target, blockTarget, on
                     <span className="dt-choice-btn-icon">{busy ? <Loader2 size={20} className="spin" /> : <Ban size={20} />}</span>
                     <span className="dt-choice-btn-content">
                       <span className="dt-choice-btn-label">Blockieren</span>
+                    </span>
+                  </button>
+                </div>
+              </>
+            )}
+
+            {step === 'adminDelete' && (
+              <>
+                <div className="dt-choice-header">
+                  <h2 className="dt-choice-title">Nachricht löschen?</h2>
+                  {target?.label && <p className="dt-choice-task-title">„{target.label}"</p>}
+                  <p className="dt-choice-description">
+                    Die Nachricht von {blockTarget?.name || 'diesem Mitglied'} wird für alle
+                    Mitglieder der Gruppe entfernt. Das kann nicht rückgängig gemacht werden.
+                  </p>
+                </div>
+                <div className="dt-choice-actions">
+                  <button
+                    type="button"
+                    className="dt-choice-btn dt-choice-btn-danger"
+                    onClick={() => { onAdminDelete?.(); onClose(); }}
+                  >
+                    <span className="dt-choice-btn-icon"><Trash2 size={20} /></span>
+                    <span className="dt-choice-btn-content">
+                      <span className="dt-choice-btn-label">Endgültig löschen</span>
                     </span>
                   </button>
                 </div>

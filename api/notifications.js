@@ -1,6 +1,7 @@
 const { getPool } = require('./_lib/db');
 const { verifyToken, cors } = require('./_lib/auth');
 const { sendPushToUser, isApnsConfigured } = require('./_lib/pushService');
+const { ensureNotificationRefColumn } = require('./_lib/notificationRef');
 
 function parsePositiveInt(value, fallback, max) {
   const parsed = Number.parseInt(String(value ?? ''), 10);
@@ -140,8 +141,9 @@ module.exports = async function handler(req, res) {
       params.push(offset);
       const offsetParam = `$${params.length}`;
 
+      await ensureNotificationRefColumn(pool);
       const { rows } = await pool.query(
-        `SELECT id, type, task_id, group_id, title, body, sent_at
+        `SELECT id, type, task_id, group_id, ref_id, title, body, sent_at
          FROM notification_log
          WHERE ${where.join(' AND ')}
          ORDER BY sent_at DESC
