@@ -6,6 +6,7 @@ import { PLANS } from '../lib/plans';
 import { usePlan } from '../hooks/usePlan';
 import { useBillingPlan } from '../hooks/useBillingPlan';
 import AppleSubscriptionNotice from '../components/AppleSubscriptionNotice';
+import ActiveSubscriptionNotice from '../components/ActiveSubscriptionNotice';
 import { api } from '../utils/api';
 import { reloadApp } from '../utils/reloadApp';
 import { useAuthStore } from '../store/authStore';
@@ -452,9 +453,7 @@ export default function PricingPage() {
       )}
 
       {nativeIOS && hasPaidPlan && activeProvider !== 'apple' && (
-        <p className="pricing-provider-note" role="status">
-          Für dieses Konto ist bereits ein Abo aktiv. Ein weiteres Abo wird in der iOS-App nicht gestartet.
-        </p>
+        <ActiveSubscriptionNotice planId={planId} />
       )}
 
       {hasPaidPlan && (!nativeIOS || activeProvider === 'apple') && (
