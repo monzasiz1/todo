@@ -2580,11 +2580,15 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
     );
   };
 
+  // Auf dem Handy kompakter, damit die Navigation nicht aus dem Bild rutscht.
+  const compactHeader = isMobile && !viewportState.isTabletTouch;
   const headerText = view === 'month'
     ? format(currentDate, 'MMMM yyyy', { locale: de })
     : view === 'day'
-      ? format(selectedDate || currentDate, 'EEEE, d. MMMM yyyy', { locale: de })
-      : `KW ${format(currentDate, 'w')} · ${format(startOfWeek(currentDate, { weekStartsOn: 1 }), 'd. MMM', { locale: de })} – ${format(endOfWeek(currentDate, { weekStartsOn: 1 }), 'd. MMM yyyy', { locale: de })}`;
+      ? format(selectedDate || currentDate, compactHeader ? 'EEE, d. MMM yyyy' : 'EEEE, d. MMMM yyyy', { locale: de })
+      : compactHeader
+        ? `KW ${format(currentDate, 'w')} · ${format(startOfWeek(currentDate, { weekStartsOn: 1 }), 'd. MMM', { locale: de })} – ${format(endOfWeek(currentDate, { weekStartsOn: 1 }), 'd. MMM', { locale: de })}`
+        : `KW ${format(currentDate, 'w')} · ${format(startOfWeek(currentDate, { weekStartsOn: 1 }), 'd. MMM', { locale: de })} – ${format(endOfWeek(currentDate, { weekStartsOn: 1 }), 'd. MMM yyyy', { locale: de })}`;
 
   // â”€â”€ Universal fullscreen toggle optimized for all devices â”€â”€
   const toggleCalendarFullscreen = useCallback(async () => {

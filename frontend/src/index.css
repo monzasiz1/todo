@@ -36157,6 +36157,33 @@ html[data-theme="dark"] .pricing-cta-btn.current,
     padding: 10px 10px 10px 14px !important;
     align-items: center;
     gap: 8px;
+    flex-wrap: nowrap !important;
+    min-width: 0;
+  }
+  /* Titel darf schrumpfen (mit …), Navigation bleibt immer voll sichtbar */
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-mp-wrap {
+    flex: 1 1 auto;
+    width: auto !important;
+    min-width: 0;
+  }
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-mp-trigger {
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-mp-trigger span {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-controls {
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+  .calendar-page-wrap .calendar-wrapper.calendar-view-day:not(.calendar-is-fullscreen) .cal-mp-trigger,
+  .calendar-page-wrap .calendar-wrapper.calendar-view-week:not(.calendar-is-fullscreen) .cal-mp-trigger {
+    font-size: 17px !important;
   }
   .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-mp-trigger {
     background: transparent !important;
