@@ -529,9 +529,16 @@ export default function Dashboard() {
       completed_lookback_days: DASHBOARD_COMPLETED_LOOKBACK_DAYS,
     }, { force: true });
 
-    // Auto-refresh every 60 s so newly shared/group tasks appear without manual reload
+    // Auto-refresh so newly shared/group tasks appear without manual reload.
+    // Mit aktivem Realtime kommen Änderungen sofort per Event
+    // (beequ:tasks-changed) → dann nur noch alle 5 min als Sicherheitsnetz.
+    // Spart viel Datenverkehr, wenn die App lange offen ist.
+    let lastAutoRefreshAt = Date.now();
     const interval = setInterval(() => {
+      const minGap = window.__beequRealtimeActive ? 300000 : 60000;
+      if (Date.now() - lastAutoRefreshAt < minGap - 1000) return;
       if (!document.hidden) {
+        lastAutoRefreshAt = Date.now();
         fetchTasks({
           lite: 'true',
           limit: DASHBOARD_FETCH_LIMIT,
