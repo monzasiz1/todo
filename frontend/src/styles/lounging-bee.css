@@ -1,0 +1,95 @@
+/* =====================================================================
+   LAESSIGE BIENE auf der Karte des aktuellen Abos
+   SVG: viewBox 0 0 120 80, Kartenkante bei y=64 → 80% der Hoehe ueber der Kante
+   ===================================================================== */
+.lounging-bee {
+  --bw: 140px;
+  position: absolute;
+  right: -8px;
+  top: calc(var(--bw) * -0.5333); /* = -(64/80) * (Breite * 80/120) */
+  width: var(--bw);
+  aspect-ratio: 120 / 80;
+  z-index: 11;
+  pointer-events: none;
+  animation: lbDrop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.45s both;
+}
+.lounging-bee-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* Atmen */
+.lb-body {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: lbBreathe 3.6s ease-in-out infinite;
+}
+/* Beine baumeln */
+.lb-leg { transform-box: fill-box; transform-origin: 50% 0%; }
+.lb-leg-a { animation: lbSwing 1.9s ease-in-out infinite alternate; }
+.lb-leg-b { animation: lbSwing 2.3s ease-in-out 0.4s infinite alternate-reverse; }
+/* Fluegel flattern leicht */
+.lb-wings {
+  transform-box: fill-box;
+  transform-origin: 30% 90%;
+  animation: lbWings 2.8s ease-in-out infinite;
+}
+/* Kopf nickt minimal, Fuehler wippen */
+.lb-head {
+  transform-box: fill-box;
+  transform-origin: 40% 90%;
+  animation: lbNod 5.5s ease-in-out infinite;
+}
+.lb-antennae {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: lbAntenna 3.2s ease-in-out infinite;
+}
+/* Glanz auf der Sonnenbrille */
+.lb-glint { animation: lbGlint 5s ease-in-out 1.5s infinite; }
+
+@keyframes lbDrop {
+  from { opacity: 0; transform: translateY(-36px) rotate(-6deg); }
+  to   { opacity: 1; transform: translateY(0) rotate(0); }
+}
+@keyframes lbBreathe {
+  0%, 100% { transform: scale(1, 1); }
+  50%      { transform: scale(1.015, 1.06); }
+}
+@keyframes lbSwing {
+  from { transform: rotate(-12deg); }
+  to   { transform: rotate(14deg); }
+}
+@keyframes lbWings {
+  0%, 100% { transform: rotate(0deg); }
+  50%      { transform: rotate(-7deg); }
+}
+@keyframes lbNod {
+  0%, 70%, 100% { transform: rotate(0deg); }
+  80%           { transform: rotate(-5deg); }
+  90%           { transform: rotate(2deg); }
+}
+@keyframes lbAntenna {
+  0%, 100% { transform: rotate(0deg); }
+  30%      { transform: rotate(-6deg); }
+  60%      { transform: rotate(4deg); }
+}
+@keyframes lbGlint {
+  0%, 80%, 100% { opacity: 0; }
+  86%           { opacity: 1; }
+}
+
+/* "Dein Plan"-Schild nach links, rechts liegt die Biene */
+.pricing-card.current:has(.lounging-bee) .pricing-current-label {
+  left: 18px;
+  transform: none;
+}
+
+/* Platz ueber den Karten, damit die Biene nicht abgeschnitten wird */
+.pricing-cards:has(.lounging-bee) { margin-top: 40px; }
+@media (max-width: 768px) {
+  .lounging-bee { --bw: 124px; right: -4px; }
+  /* Karussell schneidet oben ab → mehr Innenabstand */
+  .pricing-cards:has(.lounging-bee) { margin-top: 0; padding-top: 62px !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lounging-bee, .lb-body, .lb-leg, .lb-wings, .lb-head, .lb-antennae, .lb-glint { animation: none; }
+}
