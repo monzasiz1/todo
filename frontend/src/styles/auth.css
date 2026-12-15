@@ -518,46 +518,56 @@ html[data-theme="dark"] .bq-auth-verify {
 }
 
 /* ════════════════════════════════════════════════════════════
-   BEE-LOGO im Hintergrund: gross, schraeg oben links, sanftes
-   Schweben + pulsierendes blaues Leuchten (nur Zeichen, ohne Namen)
+   BEE-LOGO im Hintergrund: gross, schraeg oben links.
+   Leuchten = unscharfe Kopie dahinter (statt drop-shadow-Filter,
+   den iOS bei grossen animierten Bildern oft nicht zeichnet).
 ═══════════════════════════════════════════════════════════════ */
 .bq-auth-bee {
   position: fixed;
   top: clamp(-90px, -6vw, -30px);
   left: clamp(-120px, -7vw, -40px);
   width: clamp(300px, 40vw, 640px);
-  height: auto;
+  aspect-ratio: 1 / 1;
   z-index: 1; /* ueber Glow/Grid (0), unter der Karte (2) */
   pointer-events: none;
   user-select: none;
-  -webkit-user-drag: none;
-  opacity: 0.9;
   transform: rotate(-16deg);
   transform-origin: 40% 40%;
-  filter:
-    drop-shadow(0 0 18px rgba(0, 122, 255, 0.55))
-    drop-shadow(0 0 48px rgba(0, 122, 255, 0.35));
+  will-change: transform;
   animation:
     bqBeeIn 0.9s cubic-bezier(0.22, 1, 0.36, 1) both,
-    bqBeeFloat 9s ease-in-out 0.9s infinite,
-    bqBeeGlow 4.5s ease-in-out 0.9s infinite;
+    bqBeeFloat 9s ease-in-out 0.9s infinite;
 }
+.bq-auth-bee img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+/* Leuchten: weichgezeichnete, aufgehellte Kopie, pulsiert ueber Opacity */
+.bq-auth-bee-glow {
+  filter: blur(22px) saturate(1.8) brightness(1.35);
+  -webkit-filter: blur(22px) saturate(1.8) brightness(1.35);
+  transform: scale(1.06) translateZ(0);
+  opacity: 0.75;
+  animation: bqBeeGlow 4.5s ease-in-out 0.9s infinite;
+}
+.bq-auth-bee-img { opacity: 0.95; }
 
 @keyframes bqBeeIn {
   from { opacity: 0; transform: rotate(-28deg) translate(-40px, -30px) scale(0.9); }
-  to   { opacity: 0.9; transform: rotate(-16deg); }
+  to   { opacity: 1; transform: rotate(-16deg); }
 }
 @keyframes bqBeeFloat {
   0%, 100% { transform: rotate(-16deg) translate(0, 0); }
   50%      { transform: rotate(-13deg) translate(6px, 10px); }
 }
 @keyframes bqBeeGlow {
-  0%, 100% {
-    filter: drop-shadow(0 0 18px rgba(0, 122, 255, 0.5)) drop-shadow(0 0 48px rgba(0, 122, 255, 0.3));
-  }
-  50% {
-    filter: drop-shadow(0 0 26px rgba(0, 140, 255, 0.75)) drop-shadow(0 0 70px rgba(79, 107, 255, 0.45));
-  }
+  0%, 100% { opacity: 0.55; }
+  50%      { opacity: 1; }
 }
 
 /* Handy: Karte sitzt unten → Logo darf oben groesser wirken */
@@ -566,10 +576,23 @@ html[data-theme="dark"] .bq-auth-verify {
     top: calc(env(safe-area-inset-top, 0px) - 18px);
     left: -16vw;
     width: 92vw;
-    opacity: 0.85;
+  }
+  .bq-auth-bee-glow {
+    filter: blur(16px) saturate(1.8) brightness(1.35);
+    -webkit-filter: blur(16px) saturate(1.8) brightness(1.35);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bq-auth-bee { animation: none; }
+  .bq-auth-bee, .bq-auth-bee-glow { animation: none; }
+}
+
+/* Beim Ziehen/Nachfedern auf dem Handy keinen anderen Hintergrund zeigen:
+   html/body bekommen auf Login/Registrierung die Farbe der Seite. */
+html:has(.bq-auth-page),
+html:has(.bq-auth-page) body,
+html[data-theme="dark"]:has(.bq-auth-page),
+html[data-theme="dark"]:has(.bq-auth-page) body {
+  background: #f8f9fa !important;
+  overscroll-behavior: none;
 }

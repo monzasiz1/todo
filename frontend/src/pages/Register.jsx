@@ -187,7 +187,10 @@ export default function Register() {
 
   return (
     <div className="bq-auth-page">
-      <img src={beeMark} className="bq-auth-bee" alt="" aria-hidden="true" draggable="false" />
+      <div className="bq-auth-bee" aria-hidden="true">
+        <img src={beeMark} className="bq-auth-bee-glow" alt="" draggable="false" />
+        <img src={beeMark} className="bq-auth-bee-img" alt="" draggable="false" />
+      </div>
 
       {!(typeof window !== 'undefined' && window.electronApp) && (
         <Link to="/landing" className="bq-auth-back">
