@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import beeMark from '../assets/bee-mark.png';
+import PeekingBuddies from '../components/PeekingBuddies';
 import { motion } from 'framer-motion';
 import { AlertCircle, ArrowRight, CalendarDays, Key, Mail, Sparkles, User, UsersRound } from 'lucide-react';
 
@@ -198,6 +199,7 @@ export default function Register() {
       )}
 
       <div className="bq-auth-form-panel">
+        <PeekingBuddies />
         <motion.div
           className="bq-auth-form-inner"
           initial={{ opacity: 0, y: 20 }}
