@@ -14,6 +14,8 @@ workflows:
       node: 22.0.0
       xcode: latest
     scripts:
+      - name: Test APNs server helpers
+        script: node --test api/_lib/apns.test.js
       - name: Install frontend dependencies
         script: |
           cd frontend
@@ -27,6 +29,10 @@ workflows:
             npx cap add ios
           fi
           npx cap sync ios
+      - name: Configure iOS push capability
+        script: |
+          python3 -B scripts/test_configure_ios_push.py
+          python3 scripts/configure_ios_push.py frontend/ios/App
       - name: Set app version and build number
         script: |
           VERSION=$(node -p "require('./frontend/package.json').version")

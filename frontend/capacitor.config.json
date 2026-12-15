@@ -20,5 +20,10 @@
   "ios": {
     "backgroundColor": "#0B1220",
     "contentInset": "never"
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "banner", "list"]
+    }
   }
 }
