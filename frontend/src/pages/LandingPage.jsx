@@ -151,6 +151,34 @@ function Honeycomb({ className = '', a = 'rgba(0,122,255,0.16)', b = 'rgba(88,86
   );
 }
 
+/* iOS-Statusleiste mit Dynamic Island — die Screenshots selbst haben keine. */
+function PhoneStatusBar() {
+  return (
+    <div className="lp-status" aria-hidden>
+      <span className="lp-status-time">9:41</span>
+      <span className="lp-status-island" />
+      <span className="lp-status-icons">
+        <svg viewBox="0 0 18 12" className="lp-status-signal">
+          <rect x="0" y="8" width="3" height="4" rx="1" />
+          <rect x="5" y="5.5" width="3" height="6.5" rx="1" />
+          <rect x="10" y="3" width="3" height="9" rx="1" />
+          <rect x="15" y="0" width="3" height="12" rx="1" />
+        </svg>
+        <svg viewBox="0 0 16 12" className="lp-status-wifi">
+          <path d="M8 2.2c2.3 0 4.4.9 6 2.4l1.3-1.4A10.6 10.6 0 0 0 8 .3 10.6 10.6 0 0 0 .7 3.2L2 4.6a8.7 8.7 0 0 1 6-2.4Z" />
+          <path d="M8 5.6c1.4 0 2.6.5 3.6 1.4l1.3-1.4A7 7 0 0 0 8 3.7a7 7 0 0 0-4.9 1.9L4.4 7c1-.9 2.2-1.4 3.6-1.4Z" />
+          <path d="M8 9c.5 0 1 .2 1.3.5L8 11.7 6.7 9.5C7 9.2 7.5 9 8 9Z" />
+        </svg>
+        <svg viewBox="0 0 27 13" className="lp-status-battery">
+          <rect x="0.5" y="0.5" width="23" height="12" rx="3.6" fill="none" stroke="currentColor" strokeOpacity="0.4" />
+          <rect x="2" y="2" width="18" height="9" rx="2.2" />
+          <path d="M25 4.5v4a2.2 2.2 0 0 0 0-4Z" fillOpacity="0.45" />
+        </svg>
+      </span>
+    </div>
+  );
+}
+
 /* ─────────────── interactive phone product tour ─────────────── */
 function PhoneTour({ onCta }) {
   const [active, setActive] = useState(0);
@@ -208,19 +236,22 @@ function PhoneTour({ onCta }) {
           >
             <div className="lp-phone-glow" aria-hidden />
             <div className="lp-phone-screen">
-              <AnimatePresence mode="wait">
-                <motion.img
-                  key={current.id}
-                  src={current.src}
-                  alt={`BeeQu — ${current.navLabel}`}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.4, ease }}
-                  draggable={false}
-                  loading="lazy"
-                />
-              </AnimatePresence>
+              <PhoneStatusBar />
+              <div className="lp-phone-viewport">
+                <AnimatePresence mode="wait">
+                  <motion.img
+                    key={current.id}
+                    src={current.src}
+                    alt={`BeeQu — ${current.navLabel}`}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.4, ease }}
+                    draggable={false}
+                    loading="lazy"
+                  />
+                </AnimatePresence>
+              </div>
             </div>
           </div>
 
@@ -505,7 +536,10 @@ export default function LandingPage() {
           >
             <div className="lp-hero-phone-glow" aria-hidden />
             <div className="lp-hero-phone">
-              <img src="/bilder/homehandy.png" alt="BeeQu App — Home" draggable={false} />
+              <div className="lp-hero-phone-screen">
+                <PhoneStatusBar />
+                <img src="/bilder/homehandy.png" alt="BeeQu App — Home" draggable={false} />
+              </div>
             </div>
 
             <motion.div
