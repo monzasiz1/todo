@@ -33,6 +33,7 @@ export default function CalendarPage() {
   const navigate = useNavigate();
   const fetchTasksRange = useTaskStore((s) => s.fetchTasksRange);
   const getCachedTasksRange = useTaskStore((s) => s.getCachedTasksRange);
+  const getStaleTasksRange = useTaskStore((s) => s.getStaleTasksRange);
   const cachedTasks = useTaskStore((s) => s.tasks);
   const [calendarTasks, setCalendarTasks] = useState(() => Array.isArray(cachedTasks) ? cachedTasks : []);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -54,7 +55,9 @@ export default function CalendarPage() {
     visibleRangeKeyRef.current = key;
     setVisibleRange((prev) => (prev.key === key ? prev : { start: normStart, end: normEnd, key }));
 
-    const cachedRangeTasks = getCachedTasksRange(normStart, normEnd, 45000);
+    // Sofort anzeigen: letzter bekannter Stand dieses Ausschnitts (auch wenn
+    // älter), sonst die Aufgaben aus dem Dashboard. Frisches kommt danach.
+    const cachedRangeTasks = getStaleTasksRange(normStart, normEnd);
     const localRangeTasks = cachedRangeTasks || filterTasksForRange(cachedTasks, normStart, normEnd);
     if (localRangeTasks.length > 0) {
       setCalendarTasks(localRangeTasks);
@@ -70,7 +73,7 @@ export default function CalendarPage() {
         inflightRangeKeyRef.current = '';
       }
     }
-  }, [cachedTasks, fetchTasksRange, getCachedTasksRange]);
+  }, [cachedTasks, fetchTasksRange, getStaleTasksRange]);
 
   const handleTaskCreated = () => {
     if (visibleRange.start && visibleRange.end) {
@@ -85,12 +88,12 @@ export default function CalendarPage() {
 
   useEffect(() => {
     if (!visibleRange.start || !visibleRange.end) return;
-    const localRangeTasks = getCachedTasksRange(visibleRange.start, visibleRange.end, 45000)
+    const localRangeTasks = getStaleTasksRange(visibleRange.start, visibleRange.end)
       || filterTasksForRange(cachedTasks, visibleRange.start, visibleRange.end);
     if (localRangeTasks.length > 0) {
       setCalendarTasks(localRangeTasks);
     }
-  }, [cachedTasks, getCachedTasksRange, visibleRange.start, visibleRange.end]);
+  }, [cachedTasks, getStaleTasksRange, visibleRange.start, visibleRange.end]);
 
   useEffect(() => {
     if (!visibleRange.start || !visibleRange.end) return;
