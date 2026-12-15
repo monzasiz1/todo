@@ -4,6 +4,7 @@ const { cacheManager } = require('./_lib/cache');
 const { sendPushToUser } = require('./_lib/pushService');
 const { getUserPlan, canUseFeature, paymentRequired } = require('./_lib/plans');
 const { broadcast: realtimeBroadcast } = require('./_lib/realtimeBroadcast');
+const { ensureAvatarsInStorage } = require('./_lib/avatarSelfHeal');
 
 const REMINDER_GRACE_WINDOW = '6 hours';
 const EVENT_REMINDER_OFFSET = '5 hours';
@@ -800,6 +801,9 @@ module.exports = async function handler(req, res) {
   const subPath = req.query.__path || '';
   const segments = subPath.split('/').filter(Boolean);
   const pool = getPool();
+
+  // Einmalig Base64-Avatare in den Storage verschieben (spart massiv Egress).
+  if (req.method === 'GET') await ensureAvatarsInStorage(pool);
 
   // GET /api/tasks/range?start=...&end=...
   if (segments[0] === 'range' && req.method === 'GET') {
