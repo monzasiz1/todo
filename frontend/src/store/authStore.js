@@ -1,6 +1,7 @@
 ﻿import { create } from 'zustand';
 import { api, clearApiCacheForCurrentUser } from '../utils/api';
 import { setTheme } from '../utils/theme';
+import { reloadApp } from '../utils/reloadApp';
 
 const TASK_CACHE_KEY = 'beequ_tasks_cache_v1';
 const GROUP_CACHE_KEY = 'beequ_groups_cache_v1';
@@ -153,6 +154,22 @@ function clearLocalAppCaches() {
   }
 }
 
+// Konto, dessen Daten (Aufgaben, Gruppen, Notizen, Benachrichtigungen …) in
+// dieser JS-Sitzung im Arbeitsspeicher liegen können. Die Zustand-Stores werden
+// beim Logout nicht geleert; meldet sich danach ein ANDERES Konto an, würden
+// kurz die Daten des Vorgängers angezeigt. Dann laden wir die App einmal neu.
+let memoryOwnerId = readStoredUser()?.id ?? null;
+
+function finishSessionSwitch(newUser) {
+  const newId = newUser?.id ?? null;
+  const switched = memoryOwnerId != null && newId != null && String(memoryOwnerId) !== String(newId);
+  memoryOwnerId = newId;
+  if (switched) {
+    setTimeout(() => reloadApp(), 0);
+  }
+  return switched;
+}
+
 export const useAuthStore = create((set) => ({
   user: readStoredUser(),
   token: localStorage.getItem('token') || null,
@@ -193,6 +210,7 @@ export const useAuthStore = create((set) => ({
       }
       localStorage.setItem('token', data.token);
       localStorage.setItem('user', JSON.stringify(data.user));
+      if (finishSessionSwitch(data.user)) return true;
       set({ user: data.user, token: data.token, loading: false });
       window.dispatchEvent(new Event('beequ:token-updated'));
       rebindPushForCurrentUser();
@@ -231,6 +249,7 @@ export const useAuthStore = create((set) => ({
       if (data.token) {
         localStorage.setItem('token', data.token);
         localStorage.setItem('user', JSON.stringify(data.user));
+        if (finishSessionSwitch(data.user)) return { success: true };
         set({ user: data.user, token: data.token, loading: false });
         window.dispatchEvent(new Event('beequ:token-updated'));
         rebindPushForCurrentUser();
@@ -262,6 +281,7 @@ export const useAuthStore = create((set) => ({
       if (data.token) {
         localStorage.setItem('token', data.token);
         localStorage.setItem('user', JSON.stringify(data.user));
+        if (finishSessionSwitch(data.user)) return { success: true };
         set({ user: data.user, token: data.token, loading: false });
         window.dispatchEvent(new Event('beequ:token-updated'));
         rebindPushForCurrentUser();
@@ -333,7 +353,12 @@ export const useAuthStore = create((set) => ({
       && !!window.Capacitor
       && (typeof window.Capacitor.isNativePlatform !== 'function'
         || window.Capacitor.isNativePlatform());
-    if (isCapacitor) return;
+    if (isCapacitor) {
+      // Auch in der iOS-App neu laden: leert alle Daten im Arbeitsspeicher
+      // (Stores, Realtime-Kanäle, laufende Anfragen) des abgemeldeten Kontos.
+      setTimeout(() => reloadApp(), 0);
+      return;
+    }
 
     const target = (isPwa || isElectron) ? '/app/login' : '/';
 
