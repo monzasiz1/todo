@@ -6748,29 +6748,148 @@ body.cal-is-dragging * {
 .bottom-nav-fab {
   width: 56px;
   height: 56px;
+  padding: 0;
+  border: none;
   border-radius: 50%;
-  background: linear-gradient(145deg, rgba(17, 114, 245, 0.97), rgba(34, 136, 255, 0.88));
+  background: transparent;
   color: white;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1.5px solid rgba(207, 230, 255, 0.72);
   cursor: pointer;
-  box-shadow:
-    0 14px 32px rgba(15, 91, 196, 0.46),
-    0 4px 14px rgba(0, 122, 255, 0.32),
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.50);
   margin-top: -12px;
   flex-shrink: 0;
   position: relative;
   z-index: 1;
-  transition: transform 0.2s, box-shadow 0.2s;
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Rotierender Farbring (Blau = manuell, Violett = KI) */
+.bottom-nav-fab-halo {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, #007AFF, #5AC8FA, #5856D6, #AF52DE, #007AFF);
+  filter: blur(7px);
+  opacity: 0.55;
+  animation: fabHaloSpin 6s linear infinite, fabHaloBreath 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.bottom-nav-fab-core {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(140deg, #1a8cff 0%, #007AFF 38%, #5856D6 78%, #8e5be8 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  box-shadow:
+    0 12px 28px rgba(64, 80, 220, 0.42),
+    0 4px 12px rgba(0, 122, 255, 0.30),
+    inset 0 2px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -6px 12px rgba(40, 20, 120, 0.25);
+  transition: box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+/* Glanz-Streifen, der regelmäßig über den Button läuft */
+.bottom-nav-fab-shine {
+  position: absolute;
+  top: -20%;
+  left: -70%;
+  width: 45%;
+  height: 140%;
+  background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+  transform: skewX(-18deg);
+  animation: fabShine 4.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.bottom-nav-fab-plus {
+  position: relative;
+  filter: drop-shadow(0 1px 2px rgba(20, 20, 80, 0.35));
+  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Kleines KI-Funkeln oben rechts */
+.bottom-nav-fab-spark {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  color: #8e5be8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(88, 86, 214, 0.40);
+  animation: fabSparkTwinkle 2.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
 .bottom-nav-fab:active {
-  transform: scale(0.92);
-  box-shadow: 0 4px 12px rgba(0, 122, 255, 0.30);
+  transform: scale(0.9);
+}
+
+.bottom-nav-fab:active .bottom-nav-fab-core {
+  box-shadow:
+    0 4px 12px rgba(64, 80, 220, 0.35),
+    inset 0 2px 0 rgba(255, 255, 255, 0.35);
+}
+
+.bottom-nav-fab.is-open .bottom-nav-fab-plus {
+  transform: rotate(135deg);
+}
+
+.bottom-nav-fab.is-open .bottom-nav-fab-halo {
+  opacity: 0.85;
+}
+
+.bottom-nav-fab.is-open .bottom-nav-fab-spark {
+  transform: scale(0);
+  animation: none;
+  transition: transform 0.2s ease;
+}
+
+@media (hover: hover) {
+  .bottom-nav-fab:hover {
+    transform: translateY(-2px);
+  }
+  .bottom-nav-fab:hover .bottom-nav-fab-halo {
+    opacity: 0.8;
+  }
+}
+
+@keyframes fabHaloSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes fabHaloBreath {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.75; }
+}
+
+@keyframes fabShine {
+  0%, 62% { left: -70%; }
+  85%, 100% { left: 130%; }
+}
+
+@keyframes fabSparkTwinkle {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.12) rotate(14deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bottom-nav-fab-halo,
+  .bottom-nav-fab-shine,
+  .bottom-nav-fab-spark {
+    animation: none;
+  }
 }
 
 @media (max-width: 768px) {
@@ -19279,6 +19398,76 @@ html[data-theme="dark"] .group-role-chip.role-member {
 .day-create-action-arrow {
   color: var(--text-tertiary, #C7C7CC);
   flex-shrink: 0;
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.day-create-action-btn:hover .day-create-action-arrow,
+.day-create-action-btn:active .day-create-action-arrow {
+  transform: translateX(3px);
+}
+
+.day-create-action-btn.ai .day-create-action-arrow { color: #8e5be8; }
+.day-create-action-btn.manual .day-create-action-arrow { color: #007AFF; }
+
+/* KI-Karte: dezenter Glanz, der über die Karte läuft */
+.day-create-action-btn.ai::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -60%;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(175, 82, 222, 0.14), transparent);
+  transform: skewX(-18deg);
+  animation: dayCreateCardShine 5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Icons: Glas-Glanz oben + lebendige Farbe */
+.day-create-action-icon {
+  position: relative;
+  overflow: hidden;
+}
+
+.day-create-action-icon::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 50% 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+
+.day-create-action-icon.ai {
+  background: linear-gradient(135deg, #5856D6, #AF52DE, #5856D6);
+  background-size: 200% 200%;
+  animation: dayCreateAiGradient 4s ease-in-out infinite;
+}
+
+.day-create-ai-sparkle {
+  animation: dayCreateSparkle 2.6s ease-in-out infinite;
+}
+
+@keyframes dayCreateCardShine {
+  0%, 60% { left: -60%; }
+  90%, 100% { left: 130%; }
+}
+
+@keyframes dayCreateAiGradient {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes dayCreateSparkle {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.14) rotate(12deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .day-create-action-btn.ai::after,
+  .day-create-action-icon.ai,
+  .day-create-ai-sparkle {
+    animation: none;
+  }
 }
 
 /* Form Section */

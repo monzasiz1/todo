@@ -821,7 +821,6 @@ function CreateGroup({ onBack, onCreate }) {
             placeholder="z.B. WG Haushalt, Projekt Alpha..."
             className="task-edit-input"
             maxLength={100}
-            autoFocus
           />
         </div>
 
@@ -1009,7 +1008,6 @@ function JoinGroup({ onBack, onJoin }) {
             className="task-edit-input"
             style={{ textAlign: 'center', fontSize: 20, fontWeight: 700, letterSpacing: 4 }}
             maxLength={8}
-            autoFocus
           />
         </div>
 
@@ -2103,7 +2101,6 @@ function AddGroupTask({ groupId, onClose, onAdd, subgroups = [], members = [] })
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder={type === 'event' ? 'Wie heißt der Termin?' : 'Was muss erledigt werden?'}
-          autoFocus
         />
 
         <div style={{ display: 'flex', gap: 10 }}>
@@ -2290,7 +2287,6 @@ function SearchGroups({ onBack }) {
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && doSearch()}
           placeholder="Gruppenname eingeben…"
-          autoFocus
         />
         {query && (
           <button className="gs-discover-searchbar-clear" onClick={clearQuery} aria-label="Leeren">

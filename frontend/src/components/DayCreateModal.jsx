@@ -102,12 +102,7 @@ export default function DayCreateModal({ date, tasks, onClose, onTaskCreated, po
     setLocalTasks(tasks || []);
   }, [tasks]);
 
-  // Focus AI input when mode switches
-  useEffect(() => {
-    if (mode === 'ai') {
-      setTimeout(() => inputRef.current?.focus(), 150);
-    }
-  }, [mode]);
+  // Kein Auto-Fokus: Tastatur öffnet sich erst, wenn der Nutzer ins Feld tippt.
 
   // Debounced preview for AI
   useEffect(() => {
@@ -361,9 +356,12 @@ export default function DayCreateModal({ date, tasks, onClose, onTaskCreated, po
                 className="day-create-action-btn ai"
                 onClick={() => setMode('ai')}
                 whileTap={{ scale: 0.97 }}
+                initial={{ opacity: 0, y: 14, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 30, delay: 0.04 }}
               >
                 <div className="day-create-action-icon ai">
-                  <Sparkles size={20} />
+                  <Sparkles size={20} className="day-create-ai-sparkle" />
                 </div>
                 <div className="day-create-action-text">
                   <strong>Mit KI erstellen</strong>
@@ -375,6 +373,9 @@ export default function DayCreateModal({ date, tasks, onClose, onTaskCreated, po
                 className="day-create-action-btn manual"
                 onClick={() => setMode('manual')}
                 whileTap={{ scale: 0.97 }}
+                initial={{ opacity: 0, y: 14, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 30, delay: 0.1 }}
               >
                 <div className="day-create-action-icon manual">
                   <Pencil size={20} />
