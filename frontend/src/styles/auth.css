@@ -537,9 +537,6 @@ html[data-theme="dark"] .bq-auth-verify {
   filter:
     drop-shadow(0 0 18px rgba(0, 122, 255, 0.55))
     drop-shadow(0 0 48px rgba(0, 122, 255, 0.35));
-  /* Unten-rechts weich ausblenden, damit es nicht hart an die Karte stoesst */
-  -webkit-mask-image: radial-gradient(130% 130% at 25% 25%, #000 55%, transparent 100%);
-  mask-image: radial-gradient(130% 130% at 25% 25%, #000 55%, transparent 100%);
   animation:
     bqBeeIn 0.9s cubic-bezier(0.22, 1, 0.36, 1) both,
     bqBeeFloat 9s ease-in-out 0.9s infinite,
