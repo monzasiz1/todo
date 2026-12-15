@@ -561,3 +561,6 @@ html[data-theme="dark"]:has(.bq-auth-page) body {
   }
   html.auth-kb-open .bq-auth-back { display: none; }
 }
+
+/* Code-Bestaetigung: Kerlchen gucken auch hier drueber (und jubeln) */
+.bq-verify-card:has(.peek-buddies) { position: relative; margin-top: 56px; }

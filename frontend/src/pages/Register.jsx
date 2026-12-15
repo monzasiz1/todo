@@ -16,6 +16,18 @@ export default function Register() {
 
   const { register, verifyCode, resendCode, loading, error, clearError } = useAuthStore();
   const navigate = useNavigate();
+  const setCelebrating = useAuthStore((s) => s.setCelebrating);
+  const [party, setParty] = useState(false);
+
+  // Konto erstellt: Kerlchen jubeln kurz, dann weiter in die App.
+  const finishWithParty = () => {
+    document.activeElement?.blur?.();
+    setParty(true);
+    setTimeout(() => {
+      navigate('/app');
+      setCelebrating(false);
+    }, 1300);
+  };
   const [pendingEmail, setPendingEmail] = useState(null);
   const [verifyDigits, setVerifyDigits] = useState(['', '', '', '', '', '']);
   const [verifyError, setVerifyError] = useState('');
@@ -40,10 +52,14 @@ export default function Register() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     clearError();
+    setCelebrating(true); // PublicRoute soll nicht sofort wegleiten
     const result = await register(name, email, password);
     if (result.success) {
-      navigate('/app');
-    } else if (result.message) {
+      finishWithParty();
+      return;
+    }
+    setCelebrating(false);
+    if (result.message) {
       setPendingEmail(email);
       setVerifyDigits(['', '', '', '', '', '']);
       setVerifyError('');
@@ -89,11 +105,13 @@ export default function Register() {
       return;
     }
 
+    setCelebrating(true);
     const result = await verifyCode(pendingEmail, code);
     if (result?.success) {
-      navigate('/app');
+      finishWithParty();
       return;
     }
+    setCelebrating(false);
 
     setVerifyError(result?.error || 'Ungültiger Code. Bitte erneut versuchen.');
     setVerifyDigits(['', '', '', '', '', '']);
@@ -122,6 +140,7 @@ export default function Register() {
     return (
       <div className="bq-verify-screen">
         <div className="bq-verify-card">
+          <PeekingBuddies celebrate={party} />
           <img src="/icons/icon.png" alt="BeeQu" className="bq-verify-logo" />
           <div className="bq-verify-mail-icon"><Mail size={28} color="#007AFF" /></div>
           <h1>Code eingeben</h1>
@@ -197,7 +216,7 @@ export default function Register() {
       )}
 
       <div className="bq-auth-form-panel">
-        <PeekingBuddies />
+        <PeekingBuddies celebrate={party} />
         <motion.div
           className="bq-auth-form-inner"
           initial={{ opacity: 0, y: 20 }}
