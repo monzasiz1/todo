@@ -8,7 +8,7 @@
 - Die Web-App nutzt weiterhin Stripe Checkout und das Stripe-Kundenportal. Die native iOS-App kauft und verwaltet digitale Abos ausschließlich über Apple In-App Purchase (StoreKit, via RevenueCat). Bestehende Stripe-Kunden behalten ihren Zugang; ein zweites Abo über den anderen Anbieter wird verhindert.
 - Ein Team-Abo kostet einmalig pro Team-Inhaber, nicht pro eingeladenem Mitglied. Mitglieder erhalten dadurch Team-Funktionen; persönliche Pro-Funktionen setzen weiterhin einen eigenen Pro-Plan voraus.
 - Eine Kontolöschung ist in der Profilseite vorhanden. Vor der Einreichung muss der Ablauf auch in der nativen App geprüft werden.
-- Push-Benachrichtigungen verwenden bereits das Capacitor-Push-Plugin. Für iOS müssen APNs und die Push-Capability in Apple Developer/Xcode eingerichtet und auf echten Geräten getestet werden.
+- iOS-Push verwendet APNs direkt; der APNs-Gerätetoken des Capacitor-Plugins wird nicht als FCM-Token behandelt. Der Codemagic-Build ergänzt die AppDelegate-Callbacks und das Push-Entitlement im generierten iOS-Projekt. Apple Push Notifications muss für die App-ID aktiviert sein; anschließend sind Versand und Tap-Navigation auf echten Geräten zu testen.
 - Die referenzierten App-Icons liegen unter `public/icons`. App-Store-Connect-Screenshots und die Store-Metadaten müssen separat erstellt werden.
 
 ## Voraussetzungen
@@ -32,7 +32,7 @@ npm run ios:open
 In Xcode anschließend:
 
 1. Das Team und die Bundle-ID `com.beequ.app` unter **Signing & Capabilities** konfigurieren.
-2. Push Notifications aktivieren und APNs-Key/Provisioning für das Backend einrichten, falls Push in Version 1 enthalten ist.
+2. Push Notifications aktivieren und ein passendes Provisioning-Profil verwenden. APNs-Schlüssel und Servervariablen für den Backend-Versand einrichten.
 3. App-Icon, Launch Screen, Versionsnummer und Build-Nummer kontrollieren.
 4. Auf unterstützten iPhone-Größen und auf einem echten Gerät testen; insbesondere Login, API-Verbindung, Push, Offline-Verhalten, Account-Löschung und Abo-Wiederherstellung.
 5. Archiv erstellen und über Xcode Organizer zu App Store Connect hochladen.
@@ -66,9 +66,17 @@ Vor dem ersten Build in Codemagic:
    Variable oder ist sie ungültig, verwendet der native Build
    `https://www.beequ.de/api` als Fallback. Geheime Werte nicht in die
    YAML-Datei oder ins Git-Repository schreiben.
-4. In App Store Connect zuerst den App-Eintrag mit der Bundle-ID
+4. Für den APNs-Versand die folgenden serverseitigen Vercel-Variablen setzen: `APNS_AUTH_KEY` (vollständiger Inhalt der Apple-`.p8`-Datei), `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID=com.beequ.app` und `APNS_ENVIRONMENT=production`. Der Key muss für den Apple Push Notifications service aktiviert sein. Für lokale Development-Builds kann `APNS_ENVIRONMENT=sandbox` verwendet werden; TestFlight/App Store benötigen `production`. Die `.p8`-Datei und ihre Inhalte niemals in Codemagic-Build-Logs, `VITE_`-Variablen oder Git ablegen.
+5. In App Store Connect zuerst den App-Eintrag mit der Bundle-ID
    `com.beequ.app` anlegen. In Codemagic die YAML-Konfiguration laden bzw.
    aktualisieren und den Workflow starten.
+
+Vor dem ersten Push-Build außerdem in **Certificates, Identifiers & Profiles**
+für die App-ID `com.beequ.app` die Capability **Push Notifications** aktivieren
+und ein passendes App-Store-Provisioning-Profil erzeugen bzw. Codemagic die
+automatische Signierung aktualisieren lassen. Der Workflow erstellt das
+`aps-environment`-Entitlement mit `production`; der TestFlight-Build nutzt
+deshalb denselben APNs-Produktionsendpunkt wie die spätere Store-App.
 
 Ein erfolgreicher TestFlight-Upload bedeutet noch keine App-Store-Freigabe:
 Abos, Datenschutzangaben, Metadaten und die App müssen weiterhin geprüft und
@@ -122,7 +130,7 @@ Die native App erwartet diese vier Auto-Renewable-Subscription-Produkt-IDs:
 - [ ] Eine öffentliche Datenschutzerklärung und Support-Kontakt-URL bereitstellen; dieselben Angaben in App Store Connect eintragen.
 - [ ] App-Privacy-Angaben anhand aller tatsächlich erhobenen Daten und SDKs ausfüllen; Datenpraktiken von Supabase, Stripe (Web), Push und ggf. KI-Diensten berücksichtigen.
 - [ ] Kontolöschung in der App durchtesten und sicherstellen, dass sie das Konto und die zugehörigen Daten tatsächlich löscht.
-- [ ] APNs-Konfiguration, Berechtigungsdialog und Push-Registrierung mit Produktions-Build auf einem echten iPhone prüfen.
+- [ ] APNs-Schlüssel und Push-Capability einrichten; Registrierung, Empfang im Vordergrund/Hintergrund und Tap-Navigation mit einem TestFlight-Build auf einem echten iPhone prüfen.
 - [ ] App-Store-Metadaten, Altersfreigabe, lokalisierte Beschreibung, Support-/Datenschutz-URLs und Screenshots für die geforderten Gerätegrößen erstellen.
 - [ ] Export-Compliance-/Verschlüsselungsfragen in App Store Connect beantworten und Review-Zugang bzw. Testhinweise vorbereiten.
 

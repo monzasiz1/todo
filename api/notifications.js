@@ -1,6 +1,6 @@
 const { getPool } = require('./_lib/db');
 const { verifyToken, cors } = require('./_lib/auth');
-const { sendPushToUser } = require('./_lib/pushService');
+const { sendPushToUser, isApnsConfigured } = require('./_lib/pushService');
 
 function parsePositiveInt(value, fallback, max) {
   const parsed = Number.parseInt(String(value ?? ''), 10);
@@ -468,6 +468,7 @@ const { rows: webSubRows } = await pool.query(
         ok: true,
         vapidConfigured: !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY),
         firebaseConfigured: !!(process.env.FIREBASE_SERVICE_ACCOUNT || process.env.GOOGLE_APPLICATION_CREDENTIALS || process.env.FIREBASE_PROJECT_ID),
+        apnsConfigured: isApnsConfigured(),
         cronConfigured: !!process.env.CRON_SECRET,
         hasSubscription: (webSubRows[0]?.count || 0) + (mobileSubRows[0]?.count || 0) > 0,
         subscriptionCount: (webSubRows[0]?.count || 0) + (mobileSubRows[0]?.count || 0),

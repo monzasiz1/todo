@@ -1,5 +1,6 @@
 ﻿const webpush = require('web-push');
 const { getPool } = require('./db');
+const { isApnsConfigured, sendApnsNotifications } = require('./apns');
 
 // VAPID keys aus Environment Variables
 const VAPID_PUBLIC = process.env.VAPID_PUBLIC_KEY;
@@ -52,10 +53,21 @@ async function sendPushToUser(userId, payload, type, taskId = null, groupId = nu
     subs = result.rows;
   } catch (err) {
     console.error('[pushService] Failed to fetch subscriptions:', err.message);
-    return 0;
   }
 
-  if (subs.length === 0) {
+  let iosSubs = [];
+  try {
+    const result = await pool.query(
+      `SELECT id, token FROM mobile_push_subscriptions
+       WHERE user_id = $1 AND platform = 'ios'`,
+      [userId]
+    );
+    iosSubs = result.rows;
+  } catch (err) {
+    console.error('[pushService] Failed to fetch iOS subscriptions:', err.message);
+  }
+
+  if (subs.length === 0 && iosSubs.length === 0) {
     console.log(`[pushService] No push subscriptions for user ${userId}, logged only`);
     return 0;
   }
@@ -88,7 +100,41 @@ async function sendPushToUser(userId, payload, type, taskId = null, groupId = nu
     }
   }
 
-  console.log(`[pushService] Sent ${sent}/${subs.length} pushes for user ${userId}, type=${type}`);
+  if (iosSubs.length > 0) {
+    if (!isApnsConfigured()) {
+      console.warn('[pushService] APNs is not configured; iOS pushes were not sent');
+    } else {
+      try {
+        const results = await sendApnsNotifications(iosSubs, payload);
+        for (let index = 0; index < results.length; index++) {
+          const result = results[index];
+          const subscription = iosSubs[index];
+          if (result.ok) {
+            sent++;
+          } else {
+            console.error(
+              `[pushService] APNs push failed for subscription ${subscription.id}:`,
+              result.status || result.reason || result.error
+            );
+            if (result.status === 410 || result.reason === 'Unregistered') {
+              await pool.query(
+                'DELETE FROM mobile_push_subscriptions WHERE id = $1',
+                [subscription.id]
+              ).catch((err) => {
+                console.error('[pushService] Failed to remove expired iOS subscription:', err.message);
+              });
+            }
+          }
+        }
+      } catch (err) {
+        console.error('[pushService] APNs delivery failed:', err.message);
+      }
+    }
+  }
+
+  console.log(
+    `[pushService] Sent ${sent}/${subs.length + iosSubs.length} pushes for user ${userId}, type=${type}`
+  );
   return sent;
 }
 
@@ -132,5 +178,11 @@ async function wasTaskTypeSent(userId, taskId, type) {
   return rows.length > 0;
 }
 
-module.exports = { sendPushToUser, wasSentToday, wasTaskReminderSent, wasTaskTypeSent };
+module.exports = {
+  isApnsConfigured,
+  sendPushToUser,
+  wasSentToday,
+  wasTaskReminderSent,
+  wasTaskTypeSent,
+};
 

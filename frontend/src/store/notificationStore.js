@@ -105,52 +105,64 @@ function isNativeCapacitorApp() {
   return platform === 'android' || platform === 'ios' || window.Capacitor.isNativePlatform?.();
 }
 
-async function registerNativePush(set) {
+async function installNativePushHandlers(PushNotifications, set) {
+  if (nativePushHandlersInstalled) return;
+
+  const handles = [];
+  try {
+    handles.push(await PushNotifications.addListener('registration', async (tokenInfo) => {
+      const token = tokenInfo?.value || tokenInfo?.token || null;
+      if (!token) return;
+
+      setNativePushToken(token);
+      set({ subscribed: true, nativePushToken: token, nativePushError: null });
+
+      try {
+        await api.subscribePush({ platform: window.Capacitor.getPlatform(), token, device_info: navigator.userAgent });
+        console.log('[NotificationStore] Native push token registered with backend');
+      } catch (err) {
+        console.error('[NotificationStore] Native push registration failed:', err);
+        try { set({ nativePushError: 'Backend: ' + (err?.message || String(err)) }); } catch { /* ignore */ }
+      }
+    }));
+
+    handles.push(await PushNotifications.addListener('registrationError', (error) => {
+      console.error('[NotificationStore] Native push registration error:', error);
+      try {
+        set({ nativePushError: String((error && (error.error || error.message)) || JSON.stringify(error)) });
+      } catch { /* ignore */ }
+    }));
+
+    handles.push(await PushNotifications.addListener('pushNotificationReceived', (notification) => {
+      console.log('[NotificationStore] Native push received:', notification);
+    }));
+    nativePushHandlersInstalled = true;
+  } catch (error) {
+    await Promise.all(handles.map(async (handle) => {
+      try {
+        await handle.remove();
+      } catch (cleanupError) {
+        console.error('[NotificationStore] Failed to remove partial push listener:', cleanupError);
+      }
+    }));
+    throw error;
+  }
+}
+
+async function registerNativePush(set, { requestPermission = true } = {}) {
   if (!isNativeCapacitorApp()) return false;
   try {
     const { PushNotifications } = await import('@capacitor/push-notifications');
     set({ nativePushError: null });
-    const permission = await PushNotifications.requestPermissions();
+    const permission = requestPermission
+      ? await PushNotifications.requestPermissions()
+      : await PushNotifications.checkPermissions();
     if (permission?.receive !== 'granted') {
       set({ nativePushError: 'Berechtigung verweigert (receive=' + (permission?.receive || '?') + ')' });
       return false;
     }
 
-    if (!nativePushHandlersInstalled) {
-      nativePushHandlersInstalled = true;
-
-      PushNotifications.addListener('registration', async (tokenInfo) => {
-        const token = tokenInfo?.value || tokenInfo?.token || null;
-        if (!token) return;
-
-        setNativePushToken(token);
-        set({ subscribed: true, nativePushToken: token, nativePushError: null });
-
-        try {
-          await api.subscribePush({ platform: window.Capacitor.getPlatform(), token, device_info: navigator.userAgent });
-          console.log('[NotificationStore] Native push token registered with backend');
-        } catch (err) {
-          console.error('[NotificationStore] Native push registration failed:', err);
-          try { set({ nativePushError: 'Backend: ' + (err?.message || String(err)) }); } catch { /* ignore */ }
-        }
-      });
-
-      PushNotifications.addListener('registrationError', (error) => {
-        console.error('[NotificationStore] Native push registration error:', error);
-        try {
-          set({ nativePushError: String((error && (error.error || error.message)) || JSON.stringify(error)) });
-        } catch { /* ignore */ }
-      });
-
-      PushNotifications.addListener('pushNotificationReceived', (notification) => {
-        console.log('[NotificationStore] Native push received:', notification);
-      });
-
-      PushNotifications.addListener('pushNotificationActionPerformed', (event) => {
-        console.log('[NotificationStore] Native push action performed:', event);
-      });
-    }
-
+    await installNativePushHandlers(PushNotifications, set);
     await PushNotifications.register();
     return true;
   } catch (err) {
@@ -234,6 +246,9 @@ const useNotificationStore = create((set, get) => ({
       if (isNativeCapacitorApp()) {
         if (getNativePushToken()) {
           set({ subscribed: true });
+          await registerNativePush(set, { requestPermission: false });
+        } else {
+          set({ subscribed: false });
         }
         return;
       }

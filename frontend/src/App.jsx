@@ -44,6 +44,67 @@ function PublicRoute({ children }) {
   return children;
 }
 
+function NativePushNavigationHandler() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (
+      typeof window === 'undefined'
+      || !window.Capacitor
+      || typeof window.Capacitor.isNativePlatform !== 'function'
+      || !window.Capacitor.isNativePlatform()
+    ) {
+      return undefined;
+    }
+
+    let cancelled = false;
+    let listener = null;
+    import('@capacitor/push-notifications')
+      .then(async ({ PushNotifications }) => {
+        if (cancelled) return;
+        listener = await PushNotifications.addListener(
+          'pushNotificationActionPerformed',
+          (event) => {
+            const rawUrl = event?.notification?.data?.url;
+            if (
+              typeof rawUrl !== 'string'
+              || !rawUrl.startsWith('/')
+              || rawUrl.startsWith('//')
+            ) {
+              navigate('/app');
+              return;
+            }
+
+            const target = rawUrl === '/'
+              ? '/app'
+              : rawUrl === '/app' || rawUrl.startsWith('/app/') || rawUrl.startsWith('/app?')
+                ? rawUrl
+                : `/app${rawUrl}`;
+            navigate(target);
+          }
+        );
+        if (cancelled) {
+          await listener.remove();
+          listener = null;
+        }
+      })
+      .catch((error) => {
+        console.error('[App] Could not register native push action handler:', error);
+      });
+
+    return () => {
+      cancelled = true;
+      if (listener) {
+        listener.remove().catch((error) => {
+          console.error('[App] Could not remove native push action handler:', error);
+        });
+      }
+    };
+  }, [navigate]);
+
+  return null;
+}
+
 function StandaloneRedirector() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -237,6 +298,7 @@ export default function App() {
     <>
       <BrowserRouter>
         <StandaloneRedirector />
+        <NativePushNavigationHandler />
         <Suspense fallback={null}>
           <DesktopTitleBar />
         </Suspense>
