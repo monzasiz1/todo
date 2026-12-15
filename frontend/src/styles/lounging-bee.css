@@ -1,15 +1,14 @@
 /* =====================================================================
-   LAESSIGE BIENE auf der Karte des aktuellen Abos
-   Gleicher Stil wie die PeekingBuddies.
-   SVG: viewBox 0 0 140 80, Kartenkante bei y=64
+   CHILLENDE BIENE IM LIEGESTUHL auf der Karte des aktuellen Abos
+   SVG: viewBox 0 0 140 100, Kartenkante bei y=84
    ===================================================================== */
 .lounging-bee {
   --bw: 172px;
   position: absolute;
-  right: 4px;
-  top: calc(var(--bw) * -0.4571); /* = -(64/80) * (Breite * 80/140) */
+  right: 6px;
+  top: calc(var(--bw) * -0.6); /* = -(84/100) * (Breite * 100/140) */
   width: var(--bw);
-  aspect-ratio: 140 / 80;
+  aspect-ratio: 140 / 100;
   z-index: 11;
   pointer-events: none;
   animation: lbDrop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.45s both;
@@ -19,7 +18,7 @@
 /* Atmen */
 .lb-body {
   transform-box: fill-box;
-  transform-origin: 50% 100%;
+  transform-origin: 50% 50%;
   animation: lbBreathe 3.6s ease-in-out infinite;
 }
 /* Fuehler wippen */
@@ -28,53 +27,58 @@
   transform-origin: 50% 100%;
   animation: lbAntenna 3.2s ease-in-out infinite;
 }
-/* Lider: ab und zu ganz zu (Blinzeln) */
-.lb-lids {
+/* Fuss wippt laessig */
+.lb-leg { transform-box: fill-box; transform-origin: 100% 50%; }
+.lb-leg-b { animation: lbTap 1.6s ease-in-out infinite alternate; }
+/* Drink wird ab und zu angehoben */
+.lb-drink {
   transform-box: fill-box;
-  transform-origin: 50% 0%;
-  animation: lbBlink 5.2s ease-in-out infinite;
+  transform-origin: 100% 80%;
+  animation: lbSip 6s ease-in-out 1.6s infinite;
 }
-/* Beinchen wippen */
-.lb-leg { transform-box: fill-box; transform-origin: 0% 100%; }
-.lb-leg-a { animation: lbSwing 2.2s ease-in-out infinite alternate; }
-.lb-leg-b { animation: lbSwing 2.8s ease-in-out 0.6s infinite alternate-reverse; }
+/* Glanz auf der Sonnenbrille */
+.lb-glint { animation: lbGlint 5s ease-in-out 1.2s infinite; }
 
 @keyframes lbDrop {
   from { opacity: 0; transform: translateY(-36px) rotate(-6deg); }
   to   { opacity: 1; transform: translateY(0) rotate(0); }
 }
 @keyframes lbBreathe {
-  0%, 100% { transform: scale(1, 1); }
-  50%      { transform: scale(1.012, 1.05); }
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.04); }
 }
 @keyframes lbAntenna {
   0%, 100% { transform: rotate(0deg); }
   30%      { transform: rotate(-6deg); }
   60%      { transform: rotate(4deg); }
 }
-@keyframes lbBlink {
-  0%, 88%, 100% { transform: scaleY(1); }
-  93%           { transform: scaleY(1.9); }
-}
-@keyframes lbSwing {
+@keyframes lbTap {
   from { transform: rotate(-6deg); }
-  to   { transform: rotate(8deg); }
+  to   { transform: rotate(10deg); }
+}
+@keyframes lbSip {
+  0%, 70%, 100% { transform: rotate(0deg); }
+  78%, 88%      { transform: rotate(10deg); }
+}
+@keyframes lbGlint {
+  0%, 100% { opacity: 0.35; }
+  50%      { opacity: 0.9; }
 }
 
-/* "Dein Plan"-Schild nach links, rechts liegt die Biene */
+/* "Dein Plan"-Schild nach links, rechts chillt die Biene */
 .pricing-card.current:has(.lounging-bee) .pricing-current-label {
   left: 18px;
   transform: none;
 }
 
 /* Platz ueber den Karten, damit die Biene nicht abgeschnitten wird */
-.pricing-cards:has(.lounging-bee) { margin-top: 40px; }
+.pricing-cards:has(.lounging-bee) { margin-top: 92px; }
 @media (max-width: 768px) {
-  .lounging-bee { --bw: 150px; right: 6px; }
+  .lounging-bee { --bw: 148px; right: 4px; }
   /* Karussell schneidet oben ab -> mehr Innenabstand */
-  .pricing-cards:has(.lounging-bee) { margin-top: 0; padding-top: 62px !important; }
+  .pricing-cards:has(.lounging-bee) { margin-top: 0; padding-top: 96px !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lounging-bee, .lb-body, .lb-antennae, .lb-lids, .lb-leg { animation: none; }
+  .lounging-bee, .lb-body, .lb-antennae, .lb-leg, .lb-drink, .lb-glint { animation: none; }
 }
