@@ -605,4 +605,21 @@ body{margin:0;padding:0;background:#F0F4F8;font-family:-apple-system,BlinkMacSys
   });
 }
 
-module.exports = { sendActivationMail, sendVerificationCodeMail, sendPasswordChangedMail, sendPasswordChangeConfirmMail, sendPasswordResetMail };
+// Interne Benachrichtigung (z. B. Inhaltsmeldungen an den Support). Gibt
+// false zurück, wenn kein SMTP konfiguriert ist; wirft nur bei Sendefehlern.
+async function sendPlainMail({ to, subject, text }) {
+  const t = getTransporter();
+  if (!t) {
+    console.warn('Kein SMTP-Transporter – Mail übersprungen:', subject);
+    return false;
+  }
+  await t.sendMail({
+    from: process.env.SMTP_FROM || process.env.SMTP_USER,
+    to,
+    subject,
+    text,
+  });
+  return true;
+}
+
+module.exports = { sendActivationMail, sendVerificationCodeMail, sendPasswordChangedMail, sendPasswordChangeConfirmMail, sendPasswordResetMail, sendPlainMail };

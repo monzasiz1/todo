@@ -19,6 +19,7 @@ import {
 import { formatDistanceToNowStrict, isToday as isTodayDate, parseISO, format as formatDate } from 'date-fns';
 import { de as deLocale } from 'date-fns/locale';
 import AvatarBadge from '../components/AvatarBadge';
+import ModerationSheet from '../components/ModerationSheet';
 import { usePlan } from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
 import GroupBudgetPanel from '../components/GroupBudgetPanel';
@@ -2212,6 +2213,7 @@ function AddGroupTask({ groupId, onClose, onAdd, subgroups = [], members = [] })
 // Search Groups (public group discovery)
 // ============================================
 function SearchGroups({ onBack }) {
+  const [reportGroup, setReportGroup] = useState(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -2408,11 +2410,27 @@ function SearchGroups({ onBack }) {
                     </button>
                   </div>
                 )}
+
+                {!isMember && (
+                  <button
+                    type="button"
+                    className="mod-group-report"
+                    onClick={() => setReportGroup(g)}
+                  >
+                    <Flag size={13} /> Gruppe melden
+                  </button>
+                )}
               </div>
             );
           })}
         </div>
       )}
+
+      <ModerationSheet
+        open={!!reportGroup}
+        onClose={() => setReportGroup(null)}
+        target={reportGroup ? { type: 'group', id: reportGroup.id, groupId: reportGroup.id, label: reportGroup.name } : null}
+      />
     </motion.div>
   );
 }

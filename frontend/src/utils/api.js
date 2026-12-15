@@ -10,6 +10,7 @@ const API_URL = isBundledNativeBuild
   : (configuredApiUrl || '/api');
 
 import { enqueueRequest } from './offlineQueue';
+import { ensureAiConsent, isAiEndpoint } from '../lib/aiConsent';
 
 const API_CACHE_PREFIX = 'beequ_api_cache_v1:';
 
@@ -81,6 +82,12 @@ function getHeaders() {
  * GET-Requests werfen den Fehler weiter.
  */
 async function request(endpoint, options = {}) {
+  // KI-Anfragen erst nach Einwilligung zur Übermittlung an Mistral AI senden.
+  if (isAiEndpoint(endpoint) && !(await ensureAiConsent())) {
+    const declined = new Error('KI-Funktionen sind ohne deine Zustimmung nicht verfügbar.');
+    declined.code = 'AI_CONSENT_DECLINED';
+    throw declined;
+  }
   const method = (options.method || 'GET').toUpperCase();
   const isRead = method === 'GET';
   // Transiente Server-Fehler (502 Bad Gateway, 503 Service Unavailable, 504 Gateway Timeout)
@@ -770,6 +777,24 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ custom_role_id: customRoleId }),
     }),
+
+  // Moderation: melden & blockieren
+  reportContent: (data) =>
+    request('/groups/report', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  getBlockedUsers: () => request('/groups/blocks'),
+
+  blockUser: (userId) =>
+    request('/groups/blocks', {
+      method: 'POST',
+      body: JSON.stringify({ user_id: userId }),
+    }),
+
+  unblockUser: (userId) =>
+    request(`/groups/blocks/${userId}`, { method: 'DELETE' }),
 
   // Group Chat
   getGroupMessages: (groupId) => request(`/groups/${groupId}/messages`),

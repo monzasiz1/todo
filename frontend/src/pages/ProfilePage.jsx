@@ -18,6 +18,7 @@ import { format, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
 import PlanGate from '../components/PlanGate';
 import StatisticsDashboard from '../components/StatisticsDashboard';
+import PrivacySafetyCard from '../components/PrivacySafetyCard';
 import { isNativeIOS } from '../lib/applePurchases';
 
 const APPLE_SUBSCRIPTIONS_URL = 'https://apps.apple.com/account/subscriptions';
@@ -1598,6 +1599,9 @@ export default function ProfilePage() {
           <ChevronRight size={18} />
         </button>
       </div>
+
+      {/* Blockierte Nutzer & KI-Einwilligung */}
+      <PrivacySafetyCard />
 
       {/* KI-Hilfe (mobile only) */}
       <div className="profile-section-card help-profile-card">
