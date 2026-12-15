@@ -7,6 +7,7 @@ import { usePlan } from '../hooks/usePlan';
 import { useBillingPlan } from '../hooks/useBillingPlan';
 import AppleSubscriptionNotice from '../components/AppleSubscriptionNotice';
 import ActiveSubscriptionNotice from '../components/ActiveSubscriptionNotice';
+import LoungingBee from '../components/LoungingBee';
 import { api } from '../utils/api';
 import { reloadApp } from '../utils/reloadApp';
 import { useAuthStore } from '../store/authStore';
@@ -392,6 +393,7 @@ export default function PricingPage() {
               ) : isFeatured ? (
                 <div className="pricing-featured-label"><Sparkles size={11} strokeWidth={2.6} /> Beliebteste Wahl</div>
               ) : null}
+              {isCurrent && <LoungingBee />}
 
               <div className="pricing-card-banner" style={{ background: banner.gradient }}>
                 <BannerPattern type={banner.pattern} />
