@@ -1,87 +1,86 @@
 import '../styles/lounging-bee.css';
 
 /**
- * Laessige Biene, die auf der Oberkante einer Karte liegt (Kopf aufgestuetzt,
- * Sonnenbrille, Beine baumeln ueber den Rand). Wird auf der Karte des aktuellen
- * Abos gezeigt. Elternelement braucht position:relative.
- * Im viewBox liegt die Kartenkante bei y=64.
+ * Laessige Biene auf der Oberkante der Karte des aktuellen Abos.
+ * Gleicher Stil wie die PeekingBuddies (Kuppelform, Augen, Baeckchen,
+ * Fuehler, Faeustlinge) - nur liegend, Lider halb zu.
+ * Elternelement braucht position:relative. Kartenkante im viewBox bei y=64.
  */
+const HEAD = '#ffc23a';
+const DARK = '#e0a10f';
+const STRIPE = '#3a2b12';
+
+function Hand({ x, y, className }) {
+  // Faeustling wie bei den Guckern, Finger zeigen nach unten (ueber die Kante)
+  return (
+    <g className={className} transform={`translate(${x} ${y})`}>
+      <g transform="scale(0.78 -0.78) translate(0 -18)">
+        <rect x="2" y="7" width="26" height="11" rx="5.5" fill={HEAD} />
+        <circle cx="7.5" cy="7.5" r="5.2" fill={HEAD} />
+        <circle cx="15" cy="6.4" r="5.4" fill={HEAD} />
+        <circle cx="22.5" cy="7.5" r="5.2" fill={HEAD} />
+        <path d="M11.2 4.5 v5 M18.8 4.5 v5" stroke={DARK} strokeWidth="1.2" strokeLinecap="round" opacity="0.45" />
+      </g>
+    </g>
+  );
+}
+
 export default function LoungingBee({ className = '' }) {
   return (
     <div className={`lounging-bee ${className}`} aria-hidden="true">
-      <svg viewBox="0 0 120 80" className="lounging-bee-svg">
+      <svg viewBox="0 0 140 80" className="lounging-bee-svg">
         <defs>
           <clipPath id="lb-body-clip">
-            <ellipse cx="70" cy="49" rx="30" ry="14.5" />
+            <path d="M12 64 C12 40, 30 24, 52 24 C74 24, 88 32, 102 40 C118 48, 128 54, 128 64 Z" />
           </clipPath>
-          <linearGradient id="lb-lens" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#2b3550" />
-            <stop offset="1" stopColor="#0d1222" />
-          </linearGradient>
         </defs>
 
-        {/* Schatten auf der Karte */}
-        <ellipse cx="66" cy="64" rx="40" ry="3" fill="#0b1630" opacity="0.18" />
-
-        {/* Beine baumeln vor der Karte */}
-        <g className="lb-leg lb-leg-a">
-          <path d="M88 58 C90 64, 89 70, 86 75" stroke="#3a2b12" strokeWidth="3.2" fill="none" strokeLinecap="round" />
-          <ellipse cx="85" cy="76.5" rx="4" ry="2.6" fill="#3a2b12" />
-        </g>
-        <g className="lb-leg lb-leg-b">
-          <path d="M78 59 C79 65, 80 70, 78 74" stroke="#3a2b12" strokeWidth="3.2" fill="none" strokeLinecap="round" />
-          <ellipse cx="77" cy="75.5" rx="4" ry="2.6" fill="#3a2b12" />
-        </g>
-
-        {/* Fluegel */}
-        <g className="lb-wings">
-          <ellipse cx="64" cy="31" rx="14" ry="8" fill="#dff0ff" opacity="0.85" transform="rotate(-24 64 31)" stroke="#9fd0ff" strokeWidth="1.2" />
-          <ellipse cx="79" cy="30" rx="11" ry="6.5" fill="#dff0ff" opacity="0.7" transform="rotate(18 79 30)" stroke="#9fd0ff" strokeWidth="1.2" />
-        </g>
-
-        {/* Koerper (atmet) */}
         <g className="lb-body">
-          <ellipse cx="70" cy="49" rx="30" ry="14.5" fill="#ffc23a" />
+          {/* Fuehler */}
+          <g className="lb-antennae">
+            <path d="M38 28 C34 18, 28 12, 25 8" stroke={DARK} strokeWidth="3.2" fill="none" strokeLinecap="round" />
+            <path d="M56 27 C60 17, 66 12, 70 9" stroke={DARK} strokeWidth="3.2" fill="none" strokeLinecap="round" />
+            <circle cx="25" cy="8" r="4.6" fill={DARK} />
+            <circle cx="70" cy="9" r="4.6" fill={DARK} />
+          </g>
+
+          {/* Liegender Koerper: Kuppel, unten flach = Kartenkante */}
+          <path d="M12 64 C12 40, 30 24, 52 24 C74 24, 88 32, 102 40 C118 48, 128 54, 128 64 Z" fill={HEAD} />
           <g clipPath="url(#lb-body-clip)">
-            <rect x="66" y="30" width="7" height="40" fill="#3a2b12" opacity="0.9" />
-            <rect x="80" y="30" width="7" height="40" fill="#3a2b12" opacity="0.9" />
-            <rect x="93" y="30" width="7" height="40" fill="#3a2b12" opacity="0.9" />
-            <ellipse cx="62" cy="41" rx="14" ry="4" fill="#fff" opacity="0.25" />
+            <path d="M80 20 C86 34, 88 50, 86 70 L97 70 C99 50, 97 34, 91 20 Z" fill={STRIPE} opacity="0.85" />
+            <path d="M104 30 C109 42, 111 54, 110 70 L119 70 C120 56, 118 44, 113 32 Z" fill={STRIPE} opacity="0.85" />
+            <path d="M66 20 C70 34, 71 50, 70 70 L74 70 C75 50, 74 34, 70 20 Z" fill={STRIPE} opacity="0.18" />
           </g>
           {/* Stachel */}
-          <path d="M99 47 L108 50 L99 53 Z" fill="#3a2b12" />
-          {/* Arm auf dem Bauch */}
-          <path d="M58 45 C63 47, 68 48, 73 46" stroke="#e0a10f" strokeWidth="4.4" fill="none" strokeLinecap="round" />
-          <circle cx="74" cy="45.5" r="3.2" fill="#e0a10f" />
+          <path d="M127 58 L135 61 L127 64 Z" fill={STRIPE} />
+
+          {/* Glanz */}
+          <ellipse cx="34" cy="37" rx="11" ry="6" fill="#fff" opacity="0.22" transform="rotate(-24 34 37)" />
+
+          {/* Augen: entspannt, Lider halb zu */}
+          <g className="lb-eyes">
+            <ellipse cx="36" cy="47" rx="8" ry="9" fill="#fff" />
+            <ellipse cx="58" cy="47" rx="8" ry="9" fill="#fff" />
+            <circle cx="37" cy="50" r="4.2" fill="#1b2140" />
+            <circle cx="59" cy="50" r="4.2" fill="#1b2140" />
+            <circle cx="38.4" cy="48.6" r="1.4" fill="#fff" />
+            <circle cx="60.4" cy="48.6" r="1.4" fill="#fff" />
+            <g className="lb-lids">
+              <path d="M27 47.5 C27 35, 45 35, 45 47.5 Z" fill={HEAD} />
+              <path d="M49 47.5 C49 35, 67 35, 67 47.5 Z" fill={HEAD} />
+              <path d="M28 47.5 H44 M50 47.5 H66" stroke={DARK} strokeWidth="1.6" strokeLinecap="round" />
+            </g>
+          </g>
+          {/* Laecheln */}
+          <path d="M42 59 Q47 62.5, 52 59" stroke="#1b2140" strokeWidth="1.8" fill="none" strokeLinecap="round" opacity="0.75" />
+          {/* Baeckchen */}
+          <ellipse cx="24" cy="57" rx="5" ry="3" fill="#ff6b8a" opacity="0.45" />
+          <ellipse cx="70" cy="57" rx="5" ry="3" fill="#ff6b8a" opacity="0.45" />
         </g>
 
-        {/* Stuetz-Arm unter dem Kopf */}
-        <path d="M48 58 C42 56, 38 52, 36 46" stroke="#e0a10f" strokeWidth="5" fill="none" strokeLinecap="round" />
-        <circle cx="35.5" cy="45" r="4" fill="#e0a10f" />
-
-        {/* Kopf */}
-        <g className="lb-head">
-          <g className="lb-antennae">
-            <path d="M33 21 C31 13, 26 9, 22 7" stroke="#3a2b12" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-            <path d="M41 21 C44 13, 49 10, 53 9" stroke="#3a2b12" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-            <circle cx="22" cy="7" r="3.4" fill="#3a2b12" />
-            <circle cx="53" cy="9" r="3.4" fill="#3a2b12" />
-          </g>
-          <circle cx="37" cy="33" r="15" fill="#ffc23a" />
-          <ellipse cx="31" cy="25" rx="6" ry="3.5" fill="#fff" opacity="0.3" transform="rotate(-30 31 25)" />
-          {/* Sonnenbrille */}
-          <path d="M22 30 L52 28" stroke="#0d1222" strokeWidth="2" strokeLinecap="round" />
-          <rect x="23" y="27.5" width="12" height="8.5" rx="3.6" fill="url(#lb-lens)" />
-          <rect x="38" y="26.5" width="12" height="8.5" rx="3.6" fill="url(#lb-lens)" />
-          <g className="lb-glint">
-            <path d="M25 34 L29 28.5" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" opacity="0.8" />
-            <path d="M40 33 L44 27.5" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" opacity="0.8" />
-          </g>
-          {/* Grinsen + Baeckchen */}
-          <path d="M33 41 Q38.5 45, 44 40" stroke="#3a2b12" strokeWidth="2.2" fill="none" strokeLinecap="round" />
-          <ellipse cx="27" cy="40" rx="3.6" ry="2.2" fill="#ff6b8a" opacity="0.5" />
-          <ellipse cx="48" cy="39" rx="3.6" ry="2.2" fill="#ff6b8a" opacity="0.5" />
-        </g>
+        {/* Faeustlinge haengen laessig ueber die Kartenkante */}
+        <Hand x={22} y={61} className="lb-hand lb-hand-a" />
+        <Hand x={84} y={61} className="lb-hand lb-hand-b" />
       </svg>
     </div>
   );
