@@ -1066,7 +1066,8 @@ module.exports = async function handler(req, res) {
       const membership = await getMembership(groupId);
       if (!membership) return res.status(403).json({ error: 'Kein Zugriff' });
 
-      const isSelf = targetUserId === user.id;
+      // IDs aus der URL sind Text, user.id aus dem Token ist eine Zahl.
+      const isSelf = String(targetUserId) === String(user.id);
       const target = await pool.query(
         'SELECT role FROM group_members WHERE group_id = $1 AND user_id = $2',
         [groupId, targetUserId]

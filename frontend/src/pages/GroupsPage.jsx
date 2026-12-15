@@ -1940,7 +1940,12 @@ function GroupDetail({ groupId, onBack }) {
             <button
               className="group-leave-btn"
               onClick={async () => {
-                await removeMember(groupId, user.id);
+                try {
+                  await removeMember(groupId, user.id);
+                } catch (err) {
+                  addToast(err.message || 'Gruppe konnte nicht verlassen werden', 'error');
+                  return;
+                }
                 addToast('Du hast die Gruppe verlassen');
                 onBack();
               }}
