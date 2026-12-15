@@ -333,7 +333,9 @@ export const useAuthStore = create((set) => ({
       && !!window.Capacitor
       && (typeof window.Capacitor.isNativePlatform !== 'function'
         || window.Capacitor.isNativePlatform());
-    const target = (isPwa || isElectron || isCapacitor) ? '/app/login' : '/';
+    if (isCapacitor) return;
+
+    const target = (isPwa || isElectron) ? '/app/login' : '/';
 
     // Navigation auf den nächsten Tick verschieben + replace(): die Storage-/
     // SW-Arbeit ist dann abgeschlossen und kollidiert nicht mit dem
