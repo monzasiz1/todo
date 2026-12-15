@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { motion, AnimatePresence, useDragControls } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { Timer, Play, Pause, RotateCcw, X, Bell, Sparkles } from 'lucide-react';
 import { api } from '../utils/api';
 import { useNotificationStore } from '../store/notificationStore';
@@ -97,7 +97,6 @@ const CONFETTI = Array.from({ length: 36 }).map((_, i) => {
 });
 
 export default function FocusTimer() {
-  const dragControls = useDragControls();
   const subscribePush = useNotificationStore((s) => s.subscribe);
   const subscribed    = useNotificationStore((s) => s.subscribed);
 
@@ -105,12 +104,36 @@ export default function FocusTimer() {
   const [isMobileSheet, setIsMobileSheet] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
   );
+
+  const handleSheetTouchStart = (event) => {
+    const touch = event.touches[0];
+    if (!isMobileSheet || !touch) return;
+    sheetSwipeRef.current = {
+      startY: touch.clientY,
+      startTime: performance.now(),
+      startedAtTop: event.currentTarget.scrollTop <= 0,
+    };
+  };
+
+  const handleSheetTouchEnd = (event) => {
+    const swipe = sheetSwipeRef.current;
+    const touch = event.changedTouches[0];
+    if (!swipe || !touch) return;
+    sheetSwipeRef.current = null;
+    if (!swipe.startedAtTop) return;
+    const distance = touch.clientY - swipe.startY;
+    const duration = Math.max(1, performance.now() - swipe.startTime);
+    if (distance > 70 || (distance > 30 && distance / duration > 0.6)) {
+      setOpen(false);
+    }
+  };
   const [customMin, setCustomMin] = useState(25);
   const [label, setLabel] = useState('');
   const [now, setNow] = useState(() => Date.now());
   const [state, setState] = useState(() => loadState());
   const [showFinishOverlay, setShowFinishOverlay] = useState(false);
   const firedRef = useRef(false);
+  const sheetSwipeRef = useRef(null);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(max-width: 768px)');
@@ -204,8 +227,28 @@ export default function FocusTimer() {
   // Body-class toggeln, damit BottomNav versteckt wird, wenn Picker offen ist
   useEffect(() => {
     if (!open) return undefined;
+    const body = document.body;
+    const scrollY = window.scrollY;
+    const previousStyles = {
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      width: body.style.width,
+      overflow: body.style.overflow,
+    };
+    body.style.position = 'fixed';
+    body.style.top = `-${scrollY}px`;
+    body.style.left = '0';
+    body.style.right = '0';
+    body.style.width = '100%';
+    body.style.overflow = 'hidden';
     document.body.classList.add('focus-timer-modal-open');
-    return () => document.body.classList.remove('focus-timer-modal-open');
+    return () => {
+      document.body.classList.remove('focus-timer-modal-open');
+      Object.assign(body.style, previousStyles);
+      window.scrollTo(0, scrollY);
+    };
   }, [open]);
 
   const ensurePushSubscribed = useCallback(async () => {
@@ -389,13 +432,14 @@ export default function FocusTimer() {
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: '100%', opacity: 0 }}
               transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-              drag="y"
-              dragListener={!isMobileSheet}
-              dragControls={dragControls}
+              drag={isMobileSheet ? false : 'y'}
               dragMomentum={false}
               dragConstraints={{ top: 0, bottom: 0 }}
               dragElastic={{ top: 0, bottom: 0.6 }}
               dragDirectionLock
+              onTouchStart={handleSheetTouchStart}
+              onTouchEnd={handleSheetTouchEnd}
+              onTouchCancel={() => { sheetSwipeRef.current = null; }}
               onDragEnd={(_, info) => {
                 if (info.offset.y > 120 || info.velocity.y > 600) setOpen(false);
               }}
@@ -404,7 +448,6 @@ export default function FocusTimer() {
               <div
                 className="focus-timer-drag-handle"
                 aria-hidden="true"
-                onPointerDown={(e) => dragControls.start(e)}
               />
               <div className="focus-timer-modal-head">
                 <div className="focus-timer-modal-title">
