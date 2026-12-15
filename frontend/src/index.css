@@ -6512,10 +6512,17 @@ body.cal-is-dragging * {
   top: 0;
   left: 0;
   right: 0;
-  height: calc(72px + env(safe-area-inset-top, 0px));
-  background: linear-gradient(to bottom, rgba(242, 242, 247, 0.10) 0%, transparent 100%);
+  /* Nur hinter der Statusleiste + kurzer Auslauf, nicht mehr bis unter die
+     Logo-/Navi-Pillen (wirkte wie ein Schleier, der zu weit runterreicht). */
+  height: calc(14px + env(safe-area-inset-top, 0px));
+  background: linear-gradient(to bottom, rgba(242, 242, 247, 0.55) 0%, rgba(242, 242, 247, 0) 100%);
   pointer-events: none;
   z-index: 90;
+}
+
+html[data-theme="dark"] .mobile-header-scrim,
+.dark .mobile-header-scrim {
+  background: linear-gradient(to bottom, rgba(11, 18, 32, 0.6) 0%, rgba(11, 18, 32, 0) 100%);
 }
 
 @media (max-width: 1024px) {
