@@ -35855,3 +35855,197 @@ html[data-theme="dark"] .pricing-cta-btn.current,
   .pricing-card { flex-basis: 90%; }
   .pricing-card-banner { padding-right: 18px; padding-top: 40px; }
 }
+
+/* =====================================================================
+   DESKTOP: Erstellen-Dock unter dem KI-Eingabefeld
+   (gleicher leuchtender Plus-Kreis wie die mobile Bottom-Navigation)
+   ===================================================================== */
+.create-dock {
+  position: relative;
+  z-index: 0;
+  width: calc(100% - 34px);
+  margin: -22px auto 0;
+  padding: 30px 16px 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: var(--card-solid);
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  box-shadow: 0 18px 34px -22px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* Farbiger Lichtstreifen unten, der bei Hover aufleuchtet */
+.create-dock::before {
+  content: '';
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #007AFF, #5856D6, #AF52DE, transparent);
+  opacity: 0.35;
+  transition: opacity 0.3s ease, left 0.4s ease, right 0.4s ease;
+  z-index: -1;
+}
+.create-dock:hover::before { opacity: 0.9; left: 2%; right: 2%; }
+
+.create-dock-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 2px 10px 2px 2px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  border-radius: 999px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.create-dock-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.create-dock-copy strong {
+  font-size: 14.5px;
+  font-weight: 750;
+  color: var(--text);
+  letter-spacing: -0.1px;
+  transition: color 0.2s ease;
+}
+.create-dock-copy span {
+  font-size: 12px;
+  color: var(--text-tertiary, var(--text-secondary));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.create-dock-main:hover .create-dock-copy strong { color: var(--primary); }
+
+/* Leuchtender Plus-Kreis */
+.create-orb {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.create-orb-halo {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, #007AFF, #5AC8FA, #5856D6, #AF52DE, #007AFF);
+  filter: blur(6px);
+  opacity: 0.5;
+  animation: fabHaloSpin 6s linear infinite, fabHaloBreath 3.2s ease-in-out infinite;
+}
+.create-orb-core {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: linear-gradient(140deg, #1a8cff 0%, #007AFF 38%, #5856D6 78%, #8e5be8 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  box-shadow:
+    0 8px 20px rgba(64, 80, 220, 0.40),
+    inset 0 2px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -5px 10px rgba(40, 20, 120, 0.25);
+}
+.create-orb-shine {
+  position: absolute;
+  top: -20%;
+  left: -70%;
+  width: 45%;
+  height: 140%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: skewX(-18deg);
+  animation: fabShine 4.5s ease-in-out infinite;
+}
+.create-orb-plus {
+  position: relative;
+  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.create-dock-main:hover .create-orb { transform: scale(1.08); }
+.create-dock-main:hover .create-orb-plus { transform: rotate(90deg); }
+.create-dock-main:hover .create-orb-halo { opacity: 0.85; }
+.create-dock-main:active .create-orb { transform: scale(0.92); }
+
+/* Schnellwahl: Aufgabe / Termin */
+.create-dock-quick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.create-dock-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-secondary, rgba(120, 120, 128, 0.08));
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+.create-dock-chip svg { transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.create-dock-chip.task svg { color: #007AFF; }
+.create-dock-chip.event svg { color: #AF52DE; }
+.create-dock-chip:hover { transform: translateY(-2px); }
+.create-dock-chip:hover svg { transform: scale(1.15) rotate(-6deg); }
+.create-dock-chip.task:hover {
+  border-color: rgba(0, 122, 255, 0.45);
+  background: rgba(0, 122, 255, 0.08);
+  box-shadow: 0 8px 18px -8px rgba(0, 122, 255, 0.5);
+}
+.create-dock-chip.event:hover {
+  border-color: rgba(175, 82, 222, 0.45);
+  background: rgba(175, 82, 222, 0.08);
+  box-shadow: 0 8px 18px -8px rgba(175, 82, 222, 0.5);
+}
+.create-dock-chip:active { transform: scale(0.96); }
+
+.create-dock-chip kbd {
+  min-width: 20px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  background: var(--card-solid);
+  color: var(--text-tertiary, var(--text-secondary));
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* Kürzel nur bei echter Tastatur/Maus zeigen; schmale Desktops kompakt */
+@media (hover: none) {
+  .create-dock-chip kbd { display: none; }
+}
+@media (max-width: 1100px) {
+  .create-dock-copy span { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .create-orb-halo, .create-orb-shine { animation: none; }
+}

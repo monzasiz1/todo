@@ -81,13 +81,13 @@ function InlineCatCreate({ onSave, onCancel }) {
   );
 }
 
-export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embedded = false, onCancel }) {
+export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embedded = false, onCancel, defaultType = 'task' }) {
   const createTask = useTaskStore((s) => s.createTask);
   const categories = useTaskStore((s) => s.categories);
   const fetchCategories = useTaskStore((s) => s.fetchCategories);
   const { friends, fetchFriends } = useFriendsStore();
   const [isOpen, setIsOpen] = useState(embedded);
-  const [taskType, setTaskType] = useState('task');
+  const [taskType, setTaskType] = useState(defaultType === 'event' ? 'event' : 'task');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState('');
