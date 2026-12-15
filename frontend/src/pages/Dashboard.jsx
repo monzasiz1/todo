@@ -6,7 +6,7 @@ import AIInput from '../components/AIInput';
 import ManualTaskForm from '../components/ManualTaskForm';
 import TaskCard from '../components/TaskCard';
 import FocusTimer from '../components/FocusTimer';
-import { CheckCircle2, Circle, Clock, ChevronDown, CalendarDays, AlertTriangle, Target, Plus, X, ChevronsDown, Flame, Zap, TrendingUp, CheckCheck, Coffee, Sunset, Moon, Cake } from 'lucide-react';
+import { CheckCircle2, Circle, Clock, ChevronDown, CalendarDays, AlertTriangle, Target, Plus, X, ChevronsDown, Flame, Zap, TrendingUp, CheckCheck, Coffee, Sunset, Moon, Cake, Search } from 'lucide-react';
 import { isToday, isTomorrow, isThisWeek, isPast, parseISO, format, startOfDay, compareAsc } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { usePlan } from '../hooks/usePlan';
@@ -755,6 +755,14 @@ export default function Dashboard() {
     { value: 'low',    label: 'Niedrig',  color: '#34C759' },
   ];
 
+  // Offene Aufgaben pro Prioritaet (fuer die Zahlen in den Filter-Pillen)
+  const priorityCounts = { all: 0 };
+  for (const t of tasks) {
+    if (t.completed) continue;
+    priorityCounts.all += 1;
+    if (t.priority) priorityCounts[t.priority] = (priorityCounts[t.priority] || 0) + 1;
+  }
+
   return (
     <div className="dashboard-page">
       {/* Header */}
@@ -929,25 +937,47 @@ export default function Dashboard() {
       </AnimatePresence>
 
       {/* Filter Bar */}
-      <div className="filter-bar">
-        {priorities.map((p) => (
-          <button
-            key={p.value || 'all'}
-            className={`filter-btn ${filter.priority === p.value ? 'active' : ''}`}
-            style={p.color ? { '--dot-color': p.color } : {}}
-            onClick={() => setFilter('priority', p.value)}
-          >
-            {p.color && <span className="filter-dot" />}
-            {p.label}
-          </button>
-        ))}
-        <input
-          type="text"
-          className="filter-search"
-          placeholder="Suchen..."
-          value={filter.search}
-          onChange={(e) => setFilter('search', e.target.value)}
-        />
+      <div className="dash-filter">
+        <label className={`dash-filter-search ${filter.search ? 'has-value' : ''}`}>
+          <Search size={16} className="dash-filter-search-icon" />
+          <input
+            type="text"
+            placeholder="Aufgaben & Termine suchen"
+            value={filter.search}
+            onChange={(e) => setFilter('search', e.target.value)}
+            enterKeyHint="search"
+          />
+          {filter.search && (
+            <button
+              type="button"
+              className="dash-filter-clear"
+              aria-label="Suche leeren"
+              onClick={() => setFilter('search', '')}
+            >
+              <X size={13} />
+            </button>
+          )}
+        </label>
+        <div className="dash-filter-chips" role="tablist" aria-label="Nach Priorität filtern">
+          {priorities.map((p) => {
+            const active = filter.priority === p.value;
+            const count = p.value ? (priorityCounts[p.value] || 0) : priorityCounts.all;
+            return (
+              <button
+                key={p.value || 'all'}
+                role="tab"
+                aria-selected={active}
+                className={`dash-filter-chip ${active ? 'active' : ''} ${p.value ? '' : 'is-all'}`}
+                style={p.color ? { '--chip-color': p.color } : undefined}
+                onClick={() => setFilter('priority', p.value)}
+              >
+                {p.color && <span className="dash-filter-dot" />}
+                <span>{p.label}</span>
+                <span className="dash-filter-count">{count}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Date-Grouped Task Sections */}

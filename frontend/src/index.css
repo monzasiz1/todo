@@ -36300,6 +36300,182 @@ html[data-theme="dark"] .pricing-cta-btn.current,
   }
 }
 
+/* =====================================================================
+   DASHBOARD-FILTER: Glas-Karte mit Suchfeld + Prioritaets-Pillen
+   ===================================================================== */
+.dash-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 22px;
+  padding: 10px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(22px) saturate(1.8);
+  -webkit-backdrop-filter: blur(22px) saturate(1.8);
+  box-shadow: 0 10px 28px -14px rgba(15, 23, 42, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+html[data-theme="dark"] .dash-filter {
+  background: linear-gradient(160deg, rgba(40, 48, 78, 0.55), rgba(24, 30, 50, 0.55));
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 14px 30px -16px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* Suchfeld */
+.dash-filter-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 10px 0 14px;
+  border-radius: 14px;
+  background: rgba(120, 120, 128, 0.1);
+  border: 1px solid transparent;
+  cursor: text;
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+html[data-theme="dark"] .dash-filter-search { background: rgba(255, 255, 255, 0.05); }
+.dash-filter-search:focus-within {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: rgba(0, 122, 255, 0.55);
+  box-shadow: 0 0 0 4px rgba(0, 122, 255, 0.14);
+}
+html[data-theme="dark"] .dash-filter-search:focus-within { background: rgba(255, 255, 255, 0.08); }
+.dash-filter-search-icon {
+  flex-shrink: 0;
+  color: var(--text-tertiary, #8a93a6);
+  transition: color 0.2s ease;
+}
+.dash-filter-search:focus-within .dash-filter-search-icon,
+.dash-filter-search.has-value .dash-filter-search-icon { color: var(--primary, #007AFF); }
+.dash-filter-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none !important;
+  outline: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
+}
+.dash-filter-search input::placeholder { color: var(--text-tertiary, #8a93a6); font-weight: 500; }
+.dash-filter-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(120, 120, 128, 0.25);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.2s ease;
+}
+.dash-filter-clear:active { transform: scale(0.88); }
+
+/* Prioritaets-Pillen */
+.dash-filter-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+  margin: 0 -2px;
+  padding: 2px;
+}
+.dash-filter-chips::-webkit-scrollbar { display: none; }
+.dash-filter-chip {
+  --chip-color: #007AFF;
+  flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: rgba(120, 120, 128, 0.1);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  scroll-snap-align: start;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.25s ease, transform 0.15s ease;
+}
+html[data-theme="dark"] .dash-filter-chip { background: rgba(255, 255, 255, 0.05); }
+.dash-filter-chip:active { transform: scale(0.95); }
+@media (hover: hover) {
+  .dash-filter-chip:not(.active):hover { background: rgba(120, 120, 128, 0.18); color: var(--text); }
+}
+.dash-filter-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--chip-color);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--chip-color) 22%, transparent);
+  flex-shrink: 0;
+}
+.dash-filter-count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: rgba(120, 120, 128, 0.16);
+  color: var(--text-secondary);
+}
+html[data-theme="dark"] .dash-filter-count { background: rgba(255, 255, 255, 0.08); }
+
+/* Aktiv: farbiger Glas-Ton der jeweiligen Prioritaet */
+.dash-filter-chip.active {
+  color: var(--text);
+  background: color-mix(in srgb, var(--chip-color) 16%, transparent);
+  border-color: color-mix(in srgb, var(--chip-color) 45%, transparent);
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--chip-color) 70%, transparent);
+}
+.dash-filter-chip.active .dash-filter-count {
+  background: var(--chip-color);
+  color: #fff;
+}
+/* "Alle" aktiv: App-Verlauf wie die anderen aktiven Pillen */
+.dash-filter-chip.is-all.active {
+  color: #fff;
+  border-color: transparent;
+  background: linear-gradient(135deg, #1a8cff, #007AFF 55%, #4f6bff);
+  box-shadow: 0 6px 16px -6px rgba(0, 122, 255, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.dash-filter-chip.is-all.active .dash-filter-count {
+  background: rgba(255, 255, 255, 0.25);
+  color: #fff;
+}
+
+@media (max-width: 768px) {
+  .dashboard-page > .dash-filter {
+    margin: 0 16px 12px;
+    padding: 8px;
+    border-radius: 20px;
+    gap: 8px;
+  }
+  .dash-filter-search { height: 40px; border-radius: 13px; }
+  .dash-filter-search input { font-size: 16px; } /* verhindert iOS-Zoom */
+  .dash-filter-chip { flex: 0 0 auto; height: 34px; padding: 0 11px; font-size: 12.5px; }
+}
+
 /* Tablet (769–1024px): Monat/Woche-Umschalter + Vollbild passend zum Glas-Kopf */
 @media (min-width: 769px) and (max-width: 1024px) {
   .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-header {
