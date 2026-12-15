@@ -1,4 +1,5 @@
-﻿import { useState, useEffect, useRef } from 'react';
+﻿import BeeAvatar from '../components/BeeAvatar';
+import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import Confetti from '../components/Confetti';
 import DataExportModal from '../components/DataExportModal';
@@ -529,7 +530,7 @@ export default function ProfilePage() {
             {profile?.avatar_url
               ? <img src={profile.avatar_url} alt="Avatar" className="pv2-avatar-img" />
               : <div className="pv2-avatar-placeholder" style={{ background: profile?.avatar_color || '#007AFF' }}>
-                  {profile?.name?.[0]?.toUpperCase() || '?'}
+                  <BeeAvatar />
                 </div>
             }
             <div className="pv2-avatar-overlay"><Camera size={18} /></div>
@@ -1040,7 +1041,7 @@ export default function ProfilePage() {
                 className="profile-avatar-placeholder"
                 style={{ background: profile?.avatar_color || '#007AFF' }}
               >
-                {profile?.name?.[0]?.toUpperCase() || '?'}
+                <BeeAvatar />
               </div>
             )}
             <div className="profile-avatar-overlay">

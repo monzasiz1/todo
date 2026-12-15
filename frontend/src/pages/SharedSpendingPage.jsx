@@ -1,3 +1,4 @@
+import BeeAvatar from '../components/BeeAvatar';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -898,7 +899,7 @@ export default function SharedSpendingPage() {
                   <AvatarBadge
                     name={g.name}
                     color={g.linked_group_color || '#5856D6'}
-                    avatarUrl={g.linked_group_image_url}
+                    avatarUrl={g.linked_group_image_url} group
                     size={24}
                   />
                 ) : (
@@ -1206,7 +1207,7 @@ function GroupDetail({
                 {m.avatar_url ? (
                   <img src={m.avatar_url} alt={m.name} />
                 ) : (
-                  (m.name || '?').slice(0, 1).toUpperCase()
+                  <BeeAvatar />
                 )}
               </span>
             ))}
@@ -1415,7 +1416,7 @@ function GroupDetail({
                   {m.avatar_url ? (
                     <img src={m.avatar_url} alt={m.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   ) : (
-                    (m.name || '?').slice(0, 1).toUpperCase()
+                    <BeeAvatar />
                   )}
                 </span>
                 <div>
@@ -1437,7 +1438,7 @@ function GroupDetail({
             {group.members.filter((m) => m.status === 'pending').map((m) => (
               <li key={`p-${m.user_id}`} className="spending-member-item is-pending">
                 <span className="spending-avatar" style={{ background: '#8E8E93' }}>
-                  {(m.name || '?').slice(0, 1).toUpperCase()}
+                  <BeeAvatar />
                 </span>
                 <div>
                   <strong>{m.name}</strong>
@@ -1949,7 +1950,7 @@ function InviteFriendModal({ friends, existingMemberIds, onClose, onSubmit }) {
                       {f.avatar_url ? (
                         <img src={f.avatar_url} alt={f.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       ) : (
-                        (f.name || '?').slice(0, 1).toUpperCase()
+                        <BeeAvatar />
                       )}
                     </span>
                     <div>

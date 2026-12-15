@@ -1,3 +1,4 @@
+import BeeAvatar from './BeeAvatar';
 import { motion, AnimatePresence } from 'framer-motion';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -1502,7 +1503,7 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
             {task.group_name && (
               <div className="task-detail-group-row">
                 <div className="task-detail-group-row-icon">
-                  <AvatarBadge name={task.group_name} color={task.group_color || '#5856D6'} avatarUrl={task.group_image_url} size={34} />
+                  <AvatarBadge name={task.group_name} color={task.group_color || '#5856D6'} avatarUrl={task.group_image_url} group size={34} />
                 </div>
                 <div className="task-detail-group-row-info">
                   <span className="task-detail-group-row-label">Gruppe</span>
@@ -1840,14 +1841,6 @@ function LinkedNotesSection({ task, notesAll, updateNoteStore, onOpenNote, picke
     try { onOpenNote?.(note.id); } catch (err) { console.error(err); }
   };
 
-  const ownerInitials = (note) => {
-    const src = note.owner_name || '';
-    if (!src) return '?';
-    const parts = src.trim().split(/\s+/).filter(Boolean);
-    const init = parts.slice(0, 2).map((p) => p[0]?.toUpperCase() || '').join('');
-    return init || '?';
-  };
-
   return (
     <div className="task-detail-section task-detail-notes-section">
       <div className="task-detail-description-header">
@@ -1884,7 +1877,7 @@ function LinkedNotesSection({ task, notesAll, updateNoteStore, onOpenNote, picke
                     {note.owner_avatar_url ? (
                       <img src={note.owner_avatar_url} alt="" />
                     ) : (
-                      <span>{ownerInitials(note)}</span>
+                      <BeeAvatar />
                     )}
                   </span>
                 ) : (

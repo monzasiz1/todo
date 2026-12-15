@@ -369,7 +369,7 @@ const CalendarSourceBadges = ({ task, size = 15 }) => {
           className="calendar-source-avatar"
           name={source.name}
           color={source.color}
-          avatarUrl={source.avatarUrl}
+          avatarUrl={source.avatarUrl} group={source.key !== 'friend'}
           size={size}
         />
       ))}
@@ -2462,7 +2462,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                   onClick={(e) => { e.stopPropagation(); openCalendarEntry(t); }}
                 >
                   {t.group_id && (
-                    <AvatarBadge name={t.group_name} color={t.group_color || '#5856D6'} avatarUrl={t.group_image_url} size={12} />
+                    <AvatarBadge name={t.group_name} color={t.group_color || '#5856D6'} avatarUrl={t.group_image_url} group size={12} />
                   )}
                   {t.teams_join_url && <Video size={11} />}
                   <span className={doneOrOld ? 'mobile-day-allday-chip-done' : ''}>{t.title}{isHolidayEntry(t) && ' (Feiertag)'}</span>
@@ -2749,7 +2749,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                   <AvatarBadge
                     name={source.name}
                     color={source.color || '#5856D6'}
-                    avatarUrl={source.avatarUrl}
+                    avatarUrl={source.avatarUrl} group={source.key !== 'friend'}
                     size={17}
                   />
                   <span>{source.name}</span>
@@ -2779,7 +2779,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                         <AvatarBadge
                           name={source.name}
                           color={source.color || '#5856D6'}
-                          avatarUrl={source.avatarUrl}
+                          avatarUrl={source.avatarUrl} group={source.key !== 'friend'}
                           size={15}
                         />
                         <span>{source.name}</span>

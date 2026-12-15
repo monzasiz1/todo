@@ -578,7 +578,7 @@ function TaskCard({ task, index, disableLayout = false, showDashboardDateTile = 
             <AvatarBadge
               name={task.group_name}
               color={task.group_color || '#5856D6'}
-              avatarUrl={task.group_image_url}
+              avatarUrl={task.group_image_url} group
               size={10}
             />
             {task.group_name && <span className="task-group-combo-name" style={{ color: task.group_color || '#5856D6' }}>{task.group_name}</span>}
@@ -602,7 +602,7 @@ function TaskCard({ task, index, disableLayout = false, showDashboardDateTile = 
             <AvatarBadge
               name={task.group_name}
               color={task.group_color || '#5856D6'}
-              avatarUrl={task.group_image_url}
+              avatarUrl={task.group_image_url} group
               size={10}
             />
             {task.group_name}

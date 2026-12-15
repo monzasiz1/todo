@@ -857,7 +857,7 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
                           <AvatarBadge
                             name={g.name}
                             color={g.color || '#007AFF'}
-                            avatarUrl={g.image_url}
+                            avatarUrl={g.image_url} group
                             size={32}
                           />
                           <span className="task-edit-friend-name">{g.name}</span>

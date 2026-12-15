@@ -5,6 +5,7 @@ import { formatDistanceToNow, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { api } from '../utils/api';
 import { useAuthStore } from '../store/authStore';
+import BeeAvatar from './BeeAvatar';
 
 // Verb-Mapping: jeder Activity-Type bekommt einen menschlich lesbaren
 // Satzbaustein. Akteur wird vorne drangehaengt ("Sarah hat …").
@@ -41,13 +42,12 @@ function Avatar({ name, url, color }) {
   if (url) {
     return <img src={url} alt="" className="nem-act-avatar" />;
   }
-  const initial = (name || '?').trim().charAt(0).toUpperCase() || '?';
   return (
     <span
       className="nem-act-avatar nem-act-avatar--initial"
       style={color ? { background: color } : undefined}
     >
-      {initial}
+      <BeeAvatar />
     </span>
   );
 }

@@ -457,7 +457,7 @@ function GroupList({ groups, loading, onOpenGroup, onCreateClick, onJoinClick, o
                     <AvatarBadge
                       name={inv.group_name}
                       color={inv.group_color || '#007AFF'}
-                      avatarUrl={inv.group_image_url}
+                      avatarUrl={inv.group_image_url} group
                       size={36}
                     />
                     <div className="group-invitation-info">
@@ -638,7 +638,7 @@ function GroupList({ groups, loading, onOpenGroup, onCreateClick, onJoinClick, o
                   <AvatarBadge
                     name={g.name}
                     color={cardColor}
-                    avatarUrl={g.image_url}
+                    avatarUrl={g.image_url} group
                     size={56}
                   />
                   {recentlyActive && (
@@ -797,7 +797,7 @@ function CreateGroup({ onBack, onCreate }) {
             className="group-big-avatar"
             name={name || '?'}
             color={color}
-            avatarUrl={imageUrl}
+            avatarUrl={imageUrl} group
             size={68}
           />
         </div>
@@ -1310,7 +1310,7 @@ function GroupDetail({ groupId, onBack }) {
           className="group-detail-avatar"
           name={currentGroup.name}
           color={currentGroup.color || '#007AFF'}
-          avatarUrl={currentGroup.image_url}
+          avatarUrl={currentGroup.image_url} group
           size={54}
         />
         <div className="group-detail-info">
@@ -2344,7 +2344,7 @@ function SearchGroups({ onBack }) {
                   <AvatarBadge
                     name={g.name}
                     color={g.color || '#007AFF'}
-                    avatarUrl={g.image_url}
+                    avatarUrl={g.image_url} group
                     size={48}
                   />
                   <div className="gs-discover-card-info">
@@ -3683,7 +3683,7 @@ function GroupSettings({ group, onUpdate, onDelete, isOwner }) {
         <AvatarBadge
           name={name || '?'}
           color={color || '#007AFF'}
-          avatarUrl={imageUrl}
+          avatarUrl={imageUrl} group
           size={76}
         />
         <div className="gs-avatar-camera-ring">
