@@ -35197,3 +35197,13 @@ html[data-theme="dark"] .gs-discover-skeleton {
   color: var(--danger, #ff3b30);
   text-align: center;
 }
+
+/* Blockierte Nutzer im Profil (pv2-Karte „Privatsphäre") */
+.pv2-card .mod-blocked-list {
+  margin: 0;
+  padding: 0 20px 14px;
+}
+.mod-blocked-empty {
+  display: block;
+  line-height: 1.45;
+}
