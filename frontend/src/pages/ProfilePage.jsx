@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import Confetti from '../components/Confetti';
 import DataExportModal from '../components/DataExportModal';
 import ThemeToggle from '../components/ThemeToggle';
@@ -992,15 +993,18 @@ export default function ProfilePage() {
       </main>
 
       {/* Toast */}
+      {createPortal(
       <AnimatePresence>
         {toast && (
           <motion.div className={`profile-toast ${toast.type}`}
-            initial={{ opacity: 0, y: 50 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 50 }}>
+            initial={{ opacity: 0, y: -24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -24 }}>
             {toast.type === 'success' ? <Check size={16} /> : <AlertTriangle size={16} />}
             {toast.message}
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body
+      )}
 
       <DataExportModal
         open={showExportModal}
@@ -1662,19 +1666,22 @@ export default function ProfilePage() {
       </div>
 
       {/* Toast */}
+      {createPortal(
       <AnimatePresence>
         {toast && (
           <motion.div
             className={`profile-toast ${toast.type}`}
-            initial={{ opacity: 0, y: 50 }}
+            initial={{ opacity: 0, y: -24 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 50 }}
+            exit={{ opacity: 0, y: -24 }}
           >
             {toast.type === 'success' ? <Check size={16} /> : <AlertTriangle size={16} />}
             {toast.message}
           </motion.div>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body
+      )}
 
       <DataExportModal
         open={showExportModal}

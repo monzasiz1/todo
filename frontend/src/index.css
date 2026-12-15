@@ -15457,9 +15457,14 @@ body.cal-is-dragging * {
 /* Toast */
 .profile-toast {
   position: fixed;
-  bottom: 100px;
-  left: 50%;
-  transform: translateX(-50%);
+  /* Oben unter der Statusleiste: unten verdeckt die schwebende Navigation die Meldung.
+     Zentriert ohne transform, weil die Einblend-Animation transform setzt. */
+  top: calc(env(safe-area-inset-top, 0px) + 16px);
+  left: 0;
+  right: 0;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  margin: 0 auto;
   padding: 12px 20px;
   border-radius: 12px;
   font-size: 14px;
@@ -15525,10 +15530,8 @@ body.cal-is-dragging * {
   }
 
   .profile-toast {
-    bottom: 80px;
-    left: 16px;
-    right: 16px;
-    transform: none;
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    white-space: normal;
   }
 
   .friend-profile-overlay {

@@ -17,6 +17,10 @@ export function isNativeIOS() {
     && window.Capacitor?.getPlatform?.() === 'ios';
 }
 
+// Capacitor-Plugins sind Proxys, die auch für `then` eine native Methode
+// liefern. Ein Promise, das mit dem Plugin selbst erfüllt wird, hält es
+// deshalb für ein Promise und wartet ewig. Das Plugin darum nie direkt aus
+// einem Promise oder einer async-Funktion zurückgeben, sondern verpackt.
 async function getPurchases(userId) {
   if (!isNativeIOS()) throw new Error('Apple In-App-Käufe sind nur in der iOS-App verfügbar.');
   if (!userId) throw new Error('Bitte melde dich an, bevor du ein Abo verwaltest.');
@@ -32,19 +36,18 @@ async function getPurchases(userId) {
       appUserID: userIdString,
     }).then(() => {
       configuredUserId = userIdString;
-      return Purchases;
     }).catch((error) => {
       purchasesPromise = null;
       throw error;
     });
   }
 
-  const purchases = await purchasesPromise;
+  await purchasesPromise;
   if (configuredUserId !== userIdString) {
-    await purchases.logIn({ appUserID: userIdString });
+    await Purchases.logIn({ appUserID: userIdString });
     configuredUserId = userIdString;
   }
-  return purchases;
+  return { purchases: Purchases };
 }
 
 function describeStoreError(error) {
@@ -71,7 +74,7 @@ function withTimeout(promise, step) {
 export async function getApplePackages(userId) {
   let purchases;
   try {
-    purchases = await withTimeout(getPurchases(userId), 'Verbindung zu RevenueCat');
+    ({ purchases } = await withTimeout(getPurchases(userId), 'Verbindung zu RevenueCat'));
   } catch (error) {
     throw new Error(`App-Store-Abos konnten nicht geladen werden: ${describeStoreError(error)}`);
   }
@@ -105,12 +108,12 @@ export async function getApplePackages(userId) {
 }
 
 export async function purchaseApplePackage(userId, aPackage) {
-  const purchases = await getPurchases(userId);
+  const { purchases } = await getPurchases(userId);
   return purchases.purchasePackage({ aPackage });
 }
 
 export async function restoreApplePurchases(userId) {
-  const purchases = await getPurchases(userId);
+  const { purchases } = await getPurchases(userId);
   return purchases.restorePurchases();
 }
 
