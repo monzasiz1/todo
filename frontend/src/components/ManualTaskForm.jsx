@@ -403,7 +403,6 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="z.B. Probe, Zahnarzt, Rechnung bezahlen"
                 className="task-edit-input"
-                autoFocus
               />
             </div>
 

@@ -184,7 +184,7 @@ export default function Layout() {
       {!isFullBleedRoute && <div className="bottom-nav-scrim" />}
 
       {/* Bottom Navigation (mobile) — auf Full-Bleed-Routen (Chat, Whiteboard) ausgeblendet */}
-      {!isFullBleedRoute && <BottomNav onAddClick={handleFabClick} />}
+      {!isFullBleedRoute && <BottomNav onAddClick={handleFabClick} addOpen={showQuickAdd} />}
 
       {/* Universal Quick-Add — DayCreateModal für heute */}
       <AnimatePresence>
