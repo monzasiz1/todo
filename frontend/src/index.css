@@ -35406,3 +35406,157 @@ html[data-theme="dark"] .gs-discover-skeleton {
   0%, 60% { background: rgba(255, 59, 48, 0.14); box-shadow: 0 0 0 2px rgba(255, 59, 48, 0.35); }
   100% { background: transparent; box-shadow: 0 0 0 0 rgba(255, 59, 48, 0); }
 }
+
+/* ===== Hinweis: Abo bereits aktiv (iOS, Abo außerhalb der App) ===== */
+.active-sub-notice {
+  position: relative;
+  overflow: hidden;
+  max-width: 760px;
+  margin: 18px auto 14px;
+  padding: 18px 18px 16px;
+  border-radius: 20px;
+  background:
+    linear-gradient(145deg, rgba(52, 199, 89, 0.10) 0%, rgba(0, 122, 255, 0.07) 55%, rgba(88, 86, 214, 0.08) 100%),
+    var(--card-solid, #fff);
+  border: 1px solid rgba(52, 199, 89, 0.28);
+  box-shadow:
+    0 10px 28px rgba(20, 60, 120, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  text-align: left;
+}
+
+.active-sub-notice.compact {
+  margin: 4px 0 12px;
+  padding: 14px 14px 12px;
+  border-radius: 16px;
+}
+
+.active-sub-notice-glow {
+  position: absolute;
+  top: -60px;
+  right: -50px;
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(52, 199, 89, 0.28), transparent 70%);
+  pointer-events: none;
+  animation: activeSubGlow 4s ease-in-out infinite;
+}
+
+.active-sub-notice-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.active-sub-notice-icon {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: linear-gradient(135deg, #34C759, #30B0C7);
+  box-shadow: 0 6px 16px rgba(52, 199, 89, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.active-sub-notice-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+
+.active-sub-notice-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #24a148;
+}
+
+.active-sub-notice-titles strong {
+  font-size: 16px;
+  font-weight: 750;
+  color: var(--text);
+  letter-spacing: -0.2px;
+  line-height: 1.25;
+}
+
+.active-sub-notice-badge {
+  flex-shrink: 0;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(135deg, #007AFF, #5856D6);
+  box-shadow: 0 4px 10px rgba(0, 122, 255, 0.30);
+}
+
+.active-sub-notice-text {
+  position: relative;
+  margin: 12px 0 10px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.active-sub-notice-list {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.active-sub-notice-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.active-sub-notice-list li svg {
+  width: 18px;
+  height: 18px;
+  padding: 3px;
+  border-radius: 50%;
+  color: #fff;
+  background: #34C759;
+  flex-shrink: 0;
+}
+
+.active-sub-notice.compact .active-sub-notice-titles strong { font-size: 15px; }
+.active-sub-notice.compact .active-sub-notice-text { font-size: 13px; margin: 10px 0 8px; }
+
+html[data-theme="dark"] .active-sub-notice,
+.dark .active-sub-notice {
+  background:
+    linear-gradient(145deg, rgba(52, 199, 89, 0.14) 0%, rgba(0, 122, 255, 0.10) 55%, rgba(88, 86, 214, 0.12) 100%),
+    var(--card-solid, #1c1c1e);
+  border-color: rgba(52, 199, 89, 0.32);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+html[data-theme="dark"] .active-sub-notice-kicker,
+.dark .active-sub-notice-kicker {
+  color: #4cd964;
+}
+
+@keyframes activeSubGlow {
+  0%, 100% { opacity: 0.7; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .active-sub-notice-glow { animation: none; }
+}

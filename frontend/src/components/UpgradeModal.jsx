@@ -4,6 +4,7 @@ import { X, Check, Sparkles, Users, Zap } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { PLANS } from '../lib/plans';
+import ActiveSubscriptionNotice from './ActiveSubscriptionNotice';
 import { api } from '../utils/api';
 import { reloadApp } from '../utils/reloadApp';
 import { useAuthStore } from '../store/authStore';
@@ -317,9 +318,7 @@ export default function UpgradeModal({ onClose, feature, recommendPlan = 'pro' }
           )}
 
           {nativeIOS && hasPaidPlan && activeProvider !== 'apple' && (
-            <p className="upgrade-modal-footer" role="status">
-              Für dieses Konto ist bereits ein Abo aktiv. Ein weiteres Abo wird in der iOS-App nicht gestartet.
-            </p>
+            <ActiveSubscriptionNotice planId={currentPlan} compact />
           )}
 
           {hasPaidPlan && (!nativeIOS || activeProvider === 'apple') && (
