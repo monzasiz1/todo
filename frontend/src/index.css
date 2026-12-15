@@ -8506,7 +8506,7 @@ html[data-theme="dark"] .mobile-header-scrim,
      task-edit-modal (eigene Edge-to-Edge-Regeln),
      dt-choice-sheet (eigene Edge-to-Edge-Regeln),
      day-create-modal (eigenes Bottom-Sheet via .day-create-overlay). */
-  .modal-overlay > *:not(.task-detail-modal):not(.focus-timer-modal):not(.task-edit-modal):not(.dt-choice-sheet):not(.day-create-modal) {
+  .modal-overlay > *:not(.task-detail-modal):not(.focus-timer-modal):not(.task-edit-modal):not(.dt-choice-sheet):not(.day-create-modal):not(.share-sheet) {
     position: fixed !important;
     top: env(safe-area-inset-top, 0px) !important;
     left: 0 !important;
@@ -33407,7 +33407,7 @@ html[data-theme="dark"] .task-swipe-action-label { color: rgba(225, 232, 250, 0.
 
 /* ============================================================
    Teilen-Sheet (Aufgaben/Termine)
-   Handy: Bottom-Sheet ueber abgedunkeltem, unscharfem Hintergrund
+   Handy: bildschirmfuellend (inkl. Notch + Home-Indicator)
    Desktop/Tablet: zentriertes Glas-Modal
    Farben passend zu den Glas-Karten der App (Dark: App-Blau)
    ============================================================ */
@@ -33416,7 +33416,7 @@ html[data-theme="dark"] .task-swipe-action-label { color: rgba(225, 232, 250, 0.
   inset: 0;
   z-index: 10500; /* ueber BottomNav, Header und TaskDetailModal-Fullscreen */
   display: flex;
-  align-items: flex-end;
+  align-items: stretch;
   justify-content: center;
   padding: 0;
   background: rgba(10, 14, 28, 0.42);
@@ -33428,13 +33428,15 @@ html[data-theme="dark"] .share-sheet-overlay { background: rgba(4, 7, 18, 0.6); 
 .share-sheet {
   position: relative;
   width: 100%;
-  max-width: 560px;
-  max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px));
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 10px 18px calc(18px + env(safe-area-inset-bottom, 0px));
-  border-radius: 28px 28px 0 0;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 18px calc(18px + env(safe-area-inset-bottom, 0px));
+  border-radius: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
@@ -33443,9 +33445,8 @@ html[data-theme="dark"] .share-sheet-overlay { background: rgba(4, 7, 18, 0.6); 
   background:
     radial-gradient(120% 50% at 0% 0%, rgba(0, 122, 255, 0.08), transparent 60%),
     rgba(255, 255, 255, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  border-bottom: none;
-  box-shadow: 0 -18px 50px -12px rgba(15, 23, 42, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  border: none;
+  box-shadow: none;
   -webkit-backdrop-filter: blur(24px) saturate(1.8);
   backdrop-filter: blur(24px) saturate(1.8);
 }
@@ -33474,14 +33475,15 @@ html[data-theme="dark"] .share-sheet-handle { background: rgba(235, 240, 255, 0.
   .share-sheet-overlay { align-items: center; padding: 24px; }
   .share-sheet {
     width: min(480px, 100%);
+    height: auto;
     max-height: min(86dvh, 720px);
     padding: 20px 22px 22px;
     border-radius: 26px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.8);
     box-shadow: 0 30px 80px -20px rgba(15, 23, 42, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   }
   html[data-theme="dark"] .share-sheet {
-    border-bottom-color: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.09);
     box-shadow: 0 30px 80px -16px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.07);
   }
   .share-sheet-handle { display: none; }
@@ -36625,4 +36627,24 @@ html[data-theme="dark"] .dash-filter-menu {
 @media (max-width: 360px) {
   .dash-filter-prio-label { display: none; }
   .dash-filter-prio-btn { padding: 0 10px 0 12px; }
+}
+
+/* Teilen auf dem Handy: Abbrechen sitzt unten, Inhalt oben */
+@media (max-width: 719px) {
+  .share-sheet-cancel { margin-top: auto; }
+}
+
+/* Wischen: Karte bekommt rechts weiche, runde Kante statt harter Linie */
+.task-card-swipe-track > .task-card {
+  transition: border-radius 0.25s ease, box-shadow 0.25s ease;
+}
+.task-card-swipe-wrap.swiping .task-card-swipe-track > .task-card,
+.task-card-swipe-wrap.open .task-card-swipe-track > .task-card {
+  border-top-right-radius: 18px !important;
+  border-bottom-right-radius: 18px !important;
+  box-shadow: 10px 0 22px -12px rgba(15, 23, 42, 0.35) !important;
+}
+html[data-theme="dark"] .task-card-swipe-wrap.swiping .task-card-swipe-track > .task-card,
+html[data-theme="dark"] .task-card-swipe-wrap.open .task-card-swipe-track > .task-card {
+  box-shadow: 10px 0 24px -10px rgba(0, 0, 0, 0.65), inset -1px 0 0 rgba(255, 255, 255, 0.08) !important;
 }
