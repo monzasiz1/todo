@@ -1,5 +1,6 @@
 const { getPool } = require('./_lib/db');
 const { verifyToken, cors } = require('./_lib/auth');
+const { notifyTaskComment } = require('./_lib/commentNotify');
 
 function parseVirtualId(id) {
   if (typeof id !== 'string' || !id.startsWith('v_')) return null;
@@ -176,6 +177,20 @@ module.exports = async (req, res) => {
       );
 
       const user_data = userResult.rows[0] || {};
+
+      // Beteiligte benachrichtigen (Glocke + Push). Fehler dürfen das
+      // Speichern des Kommentars nie verhindern.
+      try {
+        await notifyTaskComment(pool, {
+          task: resolved.task,
+          commentTaskId: resolved.commentTaskId,
+          actorId: userId,
+          actorName: user_data.name,
+          text: comment.text,
+        });
+      } catch (notifyErr) {
+        console.error('[comments] notify failed:', notifyErr.message);
+      }
 
       return res.status(201).json({
         comment: {
