@@ -94,6 +94,19 @@ export default function TermsPage() {
           fremder Konten oder Daten ohne Berechtigung. Bei einem Verstoß können wir den Zugang
           nach Prüfung und unter Beachtung der Verhältnismäßigkeit einschränken oder sperren.
         </p>
+        <p>
+          In Gruppen, Chats und öffentlichen Gruppen gilt null Toleranz für anstößige oder
+          missbräuchliche Inhalte und Verhaltensweisen. Untersagt sind insbesondere Belästigung,
+          Mobbing, Bedrohungen, Hassrede, diskriminierende, gewaltverherrlichende oder sexuelle
+          Inhalte sowie Spam.
+        </p>
+        <p>
+          Du kannst Nachrichten und öffentliche Gruppen jederzeit über das Fähnchen-Symbol melden
+          und andere Nutzer blockieren; deren Nachrichten werden dir dann nicht mehr angezeigt.
+          Blockierungen kannst du im Profil unter „Blockierte Nutzer" aufheben. Wir prüfen
+          Meldungen innerhalb von 24 Stunden, entfernen unzulässige Inhalte und schließen
+          Nutzer, die solche Inhalte einstellen, von der Nutzung aus.
+        </p>
       </LegalSection>
 
       <LegalSection title="8. Verfügbarkeit und Änderungen">

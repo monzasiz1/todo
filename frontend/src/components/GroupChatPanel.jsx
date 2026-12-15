@@ -4,7 +4,7 @@ import {
   X, ArrowLeft, Send, Pin, ChevronDown, ChevronUp,
   MessageCircle, Users, Sparkles, Check,
   Pencil, Trash2, Undo2, BarChart2, AlertTriangle,
-  CalendarCheck, UserCheck, ThumbsUp, ThumbsDown, MessageSquare, Paperclip, Search, Eye
+  CalendarCheck, UserCheck, ThumbsUp, ThumbsDown, MessageSquare, Paperclip, Search, Eye, Flag
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useGroupStore } from '../store/groupStore';
@@ -14,6 +14,8 @@ import { useStatusStore } from '../store/statusStore';
 import { useNotificationStore } from '../store/notificationStore';
 import { api } from '../utils/api';
 import AvatarBadge from './AvatarBadge';
+import ModerationSheet from './ModerationSheet';
+import { useModerationStore } from '../store/moderationStore';
 
 // ── AI: Detect German time/date patterns ──────────────────────────────────────
 const TIME_PATTERNS = [
@@ -168,6 +170,12 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
   const allTasks = useTaskStore((s) => s.tasks);
   // Live Online-Status (Presence). Set re-rendert nur bei Aenderung.
   const onlineUserIds = useStatusStore((s) => s.onlineUserIds);
+
+  // Moderation: blockierte Nutzer ausblenden, Melden/Blockieren-Sheet
+  const blockedUsers = useModerationStore((s) => s.blocked);
+  const blocksLoaded = useModerationStore((s) => s.loaded);
+  const loadBlocks = useModerationStore((s) => s.loadBlocks);
+  const [moderationMsg, setModerationMsg] = useState(null);
 
   const [selectedGroupId, setSelectedGroupId] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -957,12 +965,24 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
 
   // ── Derived data ──────────────────────────────────────────────────────────
   const { hiddenPastEventsCount, visibleMessages, pinnedMessages } = useMemo(() => {
-    const hidden = messages.filter(isArchivedEndedEvent).length;
-    const visible = showPastEvents ? messages : messages.filter((m) => !isArchivedEndedEvent(m));
+    // Nachrichten blockierter Nutzer sofort ausblenden (der Server filtert sie
+    // beim nächsten Laden ohnehin heraus).
+    const blockedSet = new Set(blockedUsers.map((b) => String(b.id)));
+    const unblocked = blockedSet.size
+      ? messages.filter((m) => !blockedSet.has(String(m.user_id)))
+      : messages;
+    const hidden = unblocked.filter(isArchivedEndedEvent).length;
+    const visible = showPastEvents ? unblocked : unblocked.filter((m) => !isArchivedEndedEvent(m));
     const pinned = visible.filter((m) => m.is_pinned);
     return { hiddenPastEventsCount: hidden, visibleMessages: visible, pinnedMessages: pinned };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages, showPastEvents, nowTs]);
+  }, [messages, showPastEvents, nowTs, blockedUsers]);
+
+  useEffect(() => {
+    if (isActive && !blocksLoaded) loadBlocks();
+  }, [isActive, blocksLoaded, loadBlocks]);
+
+  const openModeration = (msg) => setModerationMsg(msg);
   const selectedGroup = groups.find((g) => g.id === selectedGroupId);
   const chatLocked = !!selectedGroup && selectedGroup.chat_available === false;
   // Chat ist verfuegbar (Team-Plan), aber die Rolle des Users hat kein Schreibrecht:
@@ -1177,6 +1197,7 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
 
                   {!chatLocked && visibleMessages.map((msg, idx) => {
                     const isOwn = msg.user_id === user?.id;
+                    const canReport = msg.user_id != null && String(msg.user_id) !== String(user?.id);
                     const isLinkedEvent = String(msg.linked_task_type || '').toLowerCase() === 'event';
                     const isEventMsg = msg.message_type === 'group_event' && (isLinkedEvent || !msg.linked_task_type);
                     const isTaskMsg = msg.message_type === 'group_task' || msg.message_type === 'group_task_rsvp' || (msg.message_type === 'group_event' && msg.linked_task_type && !isLinkedEvent);
@@ -1403,6 +1424,16 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
                                     <Trash2 size={10} />
                                   </button>
                                 )}
+                                {canReport && (
+                                  <button
+                                    className="gchat-pin-btn gchat-report-btn"
+                                    onClick={() => openModeration(msg)}
+                                    title="Melden oder blockieren"
+                                    aria-label="Nachricht melden oder Nutzer blockieren"
+                                  >
+                                    <Flag size={10} />
+                                  </button>
+                                )}
                                 <button
                                   className={`gchat-pin-btn ${msg.is_pinned ? 'active' : ''}`}
                                   onClick={() => togglePin(msg)}
@@ -1443,6 +1474,16 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
                                     disabled={deletingMsgId === msg.id}
                                   >
                                     <Trash2 size={10} />
+                                  </button>
+                                )}
+                                {canReport && (
+                                  <button
+                                    className="gchat-pin-btn gchat-report-btn"
+                                    onClick={() => openModeration(msg)}
+                                    title="Melden oder blockieren"
+                                    aria-label="Nachricht melden oder Nutzer blockieren"
+                                  >
+                                    <Flag size={10} />
                                   </button>
                                 )}
                                 <button
@@ -1606,6 +1647,16 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
                                       <Trash2 size={10} />
                                     </button>
                                   </>
+                                )}
+                                {canReport && (
+                                  <button
+                                    className="gchat-pin-btn gchat-report-btn"
+                                    onClick={() => openModeration(msg)}
+                                    title="Melden oder blockieren"
+                                    aria-label="Nachricht melden oder Nutzer blockieren"
+                                  >
+                                    <Flag size={10} />
+                                  </button>
                                 )}
                                 <button
                                   className={`gchat-pin-btn ${msg.is_pinned ? 'active' : ''}`}
@@ -1929,6 +1980,23 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
                 </motion.div>
               )}
             </AnimatePresence>
+
+            <ModerationSheet
+              open={!!moderationMsg}
+              onClose={() => setModerationMsg(null)}
+              target={moderationMsg ? {
+                type: 'message',
+                id: moderationMsg.id,
+                groupId: moderationMsg.group_id,
+                label: String(moderationMsg.linked_task_title || moderationMsg.content || '').slice(0, 120),
+              } : null}
+              blockTarget={moderationMsg ? {
+                id: moderationMsg.user_id,
+                name: moderationMsg.sender_name,
+                avatar_color: moderationMsg.sender_color,
+                avatar_url: moderationMsg.sender_avatar,
+              } : null}
+            />
           </motion.div>
   );
 

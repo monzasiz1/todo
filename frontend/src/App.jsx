@@ -9,6 +9,7 @@ import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
 import InstallPrompt from './components/InstallPrompt';
 import OfflineBanner from './components/OfflineBanner';
+import AiConsentDialog from './components/AiConsentDialog';
 
 // Route-Level Code-Splitting: rarely-used / heavy Seiten werden erst beim
 // Aufruf nachgeladen. Reduziert das initiale JS+CSS-Bundle signifikant
@@ -304,6 +305,7 @@ export default function App() {
         </Suspense>
         <InstallPrompt />
         <OfflineBanner />
+        <AiConsentDialog />
         <Routes>
           {/* Root zeigt LandingPage */}
           <Route path="/" element={<Suspense fallback={null}><LandingPage /></Suspense>} />

@@ -3,6 +3,7 @@ const { verifyToken, cors } = require('./_lib/auth');
 const { sendPushToUser } = require('./_lib/pushService');
 const { broadcast: rtBroadcast } = require('./_lib/realtimeBroadcast');
 const { invalidateCacheOnEvent } = require('./_lib/cache-invalidation-handler');
+const { ensureModerationSchema, createReport, listBlocks, blockUser, unblockUser } = require('./_lib/moderation');
 
 // Hilfsfunktion: Cache aller Mitglieder einer Gruppe invalidieren, wenn
 // Berechtigungen oder Rollen geaendert wurden. Best-effort, nie throwen.
@@ -276,10 +277,15 @@ module.exports = async function handler(req, res) {
   }
 
   async function notifyGroupMembers(groupId, actorUserId, payloadBuilder) {
+    // Mitglieder, die den Auslöser blockiert haben, bekommen keine Pushes von ihm.
+    await ensureModerationSchema(pool);
     const membersResult = await pool.query(
       `SELECT gm.user_id
        FROM group_members gm
-       WHERE gm.group_id = $1 AND gm.user_id != $2`,
+       WHERE gm.group_id = $1 AND gm.user_id != $2
+         AND NOT EXISTS (
+           SELECT 1 FROM user_blocks b WHERE b.blocker_id = gm.user_id AND b.blocked_id = $2
+         )`,
       [groupId, actorUserId]
     );
 
@@ -522,6 +528,45 @@ module.exports = async function handler(req, res) {
         });
       }
       return res.status(500).json({ error: 'Fehler beim Laden der Gruppen' });
+    }
+  }
+
+  // ============================================
+  // Moderation (App Store Guideline 1.2): melden & blockieren
+  // POST   /api/groups/report          — Nachricht/Gruppe/Nutzer melden
+  // GET    /api/groups/blocks          — eigene Blockliste
+  // POST   /api/groups/blocks          — Nutzer blockieren { user_id }
+  // DELETE /api/groups/blocks/:userId  — Blockierung aufheben
+  // ============================================
+  if (segments[0] === 'report' && segments.length === 1 && req.method === 'POST') {
+    try {
+      const result = await createReport(pool, user, req.body || {});
+      if (result.error) return res.status(result.status || 400).json({ error: result.error });
+      return res.status(201).json({ ok: true, id: result.report.id });
+    } catch (err) {
+      console.error('Report error:', err);
+      return res.status(500).json({ error: 'Meldung konnte nicht gesendet werden' });
+    }
+  }
+
+  if (segments[0] === 'blocks') {
+    try {
+      if (segments.length === 1 && req.method === 'GET') {
+        return res.json({ blocks: await listBlocks(pool, user.id) });
+      }
+      if (segments.length === 1 && req.method === 'POST') {
+        const result = await blockUser(pool, user.id, (req.body || {}).user_id);
+        if (result.error) return res.status(result.status || 400).json({ error: result.error });
+        return res.json({ ok: true });
+      }
+      if (segments.length === 2 && req.method === 'DELETE') {
+        await unblockUser(pool, user.id, segments[1]);
+        return res.json({ ok: true });
+      }
+      return res.status(405).json({ error: 'Methode nicht erlaubt' });
+    } catch (err) {
+      console.error('Blocks error:', err);
+      return res.status(500).json({ error: 'Aktion fehlgeschlagen' });
     }
   }
 
@@ -1717,6 +1762,9 @@ module.exports = async function handler(req, res) {
       // Plan-Gate: Chat nur in Team-Gruppen verfügbar
       if (!(await assertChatAvailable(pool, res, groupId))) return;
 
+      // Blockierte Nutzer: deren Nachrichten werden dem Blockierenden nicht ausgeliefert.
+      await ensureModerationSchema(pool);
+
       const result = await pool.query(
         `SELECT m.id, m.group_id, m.user_id, m.content, m.is_pinned, m.pinned_at, m.created_at,
                 m.edited_at, m.is_poll, m.poll_options, m.message_type, m.linked_task_id,
@@ -1742,6 +1790,7 @@ module.exports = async function handler(req, res) {
          LEFT JOIN users ru ON ru.id = m.responsible_user_id
          LEFT JOIN tasks t ON t.id = m.linked_task_id
          WHERE m.group_id = $1
+           AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = $2 AND b.blocked_id = m.user_id)
          ORDER BY m.created_at ASC
          LIMIT 200`,
         [groupId, user.id]
