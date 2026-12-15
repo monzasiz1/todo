@@ -17,6 +17,8 @@ import {
 import { format, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
 import PlanGate from '../components/PlanGate';
+import PlanBadge from '../components/PlanBadge';
+import { usePlan } from '../hooks/usePlan';
 import StatisticsDashboard from '../components/StatisticsDashboard';
 import PrivacySafetyCard from '../components/PrivacySafetyCard';
 import { isNativeIOS } from '../lib/applePurchases';
@@ -70,6 +72,7 @@ const AVATAR_COLORS = [
 
 export default function ProfilePage() {
   const { user, logout, setUser } = useAuthStore();
+  const { planId } = usePlan();
   const initialCached = readProfileCache();
   const [profile, setProfile] = useState(initialCached?.profile || user || null);
   const [stats, setStats] = useState(initialCached?.stats || null);
@@ -548,6 +551,7 @@ export default function ProfilePage() {
           ) : (
             <div className="pv2-name-row">
               <h2 className="pv2-name">{profile?.name}</h2>
+              <PlanBadge plan={planId} />
               <button className="pv2-edit-btn" onClick={() => setEditName(true)}><Edit3 size={13} /></button>
             </div>
           )}

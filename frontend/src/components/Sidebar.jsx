@@ -21,6 +21,7 @@ import { useGroupStore } from '../store/groupStore';
 import AvatarBadge from './AvatarBadge';
 import NotificationBell from './NotificationBell';
 import { usePlan } from '../hooks/usePlan';
+import PlanBadge from './PlanBadge';
 
 export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse }) {
   const { user, logout } = useAuthStore();
@@ -267,10 +268,8 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
           />
           <div className="sidebar-user-info">
             <div className="sidebar-user-name">
-              {user?.name || 'Benutzer'}
-              <span className={`plan-badge ${planId}`} style={{ marginLeft: 6 }}>
-                {planId === 'free' ? 'Free' : planId === 'pro' ? 'Pro' : 'Team'}
-              </span>
+              <span className="sidebar-user-name-text">{user?.name || 'Benutzer'}</span>
+              <PlanBadge plan={planId} size="xs" />
             </div>
             <div className="sidebar-user-email">{user?.email || ''}</div>
           </div>

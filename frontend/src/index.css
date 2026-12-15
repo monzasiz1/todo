@@ -35560,3 +35560,298 @@ html[data-theme="dark"] .active-sub-notice-kicker,
 @media (prefers-reduced-motion: reduce) {
   .active-sub-notice-glow { animation: none; }
 }
+
+/* =====================================================================
+   PLAN-PLAKETTEN (einheitlich: Seitenleiste, Profil, Sperren, Preise)
+   ===================================================================== */
+.plan-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 3px 9px 3px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  line-height: 1.2;
+  white-space: nowrap;
+  vertical-align: middle;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.plan-tag svg { flex-shrink: 0; }
+
+.plan-tag-xs { padding: 2px 7px 2px 5px; font-size: 9.5px; gap: 3px; }
+.plan-tag-lg { padding: 5px 12px 5px 9px; font-size: 12.5px; gap: 5px; }
+
+.plan-tag-free {
+  color: #4b5563;
+  background: linear-gradient(135deg, #f3f4f6, #e5e7eb);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+.plan-tag-pro {
+  color: #fff;
+  background: linear-gradient(135deg, #1a8cff 0%, #007AFF 50%, #4f6bff 100%);
+  box-shadow: 0 2px 8px rgba(0, 122, 255, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.plan-tag-team {
+  color: #fff;
+  background: linear-gradient(135deg, #5856D6 0%, #8e5be8 55%, #c45ad9 100%);
+  box-shadow: 0 2px 8px rgba(120, 80, 220, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.plan-tag-pro svg { color: #d9ecff; }
+.plan-tag-team svg { color: #ffe08a; }
+
+/* Glanz über Pro/Team */
+.plan-tag-pro::after,
+.plan-tag-team::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -60%;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+  transform: skewX(-20deg);
+  animation: planTagShine 5s ease-in-out infinite;
+  z-index: -1;
+  pointer-events: none;
+}
+@keyframes planTagShine {
+  0%, 70% { left: -60%; }
+  100% { left: 140%; }
+}
+
+.plan-tag-locked { cursor: pointer; }
+
+html[data-theme="dark"] .plan-tag-free,
+.dark .plan-tag-free {
+  color: #d1d5db;
+  background: linear-gradient(135deg, #2c2c2e, #3a3a3c);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-tag-pro::after, .plan-tag-team::after { animation: none; display: none; }
+}
+
+/* Alte Plaketten-Hülle neutralisieren */
+.plan-gate-inline {
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+}
+.plan-gate-inline:active { transform: scale(0.95); }
+
+/* Seitenleiste: Name kürzen, Plakette bleibt sichtbar */
+.sidebar-user-name { gap: 6px; min-width: 0; }
+.sidebar-user-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Profil: Plakette neben dem Namen */
+.pv2-name-row { flex-wrap: wrap; }
+
+/* Upgrade-Fenster: "Empfohlen" im selben Stil wie die Preisseite */
+.upgrade-plan-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 11px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  background: linear-gradient(135deg, #1a8cff, #007AFF 50%, #5856D6);
+  box-shadow: 0 4px 12px rgba(0, 122, 255, 0.35);
+}
+
+/* =====================================================================
+   PLÄNE & PREISE – Polish v4 (Desktop + Mobile)
+   ===================================================================== */
+.pricing-header {
+  grid-template-columns: 40px 1fr 40px;
+  row-gap: 6px;
+  text-align: center;
+  margin-bottom: 18px;
+}
+.pricing-header h2 {
+  grid-column: 2;
+  justify-self: center;
+  margin: 0;
+  font-size: clamp(1.5rem, 3.2vw, 2.1rem);
+  font-weight: 850;
+  letter-spacing: -0.6px;
+}
+.pricing-header p {
+  grid-column: 1 / -1;
+  justify-self: center;
+  text-align: center;
+  max-width: 460px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+/* Monatlich/Jährlich als Pille */
+.pricing-annual-toggle {
+  width: max-content;
+  margin: 0 auto 30px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--card, rgba(255, 255, 255, 0.7));
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+}
+
+/* Banner-Hinweise "Beliebteste Wahl" / "Dein Plan" */
+.pricing-featured-label,
+.pricing-current-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  top: -12px;
+  padding: 5px 12px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.18);
+}
+.pricing-featured-label { background: linear-gradient(135deg, #1a8cff, #007AFF 50%, #5856D6); }
+.pricing-current-label  { background: linear-gradient(135deg, #34C759, #30B0C7); }
+
+.pricing-card { border-radius: 22px; }
+.pricing-card.current {
+  border-color: rgba(52, 199, 89, 0.55);
+  box-shadow: 0 0 0 4px rgba(52, 199, 89, 0.10);
+}
+.pricing-card-banner { border-radius: 20px 20px 0 0; padding-right: 92px; }
+.pricing-card-banner > .pricing-climate-badge { position: absolute; top: 12px; right: 12px; }
+
+.pricing-feature-row { min-height: 22px; }
+.pricing-check {
+  width: 18px;
+  height: 18px;
+  padding: 3px;
+  border-radius: 50%;
+  background: rgba(52, 199, 89, 0.14);
+}
+
+.pricing-cta-btn { padding: 14px; border-radius: 14px; font-size: 15px; }
+.pricing-cta-btn.primary {
+  background: linear-gradient(135deg, #1a8cff, #007AFF 50%, #4f6bff);
+  box-shadow: 0 10px 22px rgba(0, 122, 255, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+.pricing-cta-btn.current {
+  opacity: 1;
+  background: rgba(52, 199, 89, 0.12) !important;
+  color: #1f9d48 !important;
+  border: 1px solid rgba(52, 199, 89, 0.35) !important;
+  box-shadow: none;
+}
+html[data-theme="dark"] .pricing-cta-btn.current,
+.dark .pricing-cta-btn.current { color: #4cd964 !important; }
+
+/* Plan-Umschalter (nur Mobile sichtbar) */
+.pricing-plan-tabs { display: none; }
+
+@media (max-width: 900px) {
+  .pricing-header { margin-bottom: 14px; }
+  .pricing-annual-toggle { margin-bottom: 16px; }
+
+  .pricing-plan-tabs {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    width: min(360px, 100%);
+    margin: 0 auto 18px;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--bg-secondary, rgba(120, 120, 128, 0.12));
+    border: 1px solid var(--border);
+  }
+  .pricing-plan-tabs-thumb {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc((100% - 8px) / 3);
+    border-radius: 10px;
+    transition: transform 0.35s cubic-bezier(0.34, 1.3, 0.64, 1), background 0.3s ease;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  }
+  .pricing-plan-tabs-thumb.tab-free { background: linear-gradient(135deg, #8e8e93, #636366); }
+  .pricing-plan-tabs-thumb.tab-pro  { background: linear-gradient(135deg, #1a8cff, #007AFF 50%, #4f6bff); }
+  .pricing-plan-tabs-thumb.tab-team { background: linear-gradient(135deg, #5856D6, #8e5be8 55%, #c45ad9); }
+
+  .pricing-plan-tab {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 9px 0;
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: color 0.25s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .pricing-plan-tab.active { color: #fff; }
+  .pricing-plan-tab-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #34C759;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+  }
+
+  /* Karten als wischbares Karussell */
+  .pricing-cards {
+    display: flex;
+    grid-template-columns: none;
+    max-width: none;
+    gap: 14px;
+    margin: 0 0 18px;
+    padding: 16px 0 12px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 0;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .pricing-cards::-webkit-scrollbar { display: none; }
+
+  .pricing-card {
+    flex: 0 0 86%;
+    max-width: 380px;
+    scroll-snap-align: center;
+    scroll-snap-stop: always;
+  }
+  .pricing-card:first-child { margin-left: 7%; }
+  .pricing-card:last-child { margin-right: 7%; }
+  .pricing-card:hover { transform: none; }
+
+  .pricing-card-banner { min-height: 96px; padding: 22px 88px 18px 18px; }
+  .pricing-card-name { font-size: 21px; }
+  .pricing-price-amount { font-size: 20px; }
+
+  .pricing-features-list { gap: 10px; }
+  .pricing-feature-row { font-size: 14px; }
+  .pricing-feature-value { font-size: 13px; }
+  .pricing-feature-row.excluded { opacity: 0.38; }
+}
+
+@media (max-width: 380px) {
+  .pricing-card { flex-basis: 90%; }
+  .pricing-card-banner { padding-right: 18px; padding-top: 40px; }
+}

@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Check, ArrowLeft, Sparkles, Settings, Leaf, TreeDeciduous, Wind, Infinity as InfinityIcon, Wallet, Repeat, Paperclip } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -149,6 +149,47 @@ export default function PricingPage() {
   const interval = annual ? 'year' : 'month';
   const hasPaidPlan = planId === 'pro' || planId === 'team';
   const activeProvider = subscriptionSource || (hasPaidPlan ? 'stripe' : null);
+
+  // Mobile: Karten als wischbares Karussell mit Plan-Umschalter.
+  const cardsRef = useRef(null);
+  const [activeIdx, setActiveIdx] = useState(1);
+  const didInitialScroll = useRef(false);
+
+  const scrollToCard = (idx, smooth = true) => {
+    const el = cardsRef.current;
+    const card = el?.children?.[idx];
+    if (!el || !card) return;
+    const offset = card.getBoundingClientRect().left - el.getBoundingClientRect().left;
+    el.scrollTo({ left: el.scrollLeft + offset - (el.clientWidth - card.clientWidth) / 2, behavior: smooth ? 'smooth' : 'auto' });
+    setActiveIdx(idx);
+  };
+
+  const handleCardsScroll = () => {
+    const el = cardsRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth + 4) return;
+    const box = el.getBoundingClientRect();
+    const center = box.left + box.width / 2;
+    let best = 0;
+    let bestDist = Infinity;
+    Array.from(el.children).forEach((child, i) => {
+      const r = child.getBoundingClientRect();
+      const mid = r.left + r.width / 2;
+      const dist = Math.abs(mid - center);
+      if (dist < bestDist) { bestDist = dist; best = i; }
+    });
+    if (best !== activeIdx) setActiveIdx(best);
+  };
+
+  // Beim ersten Anzeigen auf den aktuellen Plan (sonst Pro) springen.
+  useEffect(() => {
+    if (didInitialScroll.current) return;
+    const el = cardsRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth + 4) return;
+    didInitialScroll.current = true;
+    const idx = Math.max(0, ['free', 'pro', 'team'].indexOf(hasPaidPlan ? planId : 'pro'));
+    requestAnimationFrame(() => scrollToCard(idx, false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planId, hasPaidPlan]);
 
   useEffect(() => {
     if (!nativeIOS || !userId) return undefined;
@@ -309,7 +350,28 @@ export default function PricingPage() {
         </span>
       </div>
 
-      <div className="pricing-cards">
+      <div className="pricing-plan-tabs" role="tablist" aria-label="Plan auswählen">
+        <span
+          className={`pricing-plan-tabs-thumb tab-${['free', 'pro', 'team'][activeIdx] || 'pro'}`}
+          style={{ transform: `translateX(${activeIdx * 100}%)` }}
+          aria-hidden="true"
+        />
+        {orderedPlans.map((p, i) => (
+          <button
+            key={p.id}
+            type="button"
+            role="tab"
+            aria-selected={activeIdx === i}
+            className={`pricing-plan-tab${activeIdx === i ? ' active' : ''}`}
+            onClick={() => scrollToCard(i)}
+          >
+            {p.label}
+            {p.id === planId && <span className="pricing-plan-tab-dot" aria-label="Dein Plan" />}
+          </button>
+        ))}
+      </div>
+
+      <div className="pricing-cards" ref={cardsRef} onScroll={handleCardsScroll}>
         {orderedPlans.map((p, i) => {
           const banner = PLAN_BANNERS[p.id];
           const color = PLAN_COLORS[p.id];
@@ -325,8 +387,11 @@ export default function PricingPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35, delay: i * 0.07 }}
             >
-              {isFeatured && <div className="pricing-featured-label">Beliebteste Wahl</div>}
-              {isCurrent && <div className="pricing-current-label">Dein Plan</div>}
+              {isCurrent ? (
+                <div className="pricing-current-label"><Check size={11} strokeWidth={3.2} /> Dein Plan</div>
+              ) : isFeatured ? (
+                <div className="pricing-featured-label"><Sparkles size={11} strokeWidth={2.6} /> Beliebteste Wahl</div>
+              ) : null}
 
               <div className="pricing-card-banner" style={{ background: banner.gradient }}>
                 <BannerPattern type={banner.pattern} />

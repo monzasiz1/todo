@@ -2,6 +2,7 @@ import { Lock } from 'lucide-react';
 import { useState } from 'react';
 import { usePlan } from '../hooks/usePlan';
 import UpgradeModal from './UpgradeModal';
+import PlanBadge from './PlanBadge';
 
 /**
  * PlanGate
@@ -28,8 +29,7 @@ export default function PlanGate({ feature, children, fallback, inline = false }
     return (
       <>
         <button className="plan-gate-inline" onClick={() => setShowUpgrade(true)}>
-          <Lock size={12} />
-          Pro
+          <PlanBadge plan="pro" locked title="Pro-Funktion – tippen zum Freischalten" />
         </button>
         {showUpgrade && (
           <UpgradeModal feature={feature} onClose={() => setShowUpgrade(false)} />
