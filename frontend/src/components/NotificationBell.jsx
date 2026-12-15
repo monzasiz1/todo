@@ -81,7 +81,27 @@ export default function NotificationBell() {
   const startPolling = useCallback((fast = false) => {
     if (pollRef.current) clearInterval(pollRef.current);
     // Polls als `silent` markieren — kein Loading-Flag, kein Skeleton-Flash.
-    pollRef.current = setInterval(() => fetchLog({ silent: true }), fast ? 8000 : 15000);
+    // Datenverkehr sparen (Supabase-Egress):
+    //  • Panel offen      → alle 8 s
+    //  • App im Hintergrund → gar nicht (beim Zurückkehren wird sofort geladen)
+    //  • Realtime aktiv   → höchstens alle 60 s, sonst alle 20 s
+    let lastTick = Date.now();
+    pollRef.current = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      const minGap = fast ? 8000 : (window.__beequRealtimeActive ? 60000 : 20000);
+      if (Date.now() - lastTick < minGap - 500) return;
+      lastTick = Date.now();
+      fetchLog({ silent: true });
+    }, fast ? 8000 : 10000);
+  }, [fetchLog]);
+
+  // Beim Zurückkehren in die App sofort einmal aktualisieren.
+  useEffect(() => {
+    const onVisible = () => {
+      if (typeof document !== 'undefined' && !document.hidden) fetchLog({ silent: true });
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, [fetchLog]);
 
   useEffect(() => {

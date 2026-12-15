@@ -174,6 +174,9 @@ async function registerNativePush(set, { requestPermission = true } = {}) {
 
 const notifCached = readNotifCache();
 
+let logFetchInflight = false;
+let lastLogFetchAt = 0;
+
 const useNotificationStore = create((set, get) => ({
   ...(notifCached || {}),
   permission: typeof Notification !== 'undefined' ? Notification.permission : 'denied',
@@ -363,7 +366,12 @@ const useNotificationStore = create((set, get) => ({
   // Polling, damit der Bell-Button nicht alle 8-15s einen Loading-Render
   // ausloest und damit das offene Panel nicht im Skeleton flackert.
   fetchLog: async ({ silent = false } = {}) => {
+    // Glocke ist zweimal eingebunden (Kopfzeile + Seitenleiste): gleichzeitige
+    // bzw. kurz aufeinanderfolgende Hintergrund-Abfragen zusammenlegen.
+    if (silent && (logFetchInflight || Date.now() - lastLogFetchAt < 5000)) return;
     if (!silent) set({ loading: true });
+    logFetchInflight = true;
+    lastLogFetchAt = Date.now();
     try {
       const data = await api.getNotificationLog({ limit: 50 });
       const newNotifications = data?.notifications || [];
@@ -381,6 +389,8 @@ const useNotificationStore = create((set, get) => ({
       console.warn('[NotificationStore] fetchLog failed:', err.message);
       if (!silent) set({ loading: false });
       // Keep existing notifications from cache
+    } finally {
+      logFetchInflight = false;
     }
   },
 
