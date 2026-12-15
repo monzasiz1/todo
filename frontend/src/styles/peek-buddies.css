@@ -23,7 +23,9 @@
 .peek-head-clip {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  /* nur unten an der Kante abschneiden, nach oben frei (Huepfen) */
+  clip-path: inset(-140% -70% 0 -70%);
+  -webkit-clip-path: inset(-140% -70% 0 -70%);
 }
 .peek-bob {
   width: 100%;
@@ -103,4 +105,72 @@
   .peek-bob { animation: none; transform: translateY(12%); }
   .peek-hand { animation: none; opacity: 1; }
   .peek-eyes, .peek-pupils { animation: none; }
+}
+
+/* ── Freude-Modus (Login/Registrierung geschafft) ───────────────── */
+.peek-happy { opacity: 0; transition: opacity 0.15s ease; }
+.peek-buddies.is-celebrating .peek-happy { opacity: 1; }
+.peek-buddies.is-celebrating .peek-eyes { opacity: 0; animation: none; }
+.peek-buddies.is-celebrating .peek-cheek { opacity: 0.75; }
+
+/* Kopf huepft zweimal hoch */
+.peek-buddies.is-celebrating .peek-bob {
+  animation: peekJump 0.52s cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--i) * 90ms) 2 both;
+}
+.peek-buddies.is-celebrating .peek-shy-shift { transform: none; }
+
+/* Haende hoch in die Luft + winken */
+.peek-buddies.is-celebrating .peek-hand {
+  transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--i) * 90ms);
+  animation: peekGrab 0s both, peekWave 0.36s ease-in-out calc(var(--i) * 90ms + 0.3s) 3 alternate;
+}
+.peek-buddies.is-celebrating .peek-hand-l {
+  transform: translate(calc(var(--w) * -0.14), calc(var(--w) * -0.78)) rotate(-30deg);
+}
+.peek-buddies.is-celebrating .peek-hand-r {
+  transform: translate(calc(var(--w) * 0.14), calc(var(--w) * -0.78)) rotate(30deg);
+}
+
+@keyframes peekJump {
+  0%   { transform: translateY(12%); }
+  45%  { transform: translateY(-38%); }
+  70%  { transform: translateY(-30%); }
+  100% { transform: translateY(-6%); }
+}
+@keyframes peekWave {
+  from { rotate: -10deg; }
+  to   { rotate: 12deg; }
+}
+
+/* Konfetti */
+.peek-confetti-burst {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.peek-confetti {
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 6px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--c);
+  opacity: 0;
+  animation: peekConfetti 0.9s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+.peek-confetti:nth-child(3n) { width: 7px; height: 7px; border-radius: 50%; }
+@keyframes peekConfetti {
+  0%   { opacity: 1; transform: translate(0, 0) rotate(0) scale(0.4); }
+  70%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .peek-buddies.is-celebrating .peek-bob { animation: none; transform: translateY(-6%); }
+  .peek-buddies.is-celebrating .peek-hand { animation: none; opacity: 1; }
+  .peek-confetti { display: none; }
 }

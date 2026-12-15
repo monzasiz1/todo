@@ -19,6 +19,18 @@ export default function Login() {
   const [tfaCode, setTfaCode]   = useState('');
   const { login, loading, error, clearError } = useAuthStore();
   const navigate = useNavigate();
+  const setCelebrating = useAuthStore((s) => s.setCelebrating);
+  const [party, setParty] = useState(false);
+
+  // Geschafft: Kerlchen jubeln kurz, dann weiter in die App.
+  const finishWithParty = (to) => {
+    document.activeElement?.blur?.();
+    setParty(true);
+    setTimeout(() => {
+      navigate(to, { replace: true });
+      setCelebrating(false);
+    }, 1300);
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -28,14 +40,13 @@ export default function Login() {
     const redirectTo = from?.pathname
       ? `${from.pathname}${from.search || ''}${from.hash || ''}`
       : '/app';
-    if (step === 'credentials') {
-      const result = await login(email, password);
-      if (result === true)          navigate(redirectTo, { replace: true });
-      else if (result?.requires2FA) setStep('2fa');
-    } else {
-      const result = await login(email, password, tfaCode);
-      if (result === true) navigate(redirectTo, { replace: true });
-    }
+    setCelebrating(true); // PublicRoute soll nicht sofort wegleiten
+    const result = step === 'credentials'
+      ? await login(email, password)
+      : await login(email, password, tfaCode);
+    if (result === true) { finishWithParty(redirectTo); return; }
+    setCelebrating(false);
+    if (step === 'credentials' && result?.requires2FA) setStep('2fa');
   };
 
   // Hinweis nach Passwort-Reset anzeigen
@@ -47,7 +58,7 @@ export default function Login() {
         <img src={beeMark} className="bq-auth-bee-img" alt="" draggable="false" />
       </div>
       <div className="bq-auth-form-panel">
-        <PeekingBuddies />
+        <PeekingBuddies celebrate={party} />
         {showPwReset && (
           <motion.div
             className="bq-auth-success"

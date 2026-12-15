@@ -175,6 +175,9 @@ export const useAuthStore = create((set) => ({
   token: localStorage.getItem('token') || null,
   loading: false,
   error: null,
+  // Kurzer Jubel der Kerlchen nach Login/Registrierung: PublicRoute wartet so lange.
+  celebrating: false,
+  setCelebrating: (v) => set({ celebrating: !!v }),
 
   login: async (email, password, twofa_code) => {
     set({ loading: true, error: null });
