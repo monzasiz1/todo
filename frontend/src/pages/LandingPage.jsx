@@ -495,7 +495,7 @@ export default function LandingPage() {
             </motion.div>
           </motion.div>
 
-          {/* ── rechte Spalte: echte App + schwebende Karten ── */}
+          {/* ── rechte Spalte: App-Vorschau mit ausgewählten Features ── */}
           <motion.div
             className="lp-hero-visual"
             style={{ y: frameY }}
@@ -513,10 +513,10 @@ export default function LandingPage() {
               initial={{ opacity: 0, x: -24, y: 10 }} animate={{ opacity: 1, x: 0, y: 0 }}
               transition={{ duration: 0.5, ease, delay: 0.7 }}
             >
-              <span className="lp-float-av" style={{ background: '#34C759' }}>P</span>
+              <span className="lp-float-ico lp-float-ico-success"><CheckCircle2 size={14} /></span>
               <div>
-                <span className="lp-float-title"><CheckCircle2 size={13} /> Papa hat „Einkaufen" erledigt</span>
-                <span className="lp-float-sub">vor 2 Min · geteilte Aufgabe</span>
+                <span className="lp-float-title">Einkauf erledigt</span>
+                <span className="lp-float-sub">Gemeinsame Aufgabe · gerade eben</span>
               </div>
             </motion.div>
 
@@ -527,18 +527,9 @@ export default function LandingPage() {
             >
               <span className="lp-float-ico"><Sparkles size={14} /></span>
               <div>
-                <span className="lp-float-title">„Zahnarzt Dienstag 15 Uhr"</span>
-                <span className="lp-float-sub"><CalendarDays size={11} /> Di · 15:00 · von KI erkannt</span>
+                <span className="lp-float-title">Zahnarzt</span>
+                <span className="lp-float-sub"><CalendarDays size={11} /> Di, 15:00 · im Kalender</span>
               </div>
-            </motion.div>
-
-            <motion.div
-              className="lp-float lp-float-members"
-              initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, ease, delay: 1.15 }}
-            >
-              <UsersRound size={15} />
-              <span><strong>4 Mitglieder</strong> · Familie Schmidt</span>
             </motion.div>
           </motion.div>
         </div>
