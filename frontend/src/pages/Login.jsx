@@ -2,7 +2,6 @@ import { useState } from 'react';
 import '../styles/auth.css';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
-import beeMark from '../assets/bee-mark.png';
 import PeekingBuddies from '../components/PeekingBuddies';
 import { useAuthKeyboardDock } from '../hooks/useAuthKeyboardDock';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -43,9 +42,6 @@ export default function Login() {
 
   return (
     <div className="bq-auth-page">
-      <div className="bq-auth-bee" aria-hidden="true">
-        <img src={beeMark} className="bq-auth-bee-img" alt="" draggable="false" />
-      </div>
       <div className="bq-auth-form-panel">
         <PeekingBuddies />
         {showPwReset && (
