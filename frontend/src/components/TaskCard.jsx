@@ -3,9 +3,12 @@ import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState } from 'reac
 import { useTaskStore } from '../store/taskStore';
 import { useGroupStore } from '../store/groupStore';
 import { useOpenTask } from '../hooks/useOpenTask';
+import { createPortal } from 'react-dom';
+import { api } from '../utils/api';
 // TaskDetailModal ist gross und nur sichtbar, wenn der User eine Karte
 // oeffnet - lazy ausgliedern, um das Initial-Bundle zu verkleinern.
 const TaskDetailModal = lazy(() => import('./TaskDetailModal'));
+const TaskEditModal = lazy(() => import('./TaskEditModal'));
 import { Check, Trash2, Clock, Calendar, CalendarCheck, GripVertical, Lock, Users, UserCheck, Repeat, Paperclip, Video, Circle, ThumbsDown, MapPin, Pencil, Share2 } from 'lucide-react';
 import { format, parseISO, isToday, isTomorrow, isPast } from 'date-fns';
 import { de } from 'date-fns/locale';
@@ -39,6 +42,7 @@ function TaskCard({ task, index, disableLayout = false, showDashboardDateTile = 
   const swipeStateRef = useRef({ startX: 0, startY: 0, startOffset: 0, isSwipe: false, decided: false, wrapWidth: 0, armed: false });
   const swipeWrapRef = useRef(null);
   const [shareOpen, setShareOpen] = useState(false);
+  const [editTask, setEditTask] = useState(null);
 
   const formatDate = (dateStr) => {
     if (!dateStr) return null;
@@ -404,10 +408,17 @@ function TaskCard({ task, index, disableLayout = false, showDashboardDateTile = 
     closeSwipe();
     setShareOpen(true);
   };
+  // Bearbeiten oeffnet direkt das Bearbeiten-Fenster (nicht die Detailansicht).
+  // Dashboard-Tasks sind "lite", daher vorher vollstaendige Daten laden.
   const handleSwipeEdit = (e) => {
     e.stopPropagation();
     closeSwipe();
-    openTask(task);
+    if (!canEdit) { openTask(task); return; }
+    const taskId = String(task?.id ?? '');
+    if (!taskId || taskId.startsWith('v_')) { setEditTask(task); return; }
+    api.getTask(taskId)
+      .then((fresh) => setEditTask(fresh && String(fresh.id) === taskId ? { ...task, ...fresh } : task))
+      .catch(() => setEditTask(task));
   };
   const handleSwipeDelete = (e) => {
     e.stopPropagation();
@@ -735,6 +746,17 @@ function TaskCard({ task, index, disableLayout = false, showDashboardDateTile = 
           hidePrivateShareInfo={!showSharedInfo}
         />
       </Suspense>
+    )}
+
+    {editTask && createPortal(
+      <Suspense fallback={null}>
+        <TaskEditModal
+          task={editTask}
+          onClose={() => setEditTask(null)}
+          onSaved={() => setEditTask(null)}
+        />
+      </Suspense>,
+      document.body
     )}
 
     {shareOpen && (
