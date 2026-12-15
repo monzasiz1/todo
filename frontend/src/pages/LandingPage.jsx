@@ -555,7 +555,7 @@ export default function LandingPage() {
               { icon: FolderKanban, text: 'Geteilte Gruppen-Aufgaben' },
               { icon: Timer,        text: 'Focus-Timer mit Push-Alert' },
               { icon: Bell,         text: 'Push-Erinnerungen' },
-              { icon: Leaf,         text: '1 % für Stripe Climate' },
+              { icon: Leaf,         text: 'Stripe Climate bei Web-Abos' },
             ].map(({ icon: Icon, text }) => (
               <span className="lp-marquee-item" key={`${dup}-${text}`}>
                 <Icon size={16} /> {text}
@@ -685,7 +685,7 @@ export default function LandingPage() {
         <div className="lp-container">
           <div className="lp-section-head center">
             <span className="lp-kicker" style={{ justifyContent: 'center' }}>Preise</span>
-            <h2>Wähle deinen Plan.<br /><span className="lp-h2-muted">Jederzeit kündbar.</span></h2>
+            <h2>Wähle deinen Plan.<br /><span className="lp-h2-muted">Flexibel zum Laufzeitende kündbar.</span></h2>
             <p>Starte kostenlos. Upgrade nur, wenn du wirklich mehr brauchst — keine versteckten Kosten.</p>
           </div>
 
@@ -755,10 +755,10 @@ export default function LandingPage() {
           </div>
 
           <div className="lp-price-trust">
-            <span><Check size={14} /> Jederzeit kündbar</span>
+            <span><Check size={14} /> Zum Laufzeitende kündbar</span>
             <span><Check size={14} /> Sichere Zahlung via Stripe</span>
             <span><Check size={14} /> Keine versteckten Kosten</span>
-            <span><Check size={14} /> Kein Lock-in — Daten-Export jederzeit</span>
+            <span><Check size={14} /> Profil, Aufgaben &amp; Kategorien exportierbar</span>
           </div>
         </div>
       </section>
@@ -773,26 +773,27 @@ export default function LandingPage() {
           >
             <motion.div className="lp-climate-mega-wrap" variants={fadeUp}>
               <div className="lp-climate-mega">1%</div>
-              <div className="lp-climate-mega-sub">jedes Pro- &amp; Team-Abos</div>
+              <div className="lp-climate-mega-sub">je über Stripe abgerechnetem Pro- &amp; Team-Web-Abo</div>
             </motion.div>
 
             <div>
               <motion.span className="lp-climate-eyebrow" variants={fadeUp}>
-                <Leaf size={14} /> Stripe Climate · Mitglied
+                <Leaf size={14} /> Stripe Climate · Web-Abos
               </motion.span>
-              <motion.h2 variants={fadeUp}>1 % jedes Abos für unseren Planeten.</motion.h2>
+              <motion.h2 variants={fadeUp}>1 % unserer Stripe-Web-Abos für CO₂-Entfernungsprojekte.</motion.h2>
               <motion.p className="lp-climate-lead" variants={fadeUp}>
-                Wir spenden automatisch <strong>1 % jedes Pro- und Team-Abos</strong> an{' '}
+                Für Pro- und Team-Abos, die über unsere Website mit Stripe abgerechnet werden,
+                leisten wir automatisch einen Beitrag von <strong>1 %</strong> über{' '}
                 <a href="https://stripe.com/climate" target="_blank" rel="noopener noreferrer" className="lp-climate-link">Stripe&nbsp;Climate</a>{' '}
-                — eine Initiative, die <strong>nachweisbar CO₂ aus der Atmosphäre entfernt</strong>.
-                Kein Greenwashing, sondern direkte Förderung der nächsten Generation von Climate-Tech.
+                für CO₂-Entfernungsprojekte. Über den Apple App Store abgerechnete iOS-Abos sind
+                derzeit nicht Teil dieses Beitrags.
               </motion.p>
               <motion.div className="lp-climate-stats" variants={fadeUp}>
                 {[
-                  { ico: '🌍', num: '1 %',         label: 'jedes bezahlten Abos' },
-                  { ico: '🌬️', num: 'CO₂',         label: 'nachweisbar entfernt' },
-                  { ico: '⚡', num: 'Automatisch', label: 'ohne Aufpreis für dich' },
-                  { ico: '🔬', num: 'Verifiziert', label: 'durch unabhängige Partner' },
+                  { ico: '🌍', num: '1 %',         label: 'je Stripe-Web-Abo' },
+                  { ico: '🌬️', num: 'CO₂',         label: 'Entfernungsprojekte' },
+                  { ico: '⚡', num: 'Automatisch', label: 'bei Website-Abos' },
+                  { ico: '🔬', num: 'Stripe',      label: 'Climate-Beitrag' },
                 ].map((s) => (
                   <div className="lp-climate-stat" key={s.label}>
                     <div className="lp-climate-stat-icon">{s.ico}</div>
@@ -802,10 +803,9 @@ export default function LandingPage() {
                 ))}
               </motion.div>
               <motion.div className="lp-climate-tech" variants={fadeUp}>
-                <span>Direct&nbsp;Air&nbsp;Capture</span><span>·</span>
-                <span>Pflanzenkohle</span><span>·</span>
-                <span>Mineralische Bindung</span><span>·</span>
-                <span>Ozean-Verfahren</span>
+                <span>Beitrag aus Website-Abos</span><span>·</span>
+                <span>Abrechnung über Stripe</span><span>·</span>
+                <span>Details bei Stripe Climate</span>
               </motion.div>
               <motion.p className="lp-climate-foot" variants={fadeUp}>
                 Du bezahlst den normalen Preis — der Klimabeitrag kommt aus unserer Marge.
@@ -909,6 +909,7 @@ export default function LandingPage() {
             <a href="#pricing">Preise</a>
             <Link to="/datenschutz">Datenschutz</Link>
             <Link to="/agb">AGB</Link>
+            <Link to="/impressum">Impressum</Link>
           </nav>
           <p className="lp-footer-copy">© 2026 BeeQu. Alle Rechte vorbehalten.</p>
         </div>
@@ -956,7 +957,8 @@ export default function LandingPage() {
               <div className="lp-auth-brand-footer">
                 <span>© 2026 BeeQu</span><span>·</span>
                 <Link to="/datenschutz">Datenschutz</Link><span>·</span>
-                <Link to="/agb">AGB</Link>
+                <Link to="/agb">AGB</Link><span>·</span>
+                <Link to="/impressum">Impressum</Link>
               </div>
             </motion.div>
 
@@ -1137,7 +1139,9 @@ export default function LandingPage() {
                             </div>
                           </div>
                           <p className="lp-auth-consent">
-                            Mit der Registrierung stimmst du unseren <Link to="/agb">AGB</Link> und der <Link to="/datenschutz">Datenschutzerklaerung</Link> zu.
+                            Mit der Registrierung akzeptierst du unsere <Link to="/agb">AGB</Link> und nimmst die{' '}
+                            <Link to="/datenschutz">Datenschutzerklärung</Link> zur Kenntnis.{' '}
+                            <Link to="/impressum">Impressum</Link>
                           </p>
                           <button type="submit" disabled={loading} className="lp-auth-submit">
                             {loading ? <span className="lp-auth-spinner" /> : <>Konto erstellen <ArrowRight size={16} /></>}

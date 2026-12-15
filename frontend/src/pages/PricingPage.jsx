@@ -593,7 +593,12 @@ export default function PricingPage() {
       <p className="pricing-disclaimer">
         {nativeIOS
           ? 'Zahlung und Aboverwaltung über deinen Apple Account. Abos verlängern sich automatisch, sofern sie nicht mindestens 24 Stunden vor Ablauf gekündigt werden.'
-          : 'Sichere Zahlung über Stripe · Alle Preise inkl. MwSt. · Jederzeit kündbar.'}
+          : (
+            <>
+              Sichere Zahlung über Stripe · Preise wie im Checkout ausgewiesen · Kündigung über die Aboverwaltung.
+              {' '}<Link to="/agb">AGB</Link>{' · '}<Link to="/datenschutz">Datenschutz</Link>{' · '}<Link to="/impressum">Impressum</Link>
+            </>
+          )}
       </p>
     </div>
   );

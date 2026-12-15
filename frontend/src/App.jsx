@@ -28,6 +28,7 @@ const Register = lazy(() => import('./pages/Register'));
 const PasswordChangeConfirmed = lazy(() => import('./pages/PasswordChangeConfirmed'));
 const TermsPage = lazy(() => import('./pages/TermsPage'));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
+const ImprintPage = lazy(() => import('./pages/ImprintPage'));
 const DesktopTitleBar = lazy(() => import('./components/DesktopTitleBar'));
 
 function ProtectedRoute({ children }) {
@@ -247,6 +248,7 @@ export default function App() {
           <Route path="/landing" element={<Suspense fallback={null}><LandingPage /></Suspense>} />
           <Route path="/agb" element={<Suspense fallback={null}><TermsPage /></Suspense>} />
           <Route path="/datenschutz" element={<Suspense fallback={null}><PrivacyPage /></Suspense>} />
+          <Route path="/impressum" element={<Suspense fallback={null}><ImprintPage /></Suspense>} />
           <Route path="/app/login" element={<PublicRoute><Login /></PublicRoute>} />
           <Route path="/login" element={<Navigate to="/app/login" replace />} />
           <Route path="/confirm-password-change" element={<Suspense fallback={null}><PasswordChangeConfirmed /></Suspense>} />

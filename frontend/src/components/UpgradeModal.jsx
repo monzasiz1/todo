@@ -351,18 +351,17 @@ export default function UpgradeModal({ onClose, feature, recommendPlan = 'pro' }
                 {' '}
                 <Link to="/datenschutz">Datenschutzerklärung</Link>
                 {' · '}
-                <Link to="/agb">AGB</Link>
-                {' · '}
-                <a href={APPLE_STANDARD_EULA_URL} target="_blank" rel="noreferrer">Apple Standard-EULA</a>
+                <Link to="/agb">AGB</Link>{' · '}<a href={APPLE_STANDARD_EULA_URL} target="_blank" rel="noreferrer">Apple Standard-EULA</a>{' · '}<Link to="/impressum">Impressum</Link>
               </p>
             </>
           )}
 
-          <p className="upgrade-modal-footer">
-            {nativeIOS
-              ? 'Sichere Zahlung und Abo-Verwaltung über Apple.'
-              : 'Sichere Zahlung über Stripe · Jederzeit kündbar'}
-          </p>
+          {!nativeIOS && (
+            <p className="upgrade-modal-footer">
+              Sichere Zahlung über Stripe · Zum Laufzeitende kündbar.
+              {' '}<Link to="/agb">AGB</Link>{' · '}<Link to="/datenschutz">Datenschutz</Link>{' · '}<Link to="/impressum">Impressum</Link>
+            </p>
+          )}
         </motion.div>
       </motion.div>
     </AnimatePresence>,
