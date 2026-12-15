@@ -2,14 +2,13 @@ import { useEffect, useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useScroll, useTransform } from 'framer-motion';
 import {
-  AlertCircle, ArrowRight, ArrowUp, BarChart2, Bell, CalendarDays,
+  ArrowRight, ArrowUp, BarChart2, Bell, CalendarDays,
   Check, CheckCircle2, Clock, FileText, Flag,
-  Key, Layers3, LayoutDashboard, ListTodo, Mail, Paperclip, Repeat,
-  Sparkles, Tag, UsersRound, User, X, Zap, Download,
+  Layers3, LayoutDashboard, ListTodo, Paperclip, Repeat,
+  Sparkles, Tag, UsersRound, User, Zap, Download,
   Leaf, Timer, MessageSquare, FolderKanban, MoveDiagonal, Smartphone, TrendingUp,
 } from 'lucide-react';
 import { PLANS } from '../lib/plans';
-import { useAuthStore } from '../store/authStore';
 import '../styles/landing-v2.css';
 import PeekingBuddies from '../components/PeekingBuddies';
 
@@ -285,25 +284,9 @@ function PhoneTour({ onCta }) {
 /* ─────────────── component ─────────────── */
 
 export default function LandingPage() {
-  const [showLogin,    setShowLogin]    = useState(false);
-  const [showRegister, setShowRegister] = useState(false);
-  const [loginEmail,      setLoginEmail]      = useState('');
-  const [loginPassword,   setLoginPassword]   = useState('');
-  const [registerEmail,   setRegisterEmail]   = useState('');
-  const [registerPassword,setRegisterPassword]= useState('');
-  const [registerName,    setRegisterName]    = useState('');
-  const [loginError,    setLoginError]    = useState('');
-  const [registerError, setRegisterError] = useState('');
-  const [pendingEmail,  setPendingEmail]  = useState('');
-  // Code-Verifikation
-  const [verifyDigits,  setVerifyDigits]  = useState(['','','','','','']);
-  const [verifyStep,    setVerifyStep]    = useState('input'); // 'input' | 'checking' | 'done'
-  const [verifyError,   setVerifyError]   = useState('');
-  const verifyRefs = [useRef(null),useRef(null),useRef(null),useRef(null),useRef(null),useRef(null)];
   const [aiIdx, setAiIdx] = useState(0);
   const [pricingInterval, setPricingInterval] = useState('month'); // 'month' | 'year'
   const [mobileCtaVisible, setMobileCtaVisible] = useState(false);
-  const { login, register, verifyCode, loading } = useAuthStore();
   const navigate = useNavigate();
 
   // hero parallax: tilt frame slightly with scroll
@@ -311,83 +294,8 @@ export default function LandingPage() {
   const { scrollYProgress } = useScroll({ target: heroRef, offset: ['start start', 'end start'] });
   const frameY = useTransform(scrollYProgress, [0, 1], [0, -50]);
 
-  const openRegister = () => { setShowLogin(false); setShowRegister(true); };
-  const openLogin = () => { setShowRegister(false); setShowLogin(true); };
-
-  const handleLogin = async (e) => {
-    e.preventDefault(); setLoginError('');
-    try {
-      const ok = await login(loginEmail, loginPassword);
-      if (ok === true) { navigate('/app'); return; }
-      if (ok && ok.requires2FA) { /* 2FA-Flow wird separat behandelt */ return; }
-      // login() im Store schluckt Fehler und gibt false zurück → Meldung aus dem Store holen
-      const storeError = useAuthStore.getState().error;
-      setLoginError(storeError || 'E-Mail oder Passwort ist falsch.');
-    } catch (err) {
-      setLoginError(err.message || 'Login fehlgeschlagen');
-    }
-  };
-  const handleRegister = async (e) => {
-    e.preventDefault(); setRegisterError('');
-    try {
-      const result = await register(registerName, registerEmail, registerPassword);
-      if (result?.success) {
-        navigate('/app');
-      } else if (result?.message) {
-        setVerifyDigits(['','','','','','']);
-        setVerifyStep('input');
-        setVerifyError('');
-        setPendingEmail(registerEmail);
-        setTimeout(() => verifyRefs[0]?.current?.focus(), 80);
-      } else if (result?.error) {
-        setRegisterError(result.error);
-      }
-    } catch (err) {
-      setRegisterError(err.message || 'Registrierung fehlgeschlagen');
-    }
-  };
-
-  const handleVerifyDigit = (idx, val) => {
-    const digit = val.replace(/\D/g, '').slice(-1);
-    const next  = [...verifyDigits];
-    next[idx]   = digit;
-    setVerifyDigits(next);
-    setVerifyError('');
-    if (digit && idx < 5) setTimeout(() => verifyRefs[idx + 1]?.current?.focus(), 10);
-  };
-
-  const handleVerifyKeyDown = (idx, e) => {
-    if (e.key === 'Backspace' && !verifyDigits[idx] && idx > 0)
-      setTimeout(() => verifyRefs[idx - 1]?.current?.focus(), 10);
-  };
-
-  const handleVerifyPaste = (e) => {
-    e.preventDefault();
-    const pasted = e.clipboardData.getData('text').replace(/\D/g,'').slice(0, 6);
-    if (!pasted) return;
-    const next = ['','','','','',''];
-    [...pasted].forEach((ch, i) => { next[i] = ch; });
-    setVerifyDigits(next);
-    const focusIdx = Math.min(pasted.length, 5);
-    setTimeout(() => verifyRefs[focusIdx]?.current?.focus(), 10);
-  };
-
-  const handleVerifySubmit = async () => {
-    const code = verifyDigits.join('');
-    if (code.length < 6) { setVerifyError('Bitte alle 6 Stellen eingeben.'); return; }
-    setVerifyStep('checking');
-    setVerifyError('');
-    const result = await verifyCode(pendingEmail, code);
-    if (result?.success) {
-      setVerifyStep('done');
-      setTimeout(() => navigate('/app'), 1400);
-    } else {
-      setVerifyStep('input');
-      setVerifyError(result?.error || 'Ungültiger Code. Bitte nochmal prüfen.');
-      setVerifyDigits(['','','','','','']);
-      setTimeout(() => verifyRefs[0]?.current?.focus(), 80);
-    }
-  };
+  const openRegister = () => navigate('/register');
+  const openLogin = () => navigate('/app/login');
 
   const ai = aiExamples[aiIdx];
 
@@ -408,8 +316,6 @@ export default function LandingPage() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
-
-  const closeAuth = () => { setShowLogin(false); setShowRegister(false); };
 
   return (
     <div className="lp">
@@ -950,243 +856,6 @@ export default function LandingPage() {
         </div>
         <button type="button" className="lp-btn lp-primary" onClick={openRegister}>Loslegen</button>
       </div>
-
-      {/* ══════════ AUTH OVERLAY ══════════ */}
-      <AnimatePresence>
-        {(showLogin || showRegister) && (
-          <motion.div
-            className="lp-auth-overlay"
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            transition={{ duration: 0.22 }}
-          >
-            {/* branded side */}
-            <motion.div
-              className="lp-auth-brand"
-              initial={{ opacity: 0, x: -32 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -32 }}
-              transition={{ duration: 0.38, ease }}
-            >
-              <Honeycomb className="lp-auth-brand-hex" />
-              <div style={{ position: 'relative', zIndex: 1 }}>
-                <div className="lp-auth-logo">
-                  <img src="/icons/icon.png" alt="BeeQu" />
-                  <span>BeeQu</span>
-                </div>
-                <span className="lp-auth-kicker">{showRegister ? 'BeeQu Workspace' : 'Persönlicher Workspace'}</span>
-                <h2 className="lp-auth-brand-headline">
-                  {showRegister ? 'Klarer Start.\nRuhiger Fokus.' : 'Zurück in deinen\nWorkspace.'}
-                </h2>
-                <p className="lp-auth-brand-sub">
-                  {showRegister
-                    ? 'Aufgaben, Kalender und Zusammenarbeit in einer übersichtlichen Oberfläche.'
-                    : 'Deine Aufgaben, Termine und Gruppen warten auf dich.'}
-                </p>
-              </div>
-              <div className="lp-auth-brand-footer">
-                <span>© 2026 BeeQu</span><span>·</span>
-                <Link to="/datenschutz">Datenschutz</Link><span>·</span>
-                <Link to="/agb">AGB</Link><span>·</span>
-                <Link to="/impressum">Impressum</Link>
-              </div>
-            </motion.div>
-
-            {/* form side */}
-            <motion.div
-              className="lp-auth-panel"
-              initial={{ opacity: 0, x: 32 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 32 }}
-              transition={{ duration: 0.38, ease }}
-            >
-              <button className="lp-auth-close" onClick={closeAuth} aria-label="Schließen"><X size={18} /></button>
-
-              <AnimatePresence mode="wait">
-                {showLogin && (
-                  <motion.div
-                    key="login" className="lp-auth-inner"
-                    initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }}
-                    transition={{ duration: 0.25 }}
-                  >
-                    <div className="lp-auth-head">
-                      <h1>Anmelden</h1>
-                      <p>Bei deinem BeeQu-Konto anmelden</p>
-                    </div>
-                    {loginError && (
-                      <div className="lp-auth-error"><AlertCircle size={15} /><span>{loginError}</span></div>
-                    )}
-                    <form onSubmit={handleLogin} className="lp-auth-form">
-                      <div className="lp-field">
-                        <label htmlFor="login-email">E-Mail-Adresse</label>
-                        <div className="lp-input-wrap">
-                          <Mail size={16} className="lp-input-ico" />
-                          <input id="login-email" type="email" placeholder="du@example.com"
-                            value={loginEmail} onChange={e => setLoginEmail(e.target.value)} required autoComplete="email" />
-                        </div>
-                      </div>
-                      <div className="lp-field">
-                        <label htmlFor="login-pw">Passwort</label>
-                        <div className="lp-input-wrap">
-                          <Key size={16} className="lp-input-ico" />
-                          <input id="login-pw" type="password" placeholder="Dein Passwort"
-                            value={loginPassword} onChange={e => setLoginPassword(e.target.value)} required autoComplete="current-password" />
-                        </div>
-                      </div>
-                      <button type="submit" disabled={loading} className="lp-auth-submit">
-                        {loading ? <span className="lp-auth-spinner" /> : <>Anmelden <ArrowRight size={16} /></>}
-                      </button>
-                    </form>
-                    <div className="lp-auth-switch">
-                      <span>Noch kein Konto?</span>
-                      <button onClick={openRegister}>Kostenlos registrieren</button>
-                    </div>
-                  </motion.div>
-                )}
-
-                {showRegister && (
-                  <motion.div
-                    key="register" className="lp-auth-inner"
-                    initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -16 }}
-                    transition={{ duration: 0.25 }}
-                  >
-                    {pendingEmail ? (
-                      /* ── Code-Verifikation ── */
-                      <AnimatePresence mode="wait">
-                        {verifyStep === 'checking' && (
-                          <motion.div
-                            key="checking" className="lp-verify"
-                            initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.94 }}
-                            transition={{ duration: 0.22 }}
-                          >
-                            <svg className="lp-verify-arc" viewBox="0 0 48 48" fill="none">
-                              <circle cx="24" cy="24" r="20" stroke="rgba(255,255,255,0.14)" strokeWidth="4"/>
-                              <circle cx="24" cy="24" r="20" stroke="#007AFF" strokeWidth="4"
-                                strokeDasharray="60 66" strokeLinecap="round"
-                                style={{ transformOrigin: '50% 50%', animation: 'lp-spin 0.9s linear infinite' }}/>
-                            </svg>
-                            <h1 style={{ marginTop: 20 }}>Wird überprüft…</h1>
-                            <p>Dein Code wird verifiziert.</p>
-                          </motion.div>
-                        )}
-                        {verifyStep === 'done' && (
-                          <motion.div
-                            key="done" className="lp-verify"
-                            initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
-                            transition={{ duration: 0.3, type: 'spring', stiffness: 280, damping: 22 }}
-                          >
-                            <svg className="lp-verify-success" viewBox="0 0 48 48" fill="none" width="56" height="56">
-                              <circle cx="24" cy="24" r="24" fill="#34C759" fillOpacity="0.12"/>
-                              <circle cx="24" cy="24" r="20" stroke="#34C759" strokeWidth="2.5"/>
-                              <path d="M15 24.5l6.5 6.5 11-12" stroke="#34C759" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"/>
-                            </svg>
-                            <h1 style={{ marginTop: 16, color: '#34C759' }}>Konto aktiviert!</h1>
-                            <p>Du wirst automatisch weitergeleitet…</p>
-                          </motion.div>
-                        )}
-                        {verifyStep === 'input' && (
-                          <motion.div
-                            key="input" className="lp-verify"
-                            initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
-                            transition={{ duration: 0.22 }}
-                          >
-                            <div className="lp-verify-mail"><Mail size={28} color="#007AFF"/></div>
-                            <h1>Code eingeben</h1>
-                            <p>
-                              Wir haben einen 6-stelligen Code an<br />
-                              <strong>{pendingEmail}</strong><br />
-                              gesendet. Bitte prüfe dein Postfach.
-                            </p>
-                            <div className="lp-verify-digits" onPaste={handleVerifyPaste}>
-                              {verifyDigits.map((d, i) => (
-                                <input
-                                  key={i}
-                                  ref={verifyRefs[i]}
-                                  type="text" inputMode="numeric" maxLength={1} value={d}
-                                  className={`lp-verify-digit${d ? ' filled' : ''}`}
-                                  aria-label={`Stelle ${i + 1}`}
-                                  onChange={e => handleVerifyDigit(i, e.target.value)}
-                                  onKeyDown={e => handleVerifyKeyDown(i, e)}
-                                />
-                              ))}
-                            </div>
-                            {verifyError && (
-                              <div className="lp-auth-error" style={{ marginTop: 8 }}>
-                                <AlertCircle size={14} /><span>{verifyError}</span>
-                              </div>
-                            )}
-                            <button
-                              className="lp-auth-submit" style={{ marginTop: 20 }}
-                              onClick={handleVerifySubmit}
-                              disabled={verifyDigits.join('').length < 6 || loading}
-                            >
-                              {loading ? <span className="lp-auth-spinner"/> : <>Bestätigen <ArrowRight size={16}/></>}
-                            </button>
-                            <p className="lp-verify-hint">
-                              Kein Mail erhalten? Prüfe deinen Spam-Ordner.<br />
-                              Der Code ist 10 Minuten gültig.
-                            </p>
-                            <button
-                              className="lp-verify-back"
-                              onClick={() => { setPendingEmail(''); setVerifyStep('input'); setVerifyDigits(['','','','','','']); }}
-                            >
-                              Zurück zur Registrierung
-                            </button>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    ) : (
-                      /* ── Registrierungsformular ── */
-                      <>
-                        <div className="lp-auth-head">
-                          <h1>Konto erstellen</h1>
-                          <p>Kostenlos starten</p>
-                        </div>
-                        {registerError && (
-                          <div className="lp-auth-error"><AlertCircle size={15} /><span>{registerError}</span></div>
-                        )}
-                        <form onSubmit={handleRegister} className="lp-auth-form">
-                          <div className="lp-field">
-                            <label htmlFor="reg-name">Vollständiger Name</label>
-                            <div className="lp-input-wrap">
-                              <User size={16} className="lp-input-ico" />
-                              <input id="reg-name" type="text" placeholder="Max Mustermann"
-                                value={registerName} onChange={e => setRegisterName(e.target.value)} required autoComplete="name" />
-                            </div>
-                          </div>
-                          <div className="lp-field">
-                            <label htmlFor="reg-email">E-Mail-Adresse</label>
-                            <div className="lp-input-wrap">
-                              <Mail size={16} className="lp-input-ico" />
-                              <input id="reg-email" type="email" placeholder="du@example.com"
-                                value={registerEmail} onChange={e => setRegisterEmail(e.target.value)} required autoComplete="email" />
-                            </div>
-                          </div>
-                          <div className="lp-field">
-                            <label htmlFor="reg-pw">Passwort</label>
-                            <div className="lp-input-wrap">
-                              <Key size={16} className="lp-input-ico" />
-                              <input id="reg-pw" type="password" placeholder="Mind. 6 Zeichen"
-                                value={registerPassword} onChange={e => setRegisterPassword(e.target.value)} required autoComplete="new-password" minLength={6} />
-                            </div>
-                          </div>
-                          <p className="lp-auth-consent">
-                            Mit der Registrierung akzeptierst du unsere <Link to="/agb">AGB</Link> und nimmst die{' '}
-                            <Link to="/datenschutz">Datenschutzerklärung</Link> zur Kenntnis.{' '}
-                            <Link to="/impressum">Impressum</Link>
-                          </p>
-                          <button type="submit" disabled={loading} className="lp-auth-submit">
-                            {loading ? <span className="lp-auth-spinner" /> : <>Konto erstellen <ArrowRight size={16} /></>}
-                          </button>
-                        </form>
-                        <div className="lp-auth-switch">
-                          <span>Bereits registriert?</span>
-                          <button onClick={openLogin}>Anmelden</button>
-                        </div>
-                      </>
-                    )}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }
