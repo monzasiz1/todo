@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { createPortal } from 'react-dom';
 import { format, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
 import {
@@ -272,7 +273,13 @@ export default function ShareTaskSheet({ task, open, onClose }) {
     { key: 'copy', icon: copied ? Check : Copy, label: copied ? 'Kopiert!' : 'Text kopieren', hint: 'In Zwischenablage', tone: copied ? 'success' : 'neutral', onClick: doCopy },
   ].filter(Boolean);
 
-  return (
+  const isSheet = typeof window !== 'undefined' && window.innerWidth < 720;
+
+  if (typeof document === 'undefined') return null;
+
+  // Portal in den body: sonst begrenzt ein transformierter Eltern-Container
+  // (TaskCard/TaskDetailModal) das fixed-Overlay und es endet unter dem Header.
+  return createPortal(
     <AnimatePresence>
       {open && (
         <motion.div
@@ -286,9 +293,9 @@ export default function ShareTaskSheet({ task, open, onClose }) {
           <motion.div
             ref={sheetRef}
             className="share-sheet"
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: dragY }}
-            exit={{ opacity: 0, y: '100%' }}
+            initial={isSheet ? { y: '100%' } : { opacity: 0, y: 16, scale: 0.97 }}
+            animate={isSheet ? { y: dragY } : { opacity: 1, y: 0, scale: 1 }}
+            exit={isSheet ? { y: '100%' } : { opacity: 0, y: 16, scale: 0.97 }}
             transition={dragging
               ? { duration: 0 }
               : { type: 'spring', damping: 30, stiffness: 320, mass: 0.8 }
@@ -387,6 +394,7 @@ export default function ShareTaskSheet({ task, open, onClose }) {
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
