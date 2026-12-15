@@ -5,6 +5,7 @@ import DataExportModal from '../components/DataExportModal';
 import ThemeToggle from '../components/ThemeToggle';
 import { useAuthStore } from '../store/authStore';
 import { api } from '../utils/api';
+import { isBundledNativeBuild, reloadApp } from '../utils/reloadApp';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Camera, User, Mail, Lock, Shield, ShieldCheck, ShieldOff, Palette, Download,
@@ -421,7 +422,8 @@ export default function ProfilePage() {
         showToast('Bitte bestätige die Änderung per Link in deiner E-Mail.');
         setTimeout(() => {
           logout();
-          window.location.href = '/login?pwreset=1';
+          if (isBundledNativeBuild) reloadApp();
+          else window.location.href = '/login?pwreset=1';
         }, 1800);
       } else {
         showToast(res?.message || 'Bitte bestätige die Änderung per E-Mail.', 'info');

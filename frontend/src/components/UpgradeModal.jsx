@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { PLANS } from '../lib/plans';
 import { api } from '../utils/api';
+import { reloadApp } from '../utils/reloadApp';
 import { useAuthStore } from '../store/authStore';
 import { useBillingPlan } from '../hooks/useBillingPlan';
 import AppleSubscriptionNotice from './AppleSubscriptionNotice';
@@ -124,7 +125,7 @@ export default function UpgradeModal({ onClose, feature, recommendPlan = 'pro' }
         }
         await refreshUser();
         onClose();
-        window.location.reload();
+        reloadApp();
         return;
       }
 
@@ -174,7 +175,7 @@ export default function UpgradeModal({ onClose, feature, recommendPlan = 'pro' }
       await restoreApplePurchases(userId);
       await api.verifyAppleSubscription();
       await refreshUser();
-      window.location.reload();
+      reloadApp();
     } catch (error) {
       console.error(error);
       setErrorMsg(error?.message || 'Käufe konnten nicht wiederhergestellt werden.');

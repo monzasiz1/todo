@@ -8,6 +8,8 @@
 // Erkennung + einmaliger, harter Reload (Caches + Service Worker geleert) lösen
 // das automatisch, ohne dass der Nutzer die App neu installieren muss.
 
+import { reloadApp, reloadUrl } from './reloadApp';
+
 const CHUNK_ERROR_PATTERNS = [
   /Loading chunk [\w-]+ failed/i,
   /Loading CSS chunk/i,
@@ -53,11 +55,11 @@ export async function recoverFromBrokenCache(reason = 'unknown') {
 
   // Cache-bustender Reload (replace → kein Eintrag in der History).
   try {
-    const u = new URL(window.location.href);
+    const u = new URL(reloadUrl());
     u.searchParams.set('_r', String(Date.now()));
     window.location.replace(u.toString());
   } catch {
-    window.location.reload();
+    reloadApp();
   }
 }
 

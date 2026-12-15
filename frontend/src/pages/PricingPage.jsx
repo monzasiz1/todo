@@ -7,6 +7,7 @@ import { usePlan } from '../hooks/usePlan';
 import { useBillingPlan } from '../hooks/useBillingPlan';
 import AppleSubscriptionNotice from '../components/AppleSubscriptionNotice';
 import { api } from '../utils/api';
+import { reloadApp } from '../utils/reloadApp';
 import { useAuthStore } from '../store/authStore';
 import {
   getAppleEntitlementId,
@@ -187,7 +188,7 @@ export default function PricingPage() {
       try {
         await api.upgradePlan('free');
         const me = await api.getMyPlan();
-        if (me?.plan === 'free') window.location.reload();
+        if (me?.plan === 'free') reloadApp();
       } catch (err) {
         console.error(err);
         setErrorMsg(err?.message || 'Plan-Wechsel fehlgeschlagen');
@@ -218,7 +219,7 @@ export default function PricingPage() {
           throw new Error('Der Kauf ist erfolgt, aber BeeQu konnte den Abo-Status noch nicht bestätigen. Bitte versuche „Käufe wiederherstellen“.');
         }
         await refreshUser();
-        window.location.reload();
+        reloadApp();
         return;
       }
       const { url } = await api.createCheckoutSession(targetPlanId, interval);
@@ -266,7 +267,7 @@ export default function PricingPage() {
       await restoreApplePurchases(userId);
       await api.verifyAppleSubscription();
       await refreshUser();
-      window.location.reload();
+      reloadApp();
     } catch (error) {
       console.error(error);
       setErrorMsg(error?.message || 'Käufe konnten nicht wiederhergestellt werden.');
