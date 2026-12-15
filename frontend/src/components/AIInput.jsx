@@ -240,7 +240,7 @@ export default function AIInput({ onTaskCreated }) {
                       <AvatarBadge
                         name={preview.group_name}
                         color={preview.group_color || '#5856D6'}
-                        avatarUrl={preview.group_image_url}
+                        avatarUrl={preview.group_image_url} group
                         size={12}
                       />
                     ) : (

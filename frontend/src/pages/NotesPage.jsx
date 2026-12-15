@@ -11,6 +11,7 @@ import { useNotesStore } from '../store/notesStore';
 import { useTaskStore } from '../store/taskStore';
 import { looksLikeHtml, toDisplayHtml, sanitizeHtml, shortenUrlLabel } from '../lib/noteFormat';
 import '../styles/notes.css';
+import BeeAvatar from '../components/BeeAvatar';
 
 // Vollen Link in die Zwischenablage kopieren (mit Fallback für ältere WebViews).
 async function copyLinkToClipboard(url) {
@@ -860,7 +861,7 @@ function StickyNoteImpl({ note, onUpdate, onDelete, onComplete, onPositionChange
               {note?.owner_avatar_url ? (
                 <img src={note.owner_avatar_url} alt="" className="nsi-avatar" />
               ) : (
-                <span className="nsi-avatar nsi-avatar--initial">{initial}</span>
+                <span className="nsi-avatar nsi-avatar--initial"><BeeAvatar /></span>
               )}
             </div>
           );
@@ -875,7 +876,7 @@ function StickyNoteImpl({ note, onUpdate, onDelete, onComplete, onPositionChange
               return s?.avatar_url ? (
                 <img key={s.user_id || i} src={s.avatar_url} alt="" className="nsi-avatar" />
               ) : (
-                <span key={s.user_id || i} className="nsi-avatar nsi-avatar--initial">{init}</span>
+                <span key={s.user_id || i} className="nsi-avatar nsi-avatar--initial"><BeeAvatar /></span>
               );
             })}
             {overflow > 0 && (

@@ -306,7 +306,7 @@ export default function DayCreateModal({ date, tasks, onClose, onTaskCreated, po
                       <AvatarBadge
                         name={task.group_name}
                         color={task.group_color || '#5856D6'}
-                        avatarUrl={task.group_image_url}
+                        avatarUrl={task.group_image_url} group
                         size={14}
                       />
                     )}
@@ -470,7 +470,7 @@ export default function DayCreateModal({ date, tasks, onClose, onTaskCreated, po
                           <AvatarBadge
                             name={preview.group_name}
                             color={preview.group_color || '#5856D6'}
-                            avatarUrl={preview.group_image_url}
+                            avatarUrl={preview.group_image_url} group
                             size={12}
                           />
                           {preview.group_name}

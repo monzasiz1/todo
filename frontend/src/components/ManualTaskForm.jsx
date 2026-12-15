@@ -627,7 +627,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
                     <AvatarBadge
                       name={group.name}
                       color={group.color || '#007AFF'}
-                      avatarUrl={group.image_url}
+                      avatarUrl={group.image_url} group
                       size={32}
                     />
                     <span className="task-edit-friend-name">{group.name}</span>

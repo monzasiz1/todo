@@ -1,3 +1,4 @@
+import BeeAvatar from './BeeAvatar';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -1463,7 +1464,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
                         <img src={note.owner_avatar_url} alt="" className="nem-share-chip-avatar" />
                       ) : (
                         <span className="nem-share-chip-avatar nem-share-chip-avatar--initial">
-                          {(note.owner_name[0] || '?').toUpperCase()}
+                          <BeeAvatar />
                         </span>
                       )}
                     </span>
@@ -1480,7 +1481,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
                           <img src={r.avatar_url} alt="" className="nem-share-chip-avatar" />
                         ) : (
                           <span className="nem-share-chip-avatar nem-share-chip-avatar--initial">
-                            {(r.name[0] || '?').toUpperCase()}
+                            <BeeAvatar />
                           </span>
                         )}
                       </span>

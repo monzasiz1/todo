@@ -1,3 +1,4 @@
+import BeeAvatar from './BeeAvatar';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Wallet, TrendingUp, TrendingDown, ArrowRight, Loader2, Sparkles, Lock, Users, ChevronDown } from 'lucide-react';
@@ -7,11 +8,6 @@ import {
   fmtAmount, currentMonthKey, isEntryInMonth, amountForMonth,
 } from '../lib/spending';
 import './GroupBudgetPanel.css';
-
-function initials(name) {
-  if (!name) return '?';
-  return name.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('');
-}
 
 /**
  * GroupBudgetPanel — Einstieg ins gemeinsame Budget einer Gruppe.
@@ -160,7 +156,7 @@ export default function GroupBudgetPanel({ groupId }) {
           <div className="gbud-connect-members">
             {members.slice(0, 5).map((m) => (
               <span key={m.user_id} className="gbud-avatar" style={{ background: m.avatar_color || '#5856D6' }}>
-                {m.avatar_url ? <img src={m.avatar_url} alt={m.name} /> : initials(m.name)}
+                {m.avatar_url ? <img src={m.avatar_url} alt={m.name} /> : <BeeAvatar />}
               </span>
             ))}
             {members.length > 5 && <span className="gbud-avatar gbud-avatar-more">+{members.length - 5}</span>}
@@ -214,7 +210,7 @@ export default function GroupBudgetPanel({ groupId }) {
               {manageableMembers.map((m) => (
                 <div key={m.user_id} className="gbud-access-row">
                   <span className="gbud-avatar" style={{ background: m.avatar_color || '#5856D6' }}>
-                    {m.avatar_url ? <img src={m.avatar_url} alt={m.name} /> : initials(m.name)}
+                    {m.avatar_url ? <img src={m.avatar_url} alt={m.name} /> : <BeeAvatar />}
                   </span>
                   <span className="gbud-access-name">{m.name}</span>
                   <button

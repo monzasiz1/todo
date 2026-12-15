@@ -1,3 +1,4 @@
+import BeeAvatar from './BeeAvatar';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -106,10 +107,6 @@ function formatTime(ts) {
 }
 
 // ── Initials avatar fallback ──────────────────────────────────────────────────
-function initials(name = '') {
-  return name.split(' ').map((w) => w[0]).join('').toUpperCase().slice(0, 2);
-}
-
 function toLocalDateTimeInputValue(date = new Date()) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -1280,7 +1277,7 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
                                     className="gchat-avatar-initials"
                                     style={{ background: msg.sender_color || '#007AFF' }}
                                   >
-                                    {initials(msg.sender_name)}
+                                    <BeeAvatar />
                                   </div>
                                 )}
                                 {onlineUserIds.has(Number(msg.user_id)) && (
@@ -1413,7 +1410,7 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
                                         {msg.rsvp_yes_users.slice(0, 5).map((u, i) => (
                                           u.avatar_url
                                             ? <img key={i} className="gchat-rsvp-avatar gchat-rsvp-avatar--img" src={u.avatar_url} alt={u.name} style={{ zIndex: 5 - i }} />
-                                            : <span key={i} className="gchat-rsvp-avatar" style={{ background: u.avatar_color || '#4C7BD9', zIndex: 5 - i }}>{String(u.name || '?').charAt(0).toUpperCase()}</span>
+                                            : <span key={i} className="gchat-rsvp-avatar" style={{ background: u.avatar_color || '#4C7BD9', zIndex: 5 - i }}><BeeAvatar /></span>
                                         ))}
                                         {msg.rsvp_yes_users.length > 5 && (
                                           <span className="gchat-rsvp-avatar gchat-rsvp-avatar--more">+{msg.rsvp_yes_users.length - 5}</span>
@@ -1432,7 +1429,7 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
                                         {msg.rsvp_no_users.slice(0, 5).map((u, i) => (
                                           u.avatar_url
                                             ? <img key={i} className="gchat-rsvp-avatar gchat-rsvp-avatar--img gchat-rsvp-avatar--no" src={u.avatar_url} alt={u.name} style={{ zIndex: 5 - i }} />
-                                            : <span key={i} className="gchat-rsvp-avatar gchat-rsvp-avatar--no" style={{ background: u.avatar_color || '#8e8e93', zIndex: 5 - i }}>{String(u.name || '?').charAt(0).toUpperCase()}</span>
+                                            : <span key={i} className="gchat-rsvp-avatar gchat-rsvp-avatar--no" style={{ background: u.avatar_color || '#8e8e93', zIndex: 5 - i }}><BeeAvatar /></span>
                                         ))}
                                         {msg.rsvp_no_users.length > 5 && (
                                           <span className="gchat-rsvp-avatar gchat-rsvp-avatar--more gchat-rsvp-avatar--no">+{msg.rsvp_no_users.length - 5}</span>
@@ -1458,7 +1455,7 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
                                             <div key={u.user_id || u.id || u.name || i} className="gchat-rsvp-popup-row">
                                               {u.avatar_url
                                                 ? <img className="gchat-rsvp-popup-avatar gchat-rsvp-popup-avatar--img" src={u.avatar_url} alt={u.name} />
-                                                : <span className="gchat-rsvp-popup-avatar" style={{ background: u.avatar_color || (isYes ? '#4C7BD9' : '#8e8e93') }}>{String(u.name || '?').charAt(0).toUpperCase()}</span>
+                                                : <span className="gchat-rsvp-popup-avatar" style={{ background: u.avatar_color || (isYes ? '#4C7BD9' : '#8e8e93') }}><BeeAvatar /></span>
                                               }
                                               <span className="gchat-rsvp-popup-name">{u.name}</span>
                                             </div>

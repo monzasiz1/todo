@@ -1,9 +1,13 @@
+import BeeAvatar from './BeeAvatar';
+
 export default function AvatarBadge({
   name,
   color = '#007AFF',
   avatarUrl,
   size = 32,
   className = '',
+  // Gruppen/Quellen behalten ihre Initiale; Personen ohne Bild bekommen die Biene.
+  group = false,
 }) {
   const initial = name?.trim()?.charAt(0)?.toUpperCase() || '?';
 
@@ -33,8 +37,10 @@ export default function AvatarBadge({
           alt={name || 'Avatar'}
           style={{ width: '100%', height: '100%', objectFit: 'cover' }}
         />
-      ) : (
+      ) : group ? (
         initial
+      ) : (
+        <BeeAvatar />
       )}
     </span>
   );

@@ -5,6 +5,7 @@ import { formatDistanceToNow, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { api } from '../utils/api';
 import { useAuthStore } from '../store/authStore';
+import BeeAvatar from './BeeAvatar';
 
 // Normalisiert einen Anzeigenamen zu einem stabilen Mention-Handle.
 // Muss zur Backend-Logik in api/_lib/mentions.js passen.
@@ -32,13 +33,12 @@ function relativeTime(iso) {
 
 function Avatar({ name, url, color }) {
   if (url) return <img src={url} alt="" className="nem-cm-avatar" />;
-  const initial = (name || '?').trim().charAt(0).toUpperCase() || '?';
   return (
     <span
       className="nem-cm-avatar nem-cm-avatar--initial"
       style={color ? { background: color } : undefined}
     >
-      {initial}
+      <BeeAvatar />
     </span>
   );
 }
