@@ -4,7 +4,7 @@
    SVG: viewBox 0 0 140 80, Kartenkante bei y=64
    ===================================================================== */
 .lounging-bee {
-  --bw: 150px;
+  --bw: 172px;
   position: absolute;
   right: 4px;
   top: calc(var(--bw) * -0.4571); /* = -(64/80) * (Breite * 80/140) */
@@ -34,10 +34,10 @@
   transform-origin: 50% 0%;
   animation: lbBlink 5.2s ease-in-out infinite;
 }
-/* Haende baumeln */
-.lb-hand { transform-box: fill-box; transform-origin: 50% 0%; }
-.lb-hand-a { animation: lbSwing 2.1s ease-in-out infinite alternate; }
-.lb-hand-b { animation: lbSwing 2.6s ease-in-out 0.5s infinite alternate-reverse; }
+/* Beinchen wippen */
+.lb-leg { transform-box: fill-box; transform-origin: 0% 100%; }
+.lb-leg-a { animation: lbSwing 2.2s ease-in-out infinite alternate; }
+.lb-leg-b { animation: lbSwing 2.8s ease-in-out 0.6s infinite alternate-reverse; }
 
 @keyframes lbDrop {
   from { opacity: 0; transform: translateY(-36px) rotate(-6deg); }
@@ -57,8 +57,8 @@
   93%           { transform: scaleY(1.9); }
 }
 @keyframes lbSwing {
-  from { transform: rotate(-8deg); }
-  to   { transform: rotate(10deg); }
+  from { transform: rotate(-6deg); }
+  to   { transform: rotate(8deg); }
 }
 
 /* "Dein Plan"-Schild nach links, rechts liegt die Biene */
@@ -70,11 +70,11 @@
 /* Platz ueber den Karten, damit die Biene nicht abgeschnitten wird */
 .pricing-cards:has(.lounging-bee) { margin-top: 40px; }
 @media (max-width: 768px) {
-  .lounging-bee { --bw: 132px; right: 6px; }
+  .lounging-bee { --bw: 150px; right: 6px; }
   /* Karussell schneidet oben ab -> mehr Innenabstand */
   .pricing-cards:has(.lounging-bee) { margin-top: 0; padding-top: 62px !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lounging-bee, .lb-body, .lb-antennae, .lb-lids, .lb-hand { animation: none; }
+  .lounging-bee, .lb-body, .lb-antennae, .lb-lids, .lb-leg { animation: none; }
 }
