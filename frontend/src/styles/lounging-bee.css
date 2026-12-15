@@ -2,12 +2,15 @@
    CHILLENDE BIENE IM LIEGESTUHL auf der Karte des aktuellen Abos
    SVG: viewBox 0 0 140 100, Kartenkante bei y=84
    ===================================================================== */
+/* Groesse waechst mit dem Bildschirm; auf .pricing-cards definiert, damit
+   auch der Platz ueber den Karten mitwaechst. */
+.pricing-cards { --bw: clamp(96px, 9vw, 150px); }
+
 .lounging-bee {
-  --bw: 172px;
   position: absolute;
   right: 6px;
-  top: calc(var(--bw) * -0.6); /* = -(84/100) * (Breite * 100/140) */
-  width: var(--bw);
+  top: calc(var(--bw, 150px) * -0.6); /* = -(84/100) * (Breite * 100/140) */
+  width: var(--bw, 150px);
   aspect-ratio: 140 / 100;
   z-index: 11;
   pointer-events: none;
@@ -72,11 +75,12 @@
 }
 
 /* Platz ueber den Karten, damit die Biene nicht abgeschnitten wird */
-.pricing-cards:has(.lounging-bee) { margin-top: 92px; }
+.pricing-cards:has(.lounging-bee) { margin-top: calc(var(--bw) * 0.6 - 4px); }
 @media (max-width: 768px) {
-  .lounging-bee { --bw: 148px; right: 4px; }
+  .pricing-cards { --bw: clamp(80px, 24vw, 120px); }
+  .lounging-bee { right: 4px; }
   /* Karussell schneidet oben ab -> mehr Innenabstand */
-  .pricing-cards:has(.lounging-bee) { margin-top: 0; padding-top: 96px !important; }
+  .pricing-cards:has(.lounging-bee) { margin-top: 0; padding-top: calc(var(--bw) * 0.6 + 12px) !important; }
 }
 
 @media (prefers-reduced-motion: reduce) {
