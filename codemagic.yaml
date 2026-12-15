@@ -33,7 +33,7 @@ workflows:
         script: |
           python3 -B scripts/test_configure_ios_push.py
           python3 scripts/configure_ios_push.py frontend/ios/App
-      - name: Configure iOS privacy usage strings
+      - name: Configure iOS usage strings and iPhone-only build
         script: |
           python3 -B scripts/test_configure_ios_info_plist.py
           python3 scripts/configure_ios_info_plist.py frontend/ios/App

@@ -29,6 +29,24 @@ class ConfigureIosInfoPlistTests(unittest.TestCase):
             self.assertTrue(values["NSPhotoLibraryUsageDescription"])
             self.assertIs(values["ITSAppUsesNonExemptEncryption"], False)
 
+    def test_restricts_build_to_iphone(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            project_dir = Path(temp_dir)
+            (project_dir / "App.xcodeproj").mkdir()
+            project_file = project_dir / "App.xcodeproj" / "project.pbxproj"
+            project_file.write_text(
+                "TARGETED_DEVICE_FAMILY = \"1,2\";\n"
+                "TARGETED_DEVICE_FAMILY = \"1,2\";\n",
+                encoding="utf-8",
+            )
+
+            CONFIGURATOR.configure_iphone_only(project_dir)
+            CONFIGURATOR.configure_iphone_only(project_dir)
+
+            source = project_file.read_text(encoding="utf-8")
+            self.assertEqual(source.count("TARGETED_DEVICE_FAMILY = 1;"), 2)
+            self.assertNotIn("1,2", source)
+
 
 if __name__ == "__main__":
     unittest.main()

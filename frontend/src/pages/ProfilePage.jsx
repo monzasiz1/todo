@@ -16,6 +16,24 @@ import { format, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
 import PlanGate from '../components/PlanGate';
 import StatisticsDashboard from '../components/StatisticsDashboard';
+import { isNativeIOS } from '../lib/applePurchases';
+
+const APPLE_SUBSCRIPTIONS_URL = 'https://apps.apple.com/account/subscriptions';
+
+// Apple verlangt bei Abo-Apps den Hinweis, dass die Kontolöschung ein
+// laufendes App-Store-Abo nicht beendet.
+function AppleSubscriptionDeleteNote({ className }) {
+  if (!isNativeIOS()) return null;
+  return (
+    <div className={className}>
+      <AlertTriangle size={16} />
+      <p>
+        Ein Apple-Abo wird durch das Löschen nicht automatisch gekündigt. Kündige es vorher in deinen{' '}
+        <a href={APPLE_SUBSCRIPTIONS_URL} target="_blank" rel="noopener noreferrer">Apple-Aboeinstellungen</a>.
+      </p>
+    </div>
+  );
+}
 
 const PROFILE_CACHE_KEY = 'beequ_profile_cache_v1';
 
@@ -958,6 +976,7 @@ export default function ProfilePage() {
               <motion.div className="pv2-expand" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22 }}>
                 <div className="pv2-form-inner">
                   <div className="pv2-danger-warning"><AlertTriangle size={16} /><p>Dies kann nicht rückgängig gemacht werden.</p></div>
+                  <AppleSubscriptionDeleteNote className="pv2-danger-warning" />
                   <div className="pv2-field"><label>Passwort zur Bestätigung</label>
                     <input type="password" value={deletePw} onChange={e => setDeletePw(e.target.value)} placeholder="Dein Passwort" />
                   </div>
@@ -1620,6 +1639,7 @@ export default function ProfilePage() {
                 <AlertTriangle size={20} />
                 <p>Dies kann nicht rückgängig gemacht werden. Alle Aufgaben, Kategorien und Daten werden gelöscht.</p>
               </div>
+              <AppleSubscriptionDeleteNote className="profile-delete-warning" />
               <div className="profile-field">
                 <label>Passwort zur Bestätigung</label>
                 <input
