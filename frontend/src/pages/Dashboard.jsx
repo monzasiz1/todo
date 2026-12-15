@@ -480,6 +480,31 @@ export default function Dashboard() {
   const [groupVisibleCounts, setGroupVisibleCounts] = useState({});
   const [showTaskLimitModal, setShowTaskLimitModal] = useState(false);
   const [showManualModal, setShowManualModal] = useState(false);
+  const [manualType, setManualType] = useState('task');
+  const openManual = (type = 'task') => {
+    setManualType(type === 'event' ? 'event' : 'task');
+    setShowManualModal(true);
+  };
+
+  // Desktop-Tastenkürzel: N = neue Aufgabe, T = neuer Termin
+  // (nicht beim Tippen in Feldern und nicht mit Strg/Cmd/Alt).
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      const t = e.target;
+      const tag = t?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t?.isContentEditable) return;
+      if (document.querySelector('.modal-overlay, [role="dialog"]')) return;
+      const key = e.key.toLowerCase();
+      if (key === 'n' || key === 't') {
+        e.preventDefault();
+        setManualType(key === 't' ? 'event' : 'task');
+        setShowManualModal(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const [nowTs, setNowTs] = useState(Date.now());
   const [aiCollapsed, setAiCollapsed] = useState(false);
   const [focusCollapsed, setFocusCollapsed] = useState(false);
@@ -769,19 +794,38 @@ export default function Dashboard() {
           </div>
         )}
               <AIInput />
-              <button
-                className="manual-task-launcher dashboard-manual-launcher"
-                onClick={() => setShowManualModal(true)}
-              >
-                <span className="manual-task-launcher-left">
-                  <div className="manual-task-launcher-icon"><Plus size={16} /></div>
-                  <div className="manual-task-launcher-copy">
+              <div className="create-dock dashboard-manual-launcher">
+                <button
+                  type="button"
+                  className="create-dock-main"
+                  onClick={() => openManual('task')}
+                  aria-label="Manuell erstellen"
+                >
+                  <span className="create-orb" aria-hidden="true">
+                    <span className="create-orb-halo" />
+                    <span className="create-orb-core">
+                      <span className="create-orb-shine" />
+                      <Plus size={20} strokeWidth={2.7} className="create-orb-plus" />
+                    </span>
+                  </span>
+                  <span className="create-dock-copy">
                     <strong>Manuell erstellen</strong>
-                    <span>Aufgabe oder Termin ohne KI anlegen</span>
-                  </div>
-                </span>
-                <ChevronDown size={18} className="manual-task-launcher-chevron" />
-              </button>
+                    <span>Ohne KI – alle Felder selbst festlegen</span>
+                  </span>
+                </button>
+                <div className="create-dock-quick">
+                  <button type="button" className="create-dock-chip task" onClick={() => openManual('task')}>
+                    <CheckCircle2 size={15} />
+                    Aufgabe
+                    <kbd>N</kbd>
+                  </button>
+                  <button type="button" className="create-dock-chip event" onClick={() => openManual('event')}>
+                    <CalendarDays size={15} />
+                    Termin
+                    <kbd>T</kbd>
+                  </button>
+                </div>
+              </div>
       </div>
 
       <section className="smart-insights" aria-label="Smart Insights">
@@ -857,6 +901,8 @@ export default function Dashboard() {
               </div>
               <div className="manual-task-modal-body">
                 <ManualTaskForm
+                  key={manualType}
+                  defaultType={manualType}
                   embedded
                   onTaskCreated={() => {
                     setShowManualModal(false);
