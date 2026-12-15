@@ -36131,7 +36131,10 @@ html[data-theme="dark"] .pricing-cta-btn.current,
     -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 22px), transparent 100%);
     mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 22px), transparent 100%);
   }
+}
 
+/* Glas-Kopf gilt fuer Handy UND Tablet (bis 1024px), damit beide gleich aussehen */
+@media (max-width: 1024px) {
   .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-header {
     margin: 6px 10px 8px !important;
     padding: 0 !important;
@@ -36471,4 +36474,70 @@ html[data-theme="dark"] .dash-filter-count { background: rgba(255, 255, 255, 0.0
   .dash-filter-search { height: 40px; border-radius: 13px; }
   .dash-filter-search input { font-size: 16px; } /* verhindert iOS-Zoom */
   .dash-filter-chip { flex: 0 0 auto; height: 34px; padding: 0 11px; font-size: 12.5px; }
+}
+
+/* Tablet (769–1024px): Monat/Woche-Umschalter + Vollbild passend zum Glas-Kopf */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-header {
+    margin: 8px 12px 10px !important;
+  }
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-row1 {
+    padding: 12px 12px 10px 18px !important;
+  }
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-row2 {
+    padding: 0 14px 12px !important;
+  }
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-mp-trigger {
+    font-size: 21px !important;
+  }
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-view-toggle {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    border: none !important;
+    border-radius: 999px !important;
+    background: rgba(120, 120, 128, 0.12) !important;
+    box-shadow: none !important;
+  }
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-view-btn {
+    height: 30px;
+    padding: 0 14px !important;
+    border: none !important;
+    border-radius: 999px !important;
+    background: transparent !important;
+    color: var(--text-secondary) !important;
+    font-size: 12.5px;
+    font-weight: 700;
+    box-shadow: none !important;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-view-btn.active {
+    color: #fff !important;
+    background: linear-gradient(135deg, #1a8cff, #007AFF 55%, #4f6bff) !important;
+    box-shadow: 0 4px 12px rgba(0, 122, 255, 0.32) !important;
+  }
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-controls > .calendar-fs-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 999px !important;
+    border: none !important;
+    background: rgba(120, 120, 128, 0.12) !important;
+    color: var(--text-secondary) !important;
+    box-shadow: none !important;
+  }
+  html[data-theme="dark"] .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-view-toggle,
+  html[data-theme="dark"] .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-controls > .calendar-fs-btn {
+    background: rgba(255, 255, 255, 0.06) !important;
+  }
+  /* Monatsraster mit gleichem seitlichem Abstand wie die Kopf-Karte */
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) > .calendar-grid {
+    margin: 0 12px;
+    border-radius: 18px;
+    overflow: hidden;
+  }
 }
