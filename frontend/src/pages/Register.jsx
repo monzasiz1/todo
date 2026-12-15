@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
+import beeMark from '../assets/bee-mark.png';
 import { motion } from 'framer-motion';
 import { AlertCircle, ArrowRight, CalendarDays, Key, Mail, Sparkles, User, UsersRound } from 'lucide-react';
 
@@ -186,6 +187,7 @@ export default function Register() {
 
   return (
     <div className="bq-auth-page">
+      <img src={beeMark} className="bq-auth-bee" alt="" aria-hidden="true" draggable="false" />
 
       {!(typeof window !== 'undefined' && window.electronApp) && (
         <Link to="/landing" className="bq-auth-back">
