@@ -35387,6 +35387,16 @@ html[data-theme="dark"] .gs-discover-skeleton {
   text-align: center;
 }
 
+/* Blockierte Nutzer im Profil (pv2-Karte „Privatsphäre") */
+.pv2-card .mod-blocked-list {
+  margin: 0;
+  padding: 0 20px 14px;
+}
+.mod-blocked-empty {
+  display: block;
+  line-height: 1.45;
+}
+
 /* Deep-Link aus Meldung: Nachricht kurz hervorheben */
 .gchat-msg-row.gchat-msg-highlight {
   border-radius: 14px;

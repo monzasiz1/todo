@@ -816,6 +816,8 @@ export default function ProfilePage() {
               </button>
             ))}
           </div>
+          {/* Blockierte Nutzer & KI-Einwilligung */}
+          <PrivacySafetyCard />
         </div>
 
         {/* Teams */}
@@ -1599,9 +1601,6 @@ export default function ProfilePage() {
           <ChevronRight size={18} />
         </button>
       </div>
-
-      {/* Blockierte Nutzer & KI-Einwilligung */}
-      <PrivacySafetyCard />
 
       {/* KI-Hilfe (mobile only) */}
       <div className="profile-section-card help-profile-card">
