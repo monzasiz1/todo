@@ -592,7 +592,6 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Aufgabe..."
               className="task-edit-input"
-              autoFocus
             />
           </div>
 
