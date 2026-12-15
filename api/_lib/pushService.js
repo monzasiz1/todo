@@ -1,6 +1,7 @@
 ﻿const webpush = require('web-push');
 const { getPool } = require('./db');
 const { isApnsConfigured, sendApnsNotifications } = require('./apns');
+const { ensureNotificationRefColumn } = require('./notificationRef');
 
 // VAPID keys aus Environment Variables
 const VAPID_PUBLIC = process.env.VAPID_PUBLIC_KEY;
@@ -28,17 +29,25 @@ if (VAPID_PUBLIC && VAPID_PRIVATE) {
  * @param {string|null} taskId - optional related task
  * @param {string|null} groupId - optional related group
  */
-async function sendPushToUser(userId, payload, type, taskId = null, groupId = null) {
+async function sendPushToUser(userId, payload, type, taskId = null, groupId = null, refId = null) {
   const pool = getPool();
 
   // ─── STEP 1: ALWAYS log to notification_log FIRST ───────────────────────
   // This guarantees the in-app notification bell always shows entries,
   // even if the user has no push subscriptions or push delivery fails.
   try {
-    await pool.query(
-      'INSERT INTO notification_log (user_id, type, task_id, group_id, title, body) VALUES ($1, $2, $3, $4, $5, $6)',
-      [userId, type, taskId || null, groupId || null, payload.title, payload.body]
-    );
+    if (refId != null) {
+      await ensureNotificationRefColumn(pool);
+      await pool.query(
+        'INSERT INTO notification_log (user_id, type, task_id, group_id, title, body, ref_id) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+        [userId, type, taskId || null, groupId || null, payload.title, payload.body, String(refId)]
+      );
+    } else {
+      await pool.query(
+        'INSERT INTO notification_log (user_id, type, task_id, group_id, title, body) VALUES ($1, $2, $3, $4, $5, $6)',
+        [userId, type, taskId || null, groupId || null, payload.title, payload.body]
+      );
+    }
   } catch (logErr) {
     console.error('[pushService] notification_log insert failed:', logErr.message);
   }
