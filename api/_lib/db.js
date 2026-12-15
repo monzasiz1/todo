@@ -192,12 +192,17 @@ function getPool() {
     // In serverless, many function instances can run in parallel.
     // Keep per-instance pool small to avoid hitting global DB connection limits.
     const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
-    const defaultMax = isServerless ? 1 : 5;
+    // Supabase Transaction-Pooler (Port 6543): Verbindungen sind dort billig
+    // und nicht auf 15 Sessions begrenzt. Dann Verbindungen offen halten, damit
+    // aufeinanderfolgende Anfragen einer warmen Instanz nicht jedes Mal neu
+    // verbinden (TLS-Handshake), und Abfragen einer Anfrage parallel laufen.
+    const isTransactionPooler = /:6543\b/.test(process.env.DATABASE_URL)
+      || /[?&]pgbouncer=true\b/i.test(process.env.DATABASE_URL);
+    const defaultMax = isServerless ? (isTransactionPooler ? 3 : 1) : 5;
     const poolMax = parsePositiveInt(process.env.DB_POOL_MAX, defaultMax);
-    // Aggressives Idle-Timeout in serverless: Verbindung sofort freigeben,
-    // damit gleichzeitige Lambda-Instanzen das Supabase pool_size=15 Limit
-    // des Session-Poolers nicht sprengen.
-    const defaultIdle = isServerless ? 250 : 10000;
+    // Session-Pooler: aggressives Idle-Timeout, damit gleichzeitige
+    // Lambda-Instanzen das Supabase pool_size=15 Limit nicht sprengen.
+    const defaultIdle = isServerless ? (isTransactionPooler ? 10000 : 250) : 10000;
     const poolIdleTimeoutMs = parsePositiveInt(process.env.DB_POOL_IDLE_TIMEOUT_MS, defaultIdle);
     const poolConnTimeoutMs = parsePositiveInt(process.env.DB_POOL_CONN_TIMEOUT_MS, 10000);
 

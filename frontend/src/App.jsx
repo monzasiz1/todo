@@ -211,7 +211,7 @@ export default function App() {
     const minDurationTimer = window.setTimeout(() => {
       minDurationReached = true;
       tryHide();
-    }, 850);
+    }, 450);
 
     const onWindowLoad = () => {
       loadReady = true;
@@ -242,6 +242,20 @@ export default function App() {
       window.removeEventListener('load', onWindowLoad);
     };
   }, []);
+
+  // Seiten-Code im Leerlauf vorladen, damit der erste Wechsel zu Kalender,
+  // Gruppen oder Profil nicht erst auf den Download des Chunks warten muss.
+  useEffect(() => {
+    if (!token) return undefined;
+    const idle = window.requestIdleCallback || ((cb) => window.setTimeout(cb, 1200));
+    const cancel = window.cancelIdleCallback || window.clearTimeout;
+    const handle = idle(() => {
+      import('./pages/CalendarPage').catch(() => null);
+      import('./pages/GroupsPage').catch(() => null);
+      import('./pages/ProfilePage').catch(() => null);
+    }, { timeout: 4000 });
+    return () => cancel(handle);
+  }, [token]);
 
   // Plan-Sync: nach Login (oder Reload mit Token) den aktuellen Plan vom Server holen,
   // damit limit()-Checks nicht auf veraltetem localStorage-Plan basieren.

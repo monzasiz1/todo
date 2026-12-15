@@ -95,6 +95,15 @@ function writeCachedTaskRanges(rangeCache) {
   }
 }
 
+// Behält die Daten (zum sofortigen Anzeigen), markiert sie aber als veraltet:
+// getCachedTasksRange liefert sie dann nicht mehr als "frisch", der nächste
+// fetchTasksRange lädt also neu vom Server.
+function markRangesStale(rangeCache) {
+  return Object.fromEntries(
+    Object.entries(rangeCache || {}).map(([key, entry]) => [key, { ...entry, stale: true }])
+  );
+}
+
 function buildNextRangeCache(prevCache, key, tasks) {
   const now = Date.now();
   const next = {
@@ -300,24 +309,35 @@ export const useTaskStore = create((set, get) => ({
       // Optimistisch geloeschte Tasks aus dem Server-Response herausfiltern,
       // damit ein paralleler Refetch keine bereits entfernte Task wieder einblendet.
       const filteredTasks = stripPendingDeletes(data.tasks);
+      // Kalender-Ausschnitte NICHT wegwerfen, nur als veraltet markieren:
+      // der Kalender zeigt sie beim Öffnen sofort an und lädt im Hintergrund nach.
+      const staleRanges = markRangesStale(get().rangeCache);
       set({
         tasks: filteredTasks,
-        rangeCache: {},
+        rangeCache: staleRanges,
         loading: false,
         lastTasksFetchAt: Date.now(),
         lastTasksFetchKey: fetchKey,
       });
       writeCachedTasks(filteredTasks);
-      writeCachedTaskRanges({});
+      writeCachedTaskRanges(staleRanges);
     } catch (err) {
       set({ error: err.message, loading: false });
     }
   },
 
+  // Letzter bekannter Stand eines Kalender-Ausschnitts, egal wie alt
+  // (nur zum sofortigen Anzeigen; frische Daten kommen über fetchTasksRange).
+  getStaleTasksRange: (start, end) => {
+    const key = `${String(start).slice(0, 10)}|${String(end).slice(0, 10)}`;
+    const entry = get().rangeCache[key];
+    return entry && Array.isArray(entry.tasks) ? stripPendingDeletes(entry.tasks) : null;
+  },
+
   getCachedTasksRange: (start, end, maxAgeMs = 30000) => {
     const key = `${String(start).slice(0, 10)}|${String(end).slice(0, 10)}`;
     const entry = get().rangeCache[key];
-    if (!entry) return null;
+    if (!entry || entry.stale) return null;
     if (Date.now() - (entry.fetchedAt || 0) > maxAgeMs) return null;
     return Array.isArray(entry.tasks) ? entry.tasks : null;
   },
