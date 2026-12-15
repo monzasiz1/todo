@@ -3,7 +3,7 @@ const { verifyToken, cors } = require('./_lib/auth');
 const { sendPushToUser } = require('./_lib/pushService');
 const { broadcast: rtBroadcast } = require('./_lib/realtimeBroadcast');
 const { invalidateCacheOnEvent } = require('./_lib/cache-invalidation-handler');
-const { ensureModerationSchema, createReport, listBlocks, blockUser, unblockUser } = require('./_lib/moderation');
+const { ensureModerationSchema, createReport, listBlocks, blockUser, unblockUser, resolveReportsForMessage } = require('./_lib/moderation');
 
 // Hilfsfunktion: Cache aller Mitglieder einer Gruppe invalidieren, wenn
 // Berechtigungen oder Rollen geaendert wurden. Best-effort, nie throwen.
@@ -2197,13 +2197,30 @@ module.exports = async function handler(req, res) {
       const membership = await getMembership(groupId);
       if (!membership) return res.status(403).json({ error: 'Kein Zugriff' });
 
-      // Only the author can delete
-      const result = await pool.query(
-        `DELETE FROM group_messages WHERE id = $1 AND group_id = $2 AND user_id = $3 RETURNING id`,
-        [msgId, groupId, user.id]
-      );
+      // Autor darf eigene Nachrichten löschen; Owner/Admin zusätzlich jede
+      // Nachricht der Gruppe (Moderation gemeldeter Inhalte).
+      const isModerator = membership.role === 'owner' || membership.role === 'admin';
+      const result = isModerator
+        ? await pool.query(
+          `DELETE FROM group_messages WHERE id = $1 AND group_id = $2 RETURNING id, user_id`,
+          [msgId, groupId]
+        )
+        : await pool.query(
+          `DELETE FROM group_messages WHERE id = $1 AND group_id = $2 AND user_id = $3 RETURNING id, user_id`,
+          [msgId, groupId, user.id]
+        );
 
       if (result.rows.length === 0) return res.status(403).json({ error: 'Nachricht nicht gefunden oder kein Zugriff' });
+
+      if (String(result.rows[0].user_id) !== String(user.id)) {
+        resolveReportsForMessage(pool, msgId)
+          .catch((err) => console.error('resolveReportsForMessage failed:', err));
+        // Andere Clients laden den Chat neu, damit die Nachricht überall verschwindet.
+        rtBroadcast('rt-chat', 'new_message', {
+          group_id: Number(groupId) || groupId,
+          message_id: Number(msgId) || msgId,
+        }).catch(() => null);
+      }
 
       return res.json({ success: true });
     } catch (err) {

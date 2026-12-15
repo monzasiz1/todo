@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useDragControls } from 'framer-motion';
-import { Bell, BellRing, X, Clock, Users, CheckCircle2, Sparkles, Settings, ArrowLeft, RefreshCw, AlertCircle, Wifi, WifiOff, MessageCircle } from 'lucide-react';
+import { Bell, BellRing, X, Clock, Users, CheckCircle2, Sparkles, Settings, ArrowLeft, RefreshCw, AlertCircle, Wifi, WifiOff, MessageCircle, Flag } from 'lucide-react';
 import { useNotificationStore } from '../store/notificationStore';
 import { formatDistanceToNow, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
@@ -17,6 +17,7 @@ const TYPE_CONFIG = {
   task_completed: { icon: CheckCircle2, color: '#34C759' },
   group_message: { icon: Users, color: '#2F80ED' },
   task_comment: { icon: MessageCircle, color: '#34AADC' },
+  content_report: { icon: Flag, color: '#FF3B30' },
   test: { icon: Bell, color: '#34C759' },
 };
 
@@ -28,7 +29,11 @@ const SETTINGS_CONFIG = [
 ];
 
 function getTarget(notification) {
-  const { type, task_id, group_id } = notification;
+  const { type, task_id, group_id, ref_id } = notification;
+  // Gemeldete Chat-Nachricht (an Gruppen-Admins): direkt zur Nachricht im Chat.
+  if (type === 'content_report' && group_id) {
+    return `/app/chat?group=${group_id}${ref_id ? `&msg=${ref_id}` : ''}`;
+  }
   // Neue Gruppen-Aufgaben/Termine: direkt den Eintrag öffnen (nicht die Gruppe).
   if ((type === 'team_task' || type === 'team_task_created') && task_id) {
     return `/app/calendar?task=${task_id}`;

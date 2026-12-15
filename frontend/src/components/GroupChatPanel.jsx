@@ -6,7 +6,7 @@ import {
   Pencil, Trash2, Undo2, BarChart2, AlertTriangle,
   CalendarCheck, UserCheck, ThumbsUp, ThumbsDown, MessageSquare, Paperclip, Search, Eye, Flag
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useGroupStore } from '../store/groupStore';
 import { useAuthStore } from '../store/authStore';
 import { useTaskStore } from '../store/taskStore';
@@ -362,8 +362,62 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
     }
   }, [isActive, pageMode]);
 
+  // ── Deep-Link aus Benachrichtigung: /app/chat?group=<id>&msg=<id> ─────────
+  // (z. B. gemeldete Nachricht an Gruppen-Admins). Gruppe wählen, zur
+  // Nachricht scrollen und sie kurz hervorheben.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [focusMsgId, setFocusMsgId] = useState(null);
+  const [highlightMsgId, setHighlightMsgId] = useState(null);
+  const holdAutoScrollUntilRef = useRef(0);
+
+  useEffect(() => {
+    if (!pageMode) return;
+    const groupParam = searchParams.get('group');
+    if (!groupParam) return;
+    const match = groups.find((g) => String(g.id) === String(groupParam));
+    if (!match) return; // Gruppen noch nicht geladen – Effekt läuft erneut
+    if (String(selectedGroupId) !== String(match.id)) {
+      setSelectedGroupId(match.id);
+      setMessages([]);
+    }
+    const msgParam = searchParams.get('msg');
+    if (msgParam) {
+      setFocusMsgId(String(msgParam));
+      holdAutoScrollUntilRef.current = Date.now() + 20000;
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete('group');
+    next.delete('msg');
+    setSearchParams(next, { replace: true });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageMode, searchParams, groups]);
+
+  useEffect(() => {
+    if (!focusMsgId || loadingMsgs) return undefined;
+    // Erst reagieren, wenn die Nachrichten der Zielgruppe geladen sind.
+    if (!messages.length || !messages.some((m) => String(m.group_id) === String(selectedGroupId))) return undefined;
+    if (!messages.some((m) => String(m.id) === focusMsgId)) {
+      try {
+        useTaskStore.getState().addToast('Diese Nachricht wurde bereits entfernt.', 'info');
+      } catch { /* ignore */ }
+      setFocusMsgId(null);
+      holdAutoScrollUntilRef.current = 0;
+      return undefined;
+    }
+    const target = focusMsgId;
+    const t = setTimeout(() => {
+      document.getElementById(`gchat-msg-${target}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setHighlightMsgId(target);
+      setFocusMsgId(null);
+      setTimeout(() => setHighlightMsgId((cur) => (cur === target ? null : cur)), 4000);
+    }, 400);
+    return () => clearTimeout(t);
+  }, [focusMsgId, messages, loadingMsgs, selectedGroupId]);
+
   // ── Scroll to bottom on new messages ─────────────────────────────────────
   useEffect(() => {
+    // Nach einem Deep-Link nicht sofort wieder ans Ende springen.
+    if (Date.now() < holdAutoScrollUntilRef.current) return;
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
@@ -985,6 +1039,8 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
   const openModeration = (msg) => setModerationMsg(msg);
   const selectedGroup = groups.find((g) => g.id === selectedGroupId);
   const chatLocked = !!selectedGroup && selectedGroup.chat_available === false;
+  // Owner/Admin duerfen fremde Nachrichten loeschen (Moderation).
+  const canModerate = ['owner', 'admin'].includes(String(selectedGroup?.role || '').toLowerCase());
   // Chat ist verfuegbar (Team-Plan), aber die Rolle des Users hat kein Schreibrecht:
   // mitlesen erlaubt, Composer wird durch einen Lesezugriff-Hinweis ersetzt.
   const writeDenied = !!selectedGroup && !chatLocked && selectedGroup.can_write === false;
@@ -1209,7 +1265,8 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
                     return (
                       <div
                         key={msg.id}
-                        className={`gchat-msg-row ${isOwn ? 'own' : 'other'}`}
+                        id={`gchat-msg-${msg.id}`}
+                        className={`gchat-msg-row ${isOwn ? 'own' : 'other'} ${highlightMsgId === String(msg.id) ? 'gchat-msg-highlight' : ''}`}
                       >
                         {/* Avatar (only for first message in a streak) */}
                         {!isOwn && (
@@ -1996,6 +2053,9 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
                 avatar_color: moderationMsg.sender_color,
                 avatar_url: moderationMsg.sender_avatar,
               } : null}
+              onAdminDelete={canModerate && moderationMsg
+                ? () => deleteMessage(moderationMsg.id)
+                : undefined}
             />
           </motion.div>
   );

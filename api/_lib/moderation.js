@@ -101,6 +101,30 @@ async function createReport(pool, reporter, body) {
   );
   const report = ins.rows[0];
 
+  // Gemeldete Chat-Nachricht: Gruppen-Owner und -Admins benachrichtigen
+  // (Glocke + Push), mit Link direkt zur Nachricht. Der Melder bleibt anonym;
+  // wer selbst gemeldet wurde, bekommt die Meldung nicht.
+  if (targetType === 'message' && groupId) {
+    try {
+      // Nur bei der ersten Meldung zu dieser Nachricht – sonst Spam an Admins.
+      const prior = await pool.query(
+        `SELECT COUNT(*)::int AS n FROM content_reports
+          WHERE target_type = 'message' AND target_id = $1`,
+        [targetId]
+      );
+      if ((prior.rows[0]?.n || 0) <= 1) await notifyGroupAdminsAboutReport(pool, {
+        groupId,
+        messageId: targetId,
+        reporterId: reporter.id,
+        reportedUserId,
+        reason,
+        snapshot,
+      });
+    } catch (e) {
+      console.error('Admin-Benachrichtigung zur Meldung fehlgeschlagen:', e?.message || e);
+    }
+  }
+
   // Benachrichtigung an das Moderationsteam – best effort, darf die Meldung
   // selbst nie scheitern lassen.
   try {
@@ -129,6 +153,52 @@ async function createReport(pool, reporter, body) {
   }
 
   return { report };
+}
+
+async function notifyGroupAdminsAboutReport(pool, { groupId, messageId, reporterId, reportedUserId, reason, snapshot }) {
+  // Lazy require: pushService lädt web-push/APNs – nur wenn wirklich gebraucht.
+  const { sendPushToUser } = require('./pushService');
+  const info = await pool.query(
+    `SELECT g.name AS group_name, u.name AS author_name
+       FROM groups g
+       LEFT JOIN users u ON u.id = $2
+      WHERE g.id::text = $1`,
+    [String(groupId), reportedUserId]
+  );
+  const groupName = info.rows[0]?.group_name || 'deiner Gruppe';
+  const authorName = info.rows[0]?.author_name || 'einem Mitglied';
+
+  const admins = await pool.query(
+    `SELECT user_id FROM group_members
+      WHERE group_id::text = $1 AND role IN ('owner', 'admin')
+        AND user_id <> $2
+        AND ($3::int IS NULL OR user_id <> $3::int)`,
+    [String(groupId), reporterId, reportedUserId]
+  );
+  if (admins.rows.length === 0) return;
+
+  const preview = String(snapshot || '').replace(/\s+/g, ' ').trim();
+  const shortPreview = preview.length > 80 ? `${preview.slice(0, 77)}…` : preview;
+  const payload = {
+    title: `Nachricht gemeldet in ${groupName}`,
+    body: `${REASON_LABELS[reason]} – Nachricht von ${authorName}${shortPreview ? `: „${shortPreview}"` : ''}. Tippe, um sie zu prüfen.`,
+    tag: `content-report-${messageId}`,
+    url: `/app/chat?group=${encodeURIComponent(groupId)}&msg=${encodeURIComponent(messageId)}`,
+  };
+
+  for (const row of admins.rows) {
+    await sendPushToUser(row.user_id, payload, 'content_report', null, groupId, messageId).catch(() => null);
+  }
+}
+
+// Admin/Owner hat eine gemeldete Nachricht gelöscht -> offene Meldungen schließen.
+async function resolveReportsForMessage(pool, messageId) {
+  await ensureModerationSchema(pool);
+  await pool.query(
+    `UPDATE content_reports SET status = 'removed'
+      WHERE target_type = 'message' AND target_id = $1 AND status = 'open'`,
+    [String(messageId)]
+  );
 }
 
 async function listBlocks(pool, userId) {
@@ -175,4 +245,5 @@ module.exports = {
   listBlocks,
   blockUser,
   unblockUser,
+  resolveReportsForMessage,
 };
