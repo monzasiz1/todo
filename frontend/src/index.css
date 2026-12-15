@@ -36056,3 +36056,67 @@ html[data-theme="dark"] .pricing-cta-btn.current,
 @media (prefers-reduced-motion: reduce) {
   .create-orb-halo, .create-orb-shine { animation: none; }
 }
+
+/* =====================================================================
+   MOBILE KALENDER: weiche Übergänge statt harter Kanten
+   - Kalenderfläche blendet oben und unten weich in den App-Hintergrund
+   - Tag/Woche/Monat als schwebende Glas-Pille statt Balken
+   ===================================================================== */
+@media (max-width: 768px) {
+  .calendar-page-wrap:not(:has(.calendar-is-fullscreen)) {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%);
+  }
+
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) {
+    background: transparent !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-header {
+    background: transparent !important;
+    border-bottom: none !important;
+  }
+
+  .mobile-calendar-modebar {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: min(280px, calc(100% - 40px));
+    min-height: 40px;
+    bottom: calc(80px + clamp(0px, calc(env(safe-area-inset-bottom, 0px) - 6px), 40px));
+    padding: 4px;
+    gap: 2px;
+    border: none;
+    border-radius: 999px;
+    background: var(--lg-bg, rgba(255, 255, 255, 0.6));
+    backdrop-filter: var(--lg-blur, blur(20px) saturate(1.8));
+    -webkit-backdrop-filter: var(--lg-blur, blur(20px) saturate(1.8));
+    box-shadow: var(--lg-shadow, 0 10px 30px rgba(0, 0, 0, 0.12));
+  }
+
+  .mobile-calendar-modebar-tabs button {
+    flex-direction: row;
+    padding: 7px 6px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0;
+    color: #4a5878;
+    transition: color 0.2s ease, background 0.25s ease, box-shadow 0.25s ease;
+  }
+  .mobile-calendar-modebar-tabs button.active {
+    color: #fff;
+    background: linear-gradient(135deg, #1a8cff, #007AFF 55%, #4f6bff);
+    box-shadow: 0 4px 12px rgba(0, 122, 255, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  }
+  .mobile-calendar-modebar-tabs button.active::before { display: none; }
+
+  html[data-theme="dark"] .mobile-calendar-modebar {
+    background: rgba(28, 34, 54, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  html[data-theme="dark"] .mobile-calendar-modebar-tabs button { color: rgba(235, 240, 250, 0.7); }
+  html[data-theme="dark"] .mobile-calendar-modebar-tabs button.active { color: #fff; }
+}
