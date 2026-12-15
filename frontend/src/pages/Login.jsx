@@ -2,6 +2,7 @@ import { useState } from 'react';
 import '../styles/auth.css';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
+import beeMark from '../assets/bee-mark.png';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AlertCircle, ArrowLeft, ArrowRight, Key, Mail, ShieldCheck } from 'lucide-react';
 
@@ -39,6 +40,7 @@ export default function Login() {
 
   return (
     <div className="bq-auth-page">
+      <img src={beeMark} className="bq-auth-bee" alt="" aria-hidden="true" draggable="false" />
       <div className="bq-auth-form-panel">
         {showPwReset && (
           <motion.div

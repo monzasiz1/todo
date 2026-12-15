@@ -516,3 +516,63 @@ html[data-theme="dark"] .bq-verify-card,
 html[data-theme="dark"] .bq-auth-verify {
   background: #ffffff !important;
 }
+
+/* ════════════════════════════════════════════════════════════
+   BEE-LOGO im Hintergrund: gross, schraeg oben links, sanftes
+   Schweben + pulsierendes blaues Leuchten (nur Zeichen, ohne Namen)
+═══════════════════════════════════════════════════════════════ */
+.bq-auth-bee {
+  position: fixed;
+  top: clamp(-90px, -6vw, -30px);
+  left: clamp(-120px, -7vw, -40px);
+  width: clamp(300px, 40vw, 640px);
+  height: auto;
+  z-index: 1; /* ueber Glow/Grid (0), unter der Karte (2) */
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  opacity: 0.9;
+  transform: rotate(-16deg);
+  transform-origin: 40% 40%;
+  filter:
+    drop-shadow(0 0 18px rgba(0, 122, 255, 0.55))
+    drop-shadow(0 0 48px rgba(0, 122, 255, 0.35));
+  /* Unten-rechts weich ausblenden, damit es nicht hart an die Karte stoesst */
+  -webkit-mask-image: radial-gradient(130% 130% at 25% 25%, #000 55%, transparent 100%);
+  mask-image: radial-gradient(130% 130% at 25% 25%, #000 55%, transparent 100%);
+  animation:
+    bqBeeIn 0.9s cubic-bezier(0.22, 1, 0.36, 1) both,
+    bqBeeFloat 9s ease-in-out 0.9s infinite,
+    bqBeeGlow 4.5s ease-in-out 0.9s infinite;
+}
+
+@keyframes bqBeeIn {
+  from { opacity: 0; transform: rotate(-28deg) translate(-40px, -30px) scale(0.9); }
+  to   { opacity: 0.9; transform: rotate(-16deg); }
+}
+@keyframes bqBeeFloat {
+  0%, 100% { transform: rotate(-16deg) translate(0, 0); }
+  50%      { transform: rotate(-13deg) translate(6px, 10px); }
+}
+@keyframes bqBeeGlow {
+  0%, 100% {
+    filter: drop-shadow(0 0 18px rgba(0, 122, 255, 0.5)) drop-shadow(0 0 48px rgba(0, 122, 255, 0.3));
+  }
+  50% {
+    filter: drop-shadow(0 0 26px rgba(0, 140, 255, 0.75)) drop-shadow(0 0 70px rgba(79, 107, 255, 0.45));
+  }
+}
+
+/* Handy: Karte sitzt unten → Logo darf oben groesser wirken */
+@media (max-width: 600px) {
+  .bq-auth-bee {
+    top: calc(env(safe-area-inset-top, 0px) - 18px);
+    left: -16vw;
+    width: 92vw;
+    opacity: 0.85;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bq-auth-bee { animation: none; }
+}
