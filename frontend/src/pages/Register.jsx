@@ -273,9 +273,9 @@ export default function Register() {
             </div>
 
             <p className="bq-auth-consent">
-              Mit der Registrierung stimmst du unseren{' '}
-              <Link to="/agb">AGB</Link> und der{' '}
-              <Link to="/datenschutz">Datenschutzerklärung</Link> zu.
+              Mit der Registrierung akzeptierst du unsere <Link to="/agb">AGB</Link> und nimmst
+              die <Link to="/datenschutz">Datenschutzerklärung</Link> zur Kenntnis.{' '}
+              <Link to="/impressum">Impressum</Link>
             </p>
 
             <button type="submit" className="bq-auth-submit" disabled={loading}>
