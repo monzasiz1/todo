@@ -36541,3 +36541,38 @@ html[data-theme="dark"] .dash-filter-count { background: rgba(255, 255, 255, 0.0
     overflow: hidden;
   }
 }
+
+/* Desktop: Tages-Erstellen-Fenster wird beim Formular breiter und hoeher */
+@media (min-width: 1025px) {
+  .day-create-modal {
+    transition: max-width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .day-create-modal.day-create-wide {
+    max-width: min(820px, calc(100vw - 64px));
+    max-height: min(92vh, 980px);
+  }
+  .day-create-modal.day-create-wide .day-create-header {
+    padding: 24px 32px 18px;
+  }
+  .day-create-modal.day-create-wide .day-create-tasks,
+  .day-create-modal.day-create-wide .day-create-form-section {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+}
+
+/* Dark Mode: Tages-Erstellen-Fenster im App-Blau statt Grau (wie Glas-Karten) */
+html[data-theme="dark"] .day-create-modal.day-create-modal {
+  background:
+    radial-gradient(120% 60% at 0% 0%, rgba(0, 122, 255, 0.12), transparent 60%),
+    radial-gradient(100% 50% at 100% 100%, rgba(124, 92, 255, 0.10), transparent 60%),
+    linear-gradient(165deg, #1b2238 0%, #141a2c 55%, #10152a 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+html[data-theme="dark"] .day-create-modal .day-create-header {
+  background: rgba(27, 34, 56, 0.82);
+  backdrop-filter: blur(18px) saturate(1.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  border-bottom-color: rgba(255, 255, 255, 0.07);
+}
