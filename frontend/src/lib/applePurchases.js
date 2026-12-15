@@ -47,12 +47,44 @@ async function getPurchases(userId) {
   return purchases;
 }
 
-export async function getApplePackages(userId) {
-  const purchases = await getPurchases(userId);
-  const offerings = await purchases.getOfferings();
-  const packages = offerings.current?.availablePackages || [];
+function describeStoreError(error) {
+  const parts = [error?.message || String(error)];
+  if (error?.code !== undefined && error?.code !== null) parts.push(`Code ${error.code}`);
+  if (error?.underlyingErrorMessage) parts.push(error.underlyingErrorMessage);
+  return parts.join(' · ');
+}
 
-  return Object.fromEntries(
+const STORE_TIMEOUT_MS = 15000;
+
+// Ein haengender Aufruf meldet sonst weder Erfolg noch Fehler.
+function withTimeout(promise, step) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`Zeitüberschreitung bei: ${step}`)),
+      STORE_TIMEOUT_MS
+    );
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+export async function getApplePackages(userId) {
+  let purchases;
+  try {
+    purchases = await withTimeout(getPurchases(userId), 'Verbindung zu RevenueCat');
+  } catch (error) {
+    throw new Error(`App-Store-Abos konnten nicht geladen werden: ${describeStoreError(error)}`);
+  }
+  let offerings;
+  try {
+    offerings = await withTimeout(purchases.getOfferings(), 'Laden der Produkte');
+  } catch (error) {
+    throw new Error(`App-Store-Abos konnten nicht geladen werden: ${describeStoreError(error)}`);
+  }
+  const current = offerings?.current;
+  const packages = current?.availablePackages || [];
+
+  const result = Object.fromEntries(
     Object.entries(PRODUCT_IDS).flatMap(([plan, intervals]) =>
       Object.entries(intervals).map(([interval, productId]) => [
         `${plan}_${interval}`,
@@ -60,6 +92,16 @@ export async function getApplePackages(userId) {
       ])
     )
   );
+
+  // Sonst zeigt die Seite nur still „nicht verfügbar“ und niemand sieht, warum.
+  if (!Object.values(result).some(Boolean)) {
+    const received = packages.map((item) => item.product?.identifier).filter(Boolean);
+    throw new Error(
+      `App-Store-Abos konnten nicht geladen werden (Angebot: ${current?.identifier || 'keins'}, `
+      + `Produkte: ${received.length ? received.join(', ') : 'keine'}).`
+    );
+  }
+  return result;
 }
 
 export async function purchaseApplePackage(userId, aPackage) {
