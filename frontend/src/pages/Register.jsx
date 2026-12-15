@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
-import beeMark from '../assets/bee-mark.png';
 import { useAuthKeyboardDock } from '../hooks/useAuthKeyboardDock';
 import PeekingBuddies from '../components/PeekingBuddies';
 import { motion } from 'framer-motion';
@@ -190,9 +189,6 @@ export default function Register() {
 
   return (
     <div className="bq-auth-page">
-      <div className="bq-auth-bee" aria-hidden="true">
-        <img src={beeMark} className="bq-auth-bee-img" alt="" draggable="false" />
-      </div>
 
       {!(typeof window !== 'undefined' && window.electronApp) && (
         <Link to="/landing" className="bq-auth-back">
