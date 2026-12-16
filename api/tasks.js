@@ -59,6 +59,14 @@ async function ensureCompletedByColumns(pool) {
   return completedByAvailable;
 }
 
+// Name/Avatar der Person, die erledigt hat, direkt in Listen-Abfragen
+// mitliefern (sonst erscheint "Erledigt von" erst nach einem Extra-Request).
+function completedByNameSql(alias) {
+  return `(SELECT cbu.name FROM users cbu WHERE cbu.id = ${alias}.completed_by) AS completed_by_name,
+             (SELECT cbu.avatar_color FROM users cbu WHERE cbu.id = ${alias}.completed_by) AS completed_by_color,
+             (SELECT cbu.avatar_url FROM users cbu WHERE cbu.id = ${alias}.completed_by) AS completed_by_avatar_url,`;
+}
+
 // ─── Gruppen-Berechtigung pruefen ──────────────────────────────────────────
 // Liefert {allowed, reason, message}. Greift fuer Gruppen-Tasks:
 //   * Owner/Admin der Gruppe → immer erlaubt
@@ -822,6 +830,7 @@ module.exports = async function handler(req, res) {
 
   // Einmalig Base64-Avatare in den Storage verschieben (spart massiv Egress).
   if (req.method === 'GET') await ensureAvatarsInStorage(pool);
+  const cbOn = req.method === 'GET' ? await ensureCompletedByColumns(pool) : false;
 
   // GET /api/tasks/range?start=...&end=...
   if (segments[0] === 'range' && req.method === 'GET') {
@@ -845,6 +854,7 @@ module.exports = async function handler(req, res) {
             `SELECT t.*, c.name as category_name, c.color as category_color, c.icon as category_icon,
                u.name as creator_name, u.avatar_color as creator_color, u.avatar_url as creator_avatar_url,
                editor.name as last_editor_name, editor.avatar_color as last_editor_color, editor.avatar_url as last_editor_avatar_url,
+               ${cbOn ? completedByNameSql('t') : ''}
                CASE WHEN t.user_id = $1 THEN true ELSE false END as is_owner,
                CASE
                  WHEN t.user_id = $1 THEN true
@@ -955,6 +965,7 @@ module.exports = async function handler(req, res) {
             `SELECT t.*, c.name as category_name, c.color as category_color, c.icon as category_icon,
                u.name as creator_name, u.avatar_color as creator_color, u.avatar_url as creator_avatar_url,
                editor.name as last_editor_name, editor.avatar_color as last_editor_color, editor.avatar_url as last_editor_avatar_url,
+               ${cbOn ? completedByNameSql('t') : ''}
                CASE WHEN t.user_id = $1 THEN true ELSE false END as is_owner,
                CASE
                  WHEN t.user_id = $1 THEN true
@@ -2072,6 +2083,7 @@ module.exports = async function handler(req, res) {
                  t.priority, t.completed, t.type, t.sort_order, t.created_at, t.updated_at, t.visibility,
                  t.recurrence_rule, t.recurrence_parent_id, t.enable_group_rsvp,
                  t.teams_join_url, t.teams_meeting_id,
+                 ${cbOn ? 't.completed_by, t.completed_at,' : ''}
                       t.category_id,
                       CASE WHEN t.user_id = $1 THEN true ELSE false END AS is_owner,
                       CASE
@@ -2126,6 +2138,7 @@ module.exports = async function handler(req, res) {
                     rt.priority, rt.completed, rt.type, rt.sort_order, rt.created_at, rt.updated_at, rt.visibility,
                     rt.recurrence_rule, rt.recurrence_parent_id, rt.enable_group_rsvp,
                     rt.teams_join_url, rt.teams_meeting_id,
+                    ${cbOn ? `rt.completed_by, rt.completed_at, ${completedByNameSql('rt')}` : ''}
                     rt.category_id,
                     c.name as category_name,
                     c.color as category_color,
@@ -2222,6 +2235,7 @@ module.exports = async function handler(req, res) {
                  t.priority, t.completed, t.type, t.sort_order, t.created_at, t.updated_at,
                  t.recurrence_rule, t.recurrence_parent_id, t.enable_group_rsvp,
                  t.teams_join_url, t.teams_meeting_id,
+                 ${cbOn ? 't.completed_by, t.completed_at,' : ''}
                       t.category_id
                FROM uniq_ids ids
                JOIN tasks t ON t.id = ids.id
@@ -2238,6 +2252,7 @@ module.exports = async function handler(req, res) {
                     rt.priority, rt.completed, rt.type, rt.sort_order, rt.created_at, rt.updated_at,
                     rt.recurrence_rule, rt.recurrence_parent_id, rt.enable_group_rsvp,
                     rt.teams_join_url, rt.teams_meeting_id,
+                    ${cbOn ? `rt.completed_by, rt.completed_at, ${completedByNameSql('rt')}` : ''}
                     rt.category_id,
                     c.name as category_name,
                     c.color as category_color,
@@ -2531,6 +2546,7 @@ module.exports = async function handler(req, res) {
                ELSE u.avatar_url
              END as creator_avatar_url,
              editor.name as last_editor_name,
+             ${cbOn ? completedByNameSql('t') : ''}
              CASE WHEN t.user_id = $1 THEN true ELSE false END as is_owner,
              COALESCE(tp.can_edit, false) as can_edit,
              EXISTS (
