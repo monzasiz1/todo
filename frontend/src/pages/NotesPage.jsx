@@ -13,6 +13,16 @@ import { looksLikeHtml, toDisplayHtml, sanitizeHtml, shortenUrlLabel } from '../
 import '../styles/notes.css';
 import BeeAvatar from '../components/BeeAvatar';
 
+// Profilbild mit Fallback: kaputte URL -> Biene statt Bild-Symbol.
+function NsiAvatar({ src }) {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => { setBroken(false); }, [src]);
+  if (src && !broken) {
+    return <img src={src} alt="" className="nsi-avatar" onError={() => setBroken(true)} />;
+  }
+  return <span className="nsi-avatar nsi-avatar--initial"><BeeAvatar /></span>;
+}
+
 // Kurzes Datum fuer die Karten-Fusszeile: "Heute, 14:05", "Gestern", "12. Dez."
 function formatNoteDate(value) {
   const d = new Date(value);
@@ -795,11 +805,7 @@ function StickyNoteImpl({ note, onUpdate, onDelete, onComplete, onPositionChange
           const initial = (ownerName[0] || '?').toUpperCase();
           return (
             <div className="note-share-indicator note-share-indicator--from" title={`Geteilt von ${ownerName}`} onPointerDown={(e) => e.stopPropagation()}>
-              {note?.owner_avatar_url ? (
-                <img src={note.owner_avatar_url} alt="" className="nsi-avatar" />
-              ) : (
-                <span className="nsi-avatar nsi-avatar--initial"><BeeAvatar /></span>
-              )}
+              <NsiAvatar src={note?.owner_avatar_url} />
             </div>
           );
         }
@@ -809,12 +815,7 @@ function StickyNoteImpl({ note, onUpdate, onDelete, onComplete, onPositionChange
         return (
           <div className="note-share-indicator note-share-indicator--to" title={tooltip} onPointerDown={(e) => e.stopPropagation()}>
             {visible.map((s, i) => {
-              const init = (s?.name?.[0] || '?').toUpperCase();
-              return s?.avatar_url ? (
-                <img key={s.user_id || i} src={s.avatar_url} alt="" className="nsi-avatar" />
-              ) : (
-                <span key={s.user_id || i} className="nsi-avatar nsi-avatar--initial"><BeeAvatar /></span>
-              );
+              return <NsiAvatar key={s?.user_id || i} src={s?.avatar_url} />;
             })}
             {overflow > 0 && (
               <span className="nsi-avatar nsi-avatar--overflow">+{overflow}</span>

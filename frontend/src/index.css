@@ -36752,3 +36752,26 @@ html[data-theme="dark"] .manual-task-modal-wrap .manual-task-form-panel.manual-t
 html[data-theme="dark"] .qas-sheet .manual-task-form-panel.manual-task-form-panel {
   background: transparent;
 }
+
+/* Handy/Tablet (Dark Mode): Tages-Erstellen + "Manuell erstellen" bekommen
+   denselben Blau-Verlauf wie am Desktop. Die Mobile-Regel setzt sonst mit
+   !important eine flache Flaeche. */
+html[data-theme="dark"] .day-create-modal.day-create-fullscreen.day-create-fullscreen {
+  background:
+    radial-gradient(120% 60% at 0% 0%, rgba(0, 122, 255, 0.12), transparent 60%),
+    radial-gradient(100% 50% at 100% 100%, rgba(124, 92, 255, 0.10), transparent 60%),
+    linear-gradient(165deg, #1b2238 0%, #141a2c 55%, #10152a 100%) !important;
+  background-attachment: local, local, local !important;
+}
+html[data-theme="dark"] .day-create-modal.day-create-fullscreen .day-create-form-section,
+html[data-theme="dark"] .day-create-modal.day-create-fullscreen .manual-task-form-panel.manual-task-form-panel {
+  background: transparent;
+}
+@media (max-width: 1024px) {
+  html[data-theme="dark"] .modal-overlay > .manual-task-modal-wrap.manual-task-modal-wrap {
+    background:
+      radial-gradient(120% 60% at 0% 0%, rgba(0, 122, 255, 0.12), transparent 60%),
+      radial-gradient(100% 50% at 100% 100%, rgba(124, 92, 255, 0.10), transparent 60%),
+      linear-gradient(165deg, #1b2238 0%, #141a2c 55%, #10152a 100%) !important;
+  }
+}
