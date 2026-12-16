@@ -837,6 +837,22 @@ async function broadcastTaskAudience(recipientIds, change) {
   }));
 }
 
+// Dashboard-Caches ALLER Nutzer leeren, die die Aufgabe sehen (Besitzer,
+// Gruppenmitglieder, Freigaben) – nicht nur den des Handelnden. Sonst sieht
+// z. B. der Ersteller eine von einem Mitglied geloeschte Aufgabe noch bis zu
+// 2 Minuten (Cache-TTL), auch nach F5.
+async function invalidateTaskAudienceCache(audienceIds, actorId, event) {
+  const ids = new Set([String(actorId), ...(audienceIds || []).map(String)]);
+  await Promise.all(
+    Array.from(ids).map((id) => cacheManager.invalidateByEvent(id, event).catch(() => {}))
+  );
+}
+
+async function invalidateCacheForTask(pool, taskId, ownerId, actorId, event) {
+  const audience = await collectTaskAudience(pool, taskId, ownerId).catch(() => []);
+  await invalidateTaskAudienceCache(audience, actorId, event);
+}
+
 async function notifyRecurringOccurrenceDeleted(pool, parentId, ownerId) {
   const recipientIds = await collectTaskAudience(pool, parentId, ownerId);
   await broadcastTaskAudience(recipientIds, 'recurrence_occurrence_deleted');
@@ -1341,7 +1357,7 @@ module.exports = async function handler(req, res) {
       // Virtual recurrence: the next occurrence is always shown automatically
       // via virtual expansion — no chain-creation needed for recurring tasks.
       // We only cache-invalidate so the dashboard refreshes.
-      await cacheManager.invalidateByEvent(String(user.id), 'task_updated');
+      await invalidateCacheForTask(pool, taskId, toggled.user_id, user.id, 'task_updated');
 
       // ── „Papa hat ‚Einkaufen' erledigt" ──────────────────────────────────
       // Wenn eine geteilte oder Gruppen-Aufgabe abgehakt wird, bekommen die
@@ -1743,8 +1759,7 @@ module.exports = async function handler(req, res) {
       });
       
       // 🚀 Invalidate caches after update so calendar/dashboard refresh
-      console.log(`[API Update] Invalidating cache for user ${user.id} after updating task ${taskId}`);
-      await cacheManager.invalidateByEvent(String(user.id), 'task_updated');
+      await invalidateCacheForTask(pool, taskId, updatedTask.user_id, user.id, 'task_updated');
       
       return res.json({ task: normalizeTaskRow(updatedTask) });
     } catch (err) {
@@ -2002,6 +2017,7 @@ module.exports = async function handler(req, res) {
         }
       }
 
+      let deleteAudience = [];
       if (action === 'full') {
         const recurrenceParentId = Number(ownerCheck.rows[0].recurrence_parent_id);
         if (Number.isSafeInteger(recurrenceParentId) && recurrenceParentId > 0) {
@@ -2016,6 +2032,9 @@ module.exports = async function handler(req, res) {
           await notifyRecurringOccurrenceDeleted(pool, recurrenceParentId, ownerCheck.rows[0].user_id);
           return res.json({ success: true, action, recurrence_exception: true });
         }
+        // Empfaenger VOR dem Loeschen sammeln: group_tasks/task_permissions
+        // verschwinden per Cascade mit der Aufgabe.
+        deleteAudience = await collectTaskAudience(pool, taskId, ownerCheck.rows[0].user_id).catch(() => []);
         // Cascade entfernt group_tasks, task_permissions, task_dismissals etc.
         await pool.query('DELETE FROM tasks WHERE id = $1 OR recurrence_parent_id = $1', [taskId]);
       } else {
@@ -2031,7 +2050,7 @@ module.exports = async function handler(req, res) {
         );
       }
 
-      await cacheManager.invalidateByEvent(String(user.id), 'task_deleted');
+      await invalidateTaskAudienceCache(deleteAudience, user.id, 'task_deleted');
       return res.json({ success: true, action });
     } catch (err) {
       console.error('Delete error:', err);
@@ -2136,7 +2155,14 @@ module.exports = async function handler(req, res) {
       const dashboardOrderBy = buildDashboardOrderByClause();
 
       // 🚀 CACHE: Check dashboard cache first
-      if (lite) {
+      // ?fresh=1 (nach einem Realtime-Ping): alle Dashboard-Caches dieses
+      // Nutzers verwerfen, damit auch Folgeabfragen mit anderen Parametern
+      // den neuen Stand sehen.
+      const bypassCache = String(req.query?.fresh || '') === '1';
+      if (lite && bypassCache) {
+        await cacheManager.invalidateByEvent(String(user.id), 'realtime_refresh').catch(() => {});
+      }
+      if (lite && !bypassCache) {
         const cacheKey = buildDashboardCacheKey(user.id, completedFilter, limit, horizonDays, completedLookbackDays);
         const cached = await cacheManager.get(cacheKey);
         if (cached) {
@@ -3021,7 +3047,7 @@ module.exports = async function handler(req, res) {
       });
 
       // 🚀 STUFE 3: Event-driven invalidation (instead of pattern-based)
-  await cacheManager.invalidateByEvent(String(user.id), 'task_created');
+      await invalidateCacheForTask(pool, firstTask.id, user.id, user.id, 'task_created');
 
       return res.status(201).json({
         task: decoratedTask,

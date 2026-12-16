@@ -235,7 +235,9 @@ export function useRealtime({ userId, enabled = true } = {}) {
       const refetchTasks = debounce(async () => {
         try {
           const { useTaskStore } = await import('../store/taskStore');
-          await useTaskStore.getState().fetchTasks({ lite: 'true' }, { force: true });
+          // fresh: der Ping bedeutet "deine Daten haben sich geaendert" ->
+          // den 2-Minuten-Zwischenspeicher des Servers umgehen.
+          await useTaskStore.getState().fetchTasks({ lite: 'true' }, { force: true, fresh: true });
           window.dispatchEvent(new Event('beequ:tasks-changed'));
         } catch { /* ignore */ }
       }, 250);

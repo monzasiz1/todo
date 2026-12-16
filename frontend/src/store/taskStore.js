@@ -307,6 +307,9 @@ export const useTaskStore = create((set, get) => ({
       const useDashboardEndpoint = params?.lite === 'true' || params?.lite === true;
       const requestParams = { ...params };
       delete requestParams.dashboard;
+      // fresh: Server-Zwischenspeicher umgehen (z. B. nach einem Realtime-Ping,
+      // wenn ein anderes Mitglied etwas geaendert hat). Nicht Teil von fetchKey.
+      if (options?.fresh === true) requestParams.fresh = '1';
       const data = useDashboardEndpoint ? await api.getDashboardTasks(requestParams) : await api.getTasks(requestParams);
       // Optimistisch geloeschte Tasks aus dem Server-Response herausfiltern,
       // damit ein paralleler Refetch keine bereits entfernte Task wieder einblendet.
