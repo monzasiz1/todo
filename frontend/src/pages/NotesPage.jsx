@@ -1513,6 +1513,32 @@ export default function NotesPage() {
     setConnectSourceId(null);
   }, [connectMode, connectSourceId, addConnection]);
 
+  // Klick/Tipp auf freie Board-Flaeche waehlt Notizen ab (Aktionsleiste
+  // verschwindet). Laeuft ueber document, weil das Board-Pan den Pointer
+  // kapert und der onClick des Boards dann nie die freie Flaeche sieht.
+  useEffect(() => {
+    if (selectedNoteIds.length === 0) return undefined;
+    const onDown = (e) => {
+      const t = e.target;
+      if (!t || !t.closest) return;
+      if (!t.closest('.notes-viewport')) return;
+      if (t.closest('.sticky-note, .connection-hitbox, .connection-delete-btn, .board-controls, .notes-board-header, button, input, textarea, select, a')) return;
+      setSelectedNoteIds([]);
+    };
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      const tag = (e.target && e.target.tagName) || '';
+      if (/INPUT|TEXTAREA|SELECT/.test(tag) || e.target?.isContentEditable) return;
+      setSelectedNoteIds([]);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [selectedNoteIds.length]);
+
   const handleToggleConnectMode = useCallback(() => {
     setConnectMode((prev) => {
       if (prev) setConnectSourceId(null);
