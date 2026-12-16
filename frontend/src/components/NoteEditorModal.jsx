@@ -989,6 +989,20 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
     const chip = t && t.closest && t.closest('.note-link');
     if (chip) {
       e.preventDefault();
+      // X im Chip: Link aus der Notiz entfernen.
+      if (t.closest('.note-link-remove')) {
+        if (readOnly) return;
+        const el = editorRef.current;
+        const r = document.createRange();
+        r.setStartBefore(chip);
+        r.collapse(true);
+        chip.remove();
+        if (el) el.focus({ preventScroll: true });
+        const sel = window.getSelection && window.getSelection();
+        if (sel) { sel.removeAllRanges(); sel.addRange(r); }
+        onEditorInput();
+        return;
+      }
       const href = chip.querySelector('a[href]') ? chip.querySelector('a[href]').getAttribute('href') : null;
       if (t.closest('.note-link-copy')) {
         const copyEl = chip.querySelector('.note-link-copy');

@@ -719,8 +719,8 @@ html[data-theme="dark"] .nem-ai-suggest-head { color: #a99cff; }
   text-decoration: line-through;
   opacity: 0.55;
 }
-.nem-editor .ne-check span,
-.note-html .ne-check span { flex: 1 1 auto; }
+.nem-editor .ne-check > span:not(.note-link),
+.note-html .ne-check > span:not(.note-link) { flex: 1 1 auto; min-width: 0; }
 
 /* Tables */
 .nem-editor .ne-table,

@@ -113,7 +113,7 @@ export function undecorateLinks(html) {
   if (!html || typeof document === 'undefined' || html.indexOf('note-link') === -1) return html;
   const tmp = document.createElement('div');
   tmp.innerHTML = html;
-  tmp.querySelectorAll('.note-link-copy').forEach((el) => el.remove());
+  tmp.querySelectorAll('.note-link-copy, .note-link-remove').forEach((el) => el.remove());
   tmp.querySelectorAll('a.note-link-open, a.note-link').forEach((a) => {
     const href = a.getAttribute('href') || '';
     a.removeAttribute('class');
@@ -156,6 +156,14 @@ function buildChipEl(fullUrl, label, forEditor) {
   copy.setAttribute('data-url', fullUrl);
   wrap.appendChild(a);
   wrap.appendChild(copy);
+  if (forEditor) {
+    const rm = document.createElement('span');
+    rm.className = 'note-link-remove';
+    rm.setAttribute('role', 'button');
+    rm.setAttribute('aria-label', 'Link entfernen');
+    rm.setAttribute('title', 'Link entfernen');
+    wrap.appendChild(rm);
+  }
   return wrap;
 }
 
@@ -272,11 +280,36 @@ export function mdToHtml(md) {
   return out.join('');
 }
 
+// Checklisten-Zeilen, deren Kästchen gelöscht wurde, in normale Zeilen
+// zurückverwandeln. Sonst bleibt ein Flex-Container übrig, der Inhalte (z. B.
+// Link-Chips) auf volle Breite zieht.
+export function repairChecklists(html) {
+  if (!html || typeof document === 'undefined' || html.indexOf('ne-check') === -1) return html;
+  const tmp = document.createElement('div');
+  tmp.innerHTML = html;
+  let changed = false;
+  tmp.querySelectorAll('.ne-check').forEach((item) => {
+    if (item.querySelector(':scope > input[type="checkbox"]')) return;
+    changed = true;
+    const line = document.createElement('div');
+    Array.from(item.childNodes).forEach((child) => {
+      if (child.nodeType === 1 && child.tagName === 'SPAN' && !child.className) {
+        while (child.firstChild) line.appendChild(child.firstChild);
+      } else {
+        line.appendChild(child);
+      }
+    });
+    if (!line.textContent.trim() && !line.querySelector('a, img, br')) line.appendChild(document.createElement('br'));
+    item.replaceWith(line);
+  });
+  return changed ? tmp.innerHTML : html;
+}
+
 // Display-HTML: erkennt md/html und liefert immer sauberes HTML.
 export function toDisplayHtml(content) {
   if (!content) return '';
   const html = looksLikeHtml(content) ? content : mdToHtml(content);
-  return decorateLinks(sanitizeHtml(html));
+  return decorateLinks(repairChecklists(sanitizeHtml(html)));
 }
 
 // Wie toDisplayHtml, aber OHNE Link-Chips. Für den contentEditable-Editor —
@@ -287,7 +320,7 @@ export function toEditorHtml(content) {
   const html = looksLikeHtml(content) ? content : mdToHtml(content);
   // Editor zeigt dieselben kompakten Chips wie die Anzeige, aber als atomare
   // contenteditable=false-Bausteine (Bearbeiten drumherum bleibt normal).
-  return decorateLinks(sanitizeHtml(html), true);
+  return decorateLinks(repairChecklists(sanitizeHtml(html)), true);
 }
 
 // Plaintext-Extraktion für Suche / Titel-Fallback / AI.
