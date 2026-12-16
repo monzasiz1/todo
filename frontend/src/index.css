@@ -37299,3 +37299,59 @@ html[data-theme="dark"] .group-detail-shell.group-detail-shell {
 @media (max-width: 640px) {
   .group-entry-modal .manual-task-modal-header { padding: 14px 16px; }
 }
+
+/* ════════════════════════════════════════════════════════════════════
+   HOME — Aufgaben/Termine ohne Abschnitts-Hintergrund (wie Gruppen-Detail):
+   die Karten stehen direkt auf dem Seitenhintergrund.
+   ════════════════════════════════════════════════════════════════════ */
+.dashboard-page .dash-section.dash-section,
+html[data-theme="dark"] .dashboard-page .dash-section.dash-section {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+  margin-bottom: 14px;
+}
+.dashboard-page .dash-section.dash-section .dash-section-header,
+html[data-theme="dark"] .dashboard-page .dash-section.dash-section[data-section="today"] .dash-section-header,
+.dashboard-page .dash-section.dash-section[data-section="today"] .dash-section-header {
+  padding: 10px 12px;
+  margin-bottom: 6px;
+  background: transparent;
+}
+.dashboard-page .dash-section.dash-section .dash-section-header:hover,
+.dashboard-page .dash-section.dash-section .dash-section-header:has(.dash-section-chevron.open) {
+  background: color-mix(in srgb, var(--card-solid) 55%, transparent);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.dashboard-page .dash-section.dash-section .dash-section-list {
+  padding: 0 0 4px;
+  gap: 8px;
+}
+
+/* Handy/Tablet: Karten wieder mit Rundung und seitlichem Abstand statt
+   randlos (der Abschnitt hat keinen eigenen Rahmen mehr). */
+@media (max-width: 768px) {
+  .dashboard-page > .dash-section.dash-section {
+    padding-left: 16px;
+    padding-right: 16px;
+    margin-bottom: 12px;
+  }
+  .dashboard-page .dash-section.dash-section .dash-section-header {
+    padding: 10px 10px;
+  }
+  .dashboard-page .dash-section.dash-section .dash-section-list .task-card {
+    border-radius: var(--radius-md);
+    border-left-style: solid;
+    border-right-style: solid;
+    border-left-width: 1px;
+    border-right-width: 1px;
+  }
+  /* Farbe mit gleicher Spezifitaet wie die alte Randlos-Regel (spaeter = gewinnt);
+     das Dark-Theme (border-color, hoehere Spezifitaet) faerbt weiterhin alle Seiten. */
+  .dashboard-page .dash-section-list .task-card {
+    border-left-color: var(--border);
+    border-right-color: var(--border);
+  }
+}
