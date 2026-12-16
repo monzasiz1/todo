@@ -8,6 +8,7 @@ import { de } from 'date-fns/locale';
 import { Lock } from 'lucide-react';
 import { usePlan } from '../hooks/usePlan';
 import UpgradeModal from './UpgradeModal';
+import AttachmentViewer from './AttachmentViewer';
 
 const FILE_ICONS = {
   'image/': Image,
@@ -41,6 +42,8 @@ export default function TaskAttachments({ taskId, canEdit = true, compact = fals
   // einmal die Liste mit frischen URLs neu holen, danach Icon statt kaputtem Bild.
   const [brokenThumbs, setBrokenThumbs] = useState(() => new Set());
   const thumbRetried = useRef(new Set());
+  const loadedAt = useRef(0);
+  const [viewer, setViewer] = useState(null); // { images, startIndex }
 
   const handleThumbError = (attId) => {
     if (!thumbRetried.current.has(attId)) {
@@ -58,7 +61,10 @@ export default function TaskAttachments({ taskId, canEdit = true, compact = fals
   const loadAttachments = async () => {
     try {
       const data = await api.getAttachments(taskId);
-      setAttachments(data.attachments || []);
+      const list = data.attachments || [];
+      setAttachments(list);
+      loadedAt.current = Date.now();
+      return list;
     } catch {
       // Table might not exist yet
     } finally {
@@ -103,9 +109,38 @@ export default function TaskAttachments({ taskId, canEdit = true, compact = fals
     }
   };
 
-  const handleOpen = (attachment) => {
-    const url = api.getAttachmentUrl(taskId, attachment.id, attachment.download_url);
-    window.open(url, '_blank');
+  // Download-Links sind 15 Min gültig → ab 10 Min frische Liste holen
+  const isStale = () => Date.now() - loadedAt.current > 10 * 60 * 1000;
+  const urlOf = (att) => api.getAttachmentUrl(taskId, att.id, att.download_url);
+
+  const openImage = (list, attId) => {
+    const images = list
+      .filter((a) => a.file_type?.startsWith('image/'))
+      .map((a) => ({ id: a.id, file_name: a.file_name, file_size: a.file_size, url: urlOf(a) }));
+    const startIndex = Math.max(0, images.findIndex((i) => i.id === attId));
+    if (images.length) setViewer({ images, startIndex });
+  };
+
+  const handleOpen = async (attachment) => {
+    const isImg = attachment.file_type?.startsWith('image/');
+    if (isImg) {
+      // Bilder: In-App-Ansicht, vorher ggf. frische Links
+      const list = isStale() ? (await loadAttachments()) || attachments : attachments;
+      openImage(list, attachment.id);
+      return;
+    }
+    // PDFs & andere Dateien: neuer Tab / Download. Synchron öffnen
+    // (Popup-Blocker); ist die Liste alt, zuerst ein leeres Fenster
+    // reservieren und nach dem Nachladen die frische URL setzen.
+    if (!isStale()) {
+      window.open(urlOf(attachment), '_blank');
+      return;
+    }
+    const win = window.open('', '_blank');
+    const list = await loadAttachments();
+    const fresh = list?.find((a) => a.id === attachment.id) || attachment;
+    if (win) win.location.href = urlOf(fresh);
+    else window.open(urlOf(fresh), '_blank');
   };
 
   // Compact mode: just show count + paperclip icon (for TaskCard)
@@ -201,6 +236,17 @@ export default function TaskAttachments({ taskId, canEdit = true, compact = fals
           </button>
         )
       )}
+
+      <AnimatePresence>
+        {viewer && (
+          <AttachmentViewer
+            images={viewer.images}
+            startIndex={viewer.startIndex}
+            formatSize={formatSize}
+            onClose={() => setViewer(null)}
+          />
+        )}
+      </AnimatePresence>
 
       {showUpgrade && (
         <UpgradeModal feature="attachments" onClose={() => setShowUpgrade(false)} />
