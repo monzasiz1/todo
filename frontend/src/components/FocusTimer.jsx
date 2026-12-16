@@ -352,10 +352,17 @@ export default function FocusTimer() {
 
   return (
     <>
-      <button
-        type="button"
-        className={`focus-timer-card${isRunning ? ' is-running' : ''}${isPaused ? ' is-paused' : ''}${showFinishOverlay ? ' is-finished' : ''}`}
+      <div
+        role="button"
+        tabIndex={0}
+        className={`focus-timer-card${isIdle ? ' is-idle' : ''}${isRunning ? ' is-running' : ''}${isPaused ? ' is-paused' : ''}${showFinishOverlay ? ' is-finished' : ''}`}
         onClick={() => (isIdle ? setOpen(true) : null)}
+        onKeyDown={(e) => {
+          if (isIdle && (e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+            e.preventDefault();
+            setOpen(true);
+          }
+        }}
         aria-label="Fokus-Timer"
       >
         <span className="focus-timer-card-glow" aria-hidden="true" />
@@ -392,11 +399,29 @@ export default function FocusTimer() {
           </div>
         </div>
         <div className="focus-timer-body">
+          <em className="focus-timer-eyebrow">
+            {isIdle ? 'Deep Work' : isRunning ? 'Fokus läuft' : 'Pausiert'}
+          </em>
           <strong>Fokus-Timer{state?.label ? ` · ${state.label}` : ''}</strong>
-          {isIdle    && <span>Klick zum Starten · 5–45 min</span>}
-          {isRunning && <span>Läuft — bleib dran 💪</span>}
-          {isPaused  && <span>Pausiert</span>}
+          {isIdle    && <span>Schnellstart wählen oder tippen für mehr Optionen</span>}
+          {isRunning && <span>Bleib dran – Push, sobald die Zeit um ist</span>}
+          {isPaused  && <span>Tippe auf Weiter, wenn du bereit bist</span>}
         </div>
+        {isIdle && (
+          <div className="focus-timer-quick" onClick={(e) => e.stopPropagation()}>
+            {[15, 25, 45].map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={`focus-timer-quick-btn${m === 25 ? ' is-primary' : ''}`}
+                onClick={() => startTimer(m)}
+                aria-label={`${m} Minuten Fokus starten`}
+              >
+                {m}<span>min</span>
+              </button>
+            ))}
+          </div>
+        )}
         {!isIdle && (
           <div className="focus-timer-actions" onClick={(e) => e.stopPropagation()}>
             {isRunning && (
@@ -414,7 +439,7 @@ export default function FocusTimer() {
             </button>
           </div>
         )}
-      </button>
+      </div>
 
       {/* Picker-Modal */}
       <AnimatePresence>
