@@ -88,6 +88,51 @@ export function expandSelectionOverAtoms(root) {
   return true;
 }
 
+// (1b) Rücktaste/Entf direkt neben einem Link-Chip: Chip als Ganzes löschen.
+// Chrome macht das meist selbst, iOS-Safari dagegen oft gar nichts.
+const isBlank = (n) => n && n.nodeType === 3 && !n.nodeValue.replace(/[\u200B\uFEFF]/g, '');
+const isAtom = (n) => n && n.nodeType === 1 && n.getAttribute('contenteditable') === 'false';
+
+function atomBesideCaret(root, backward) {
+  const s = selectionIn(root);
+  if (!s || !s.sel.isCollapsed) return null;
+  const node = s.range.startContainer;
+  const offset = s.range.startOffset;
+  const inside = outermostAtom(node, root);
+  if (inside) return inside;
+  if (node.nodeType === 3) {
+    const before = node.nodeValue.slice(0, offset).replace(/[\u200B\uFEFF]/g, '');
+    const after = node.nodeValue.slice(offset).replace(/[\u200B\uFEFF]/g, '');
+    if (backward ? before : after) return null;
+    let sib = backward ? node.previousSibling : node.nextSibling;
+    while (isBlank(sib)) sib = backward ? sib.previousSibling : sib.nextSibling;
+    return isAtom(sib) ? sib : null;
+  }
+  let sib = backward ? node.childNodes[offset - 1] : node.childNodes[offset];
+  while (isBlank(sib)) sib = backward ? sib.previousSibling : sib.nextSibling;
+  return isAtom(sib) ? sib : null;
+}
+
+export function deleteAtomBesideCaret(root, backward = true) {
+  const atom = atomBesideCaret(root, backward);
+  if (!atom || !root.contains(atom)) return false;
+  const r = document.createRange();
+  const parent = atom.parentNode;
+  r.setStartBefore(atom);
+  r.collapse(true);
+  atom.remove();
+  // Leere Zeile braucht ein <br>, sonst laesst sie sich nicht mehr anklicken.
+  if (parent !== root && !parent.textContent && !parent.querySelector('*')) {
+    parent.appendChild(document.createElement('br'));
+    r.setStart(parent, 0);
+    r.collapse(true);
+  }
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(r);
+  return true;
+}
+
 // (2a) Enter in einem Checklisten-Punkt.
 export function handleChecklistEnter(root) {
   const s = selectionIn(root);
@@ -232,7 +277,9 @@ export function attachEditorKeys(root, { onChange, isComposing, isReadOnly } = {
 
     let handled = false;
     if (type === 'insertParagraph') handled = handleChecklistEnter(root);
-    else if (type === 'deleteContentBackward') handled = handleChecklistBackspace(root);
+    else if (type === 'deleteContentBackward') {
+      handled = deleteAtomBesideCaret(root, true) || handleChecklistBackspace(root);
+    } else if (type === 'deleteContentForward') handled = deleteAtomBesideCaret(root, false);
     else if (type === 'insertText' && e.data === ' ') handled = applyMarkdownShortcut(root);
     if (handled) {
       e.preventDefault();

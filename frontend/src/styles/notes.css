@@ -2714,7 +2714,7 @@ html[data-theme="dark"] .note-share-requests-modal {
   text-decoration: line-through;
   opacity: 0.55;
 }
-.note-display .note-html .ne-check span { flex: 1 1 auto; }
+.note-display .note-html .ne-check > span:not(.note-link) { flex: 1 1 auto; min-width: 0; }
 
 /* ════════════════════════════════════════════════════════════════
    WYSIWYG-Notes (HTML-Content vom contentEditable-Editor)
@@ -2808,7 +2808,7 @@ html[data-theme="dark"] .note-share-requests-modal {
   text-decoration: line-through;
   opacity: 0.55;
 }
-.note-display .note-html .ne-check span { flex: 1 1 auto; }
+.note-display .note-html .ne-check > span:not(.note-link) { flex: 1 1 auto; min-width: 0; }
 
 /* ────────────────────────────────────────────────────────────
  * Share-Indikator (klein, in der Note-Ecke, ohne Content zu
@@ -3528,4 +3528,37 @@ html[data-theme="dark"] .notes-board .linked-task-item .task-date {
 }
 .notes-connections-overlay .connection-delete-btn:hover circle:not(.connection-delete-hit) {
   fill: #e0352b;
+}
+
+/* Link-Chips nie strecken (auch nicht in Flex-Zeilen wie Checklisten) */
+.note-link { flex: 0 1 auto; width: auto; }
+.note-link span { flex: none; }
+.note-link .note-link-label { flex: 0 1 auto; min-width: 0; }
+
+/* Link im Editor entfernen: kleines X im Chip */
+.note-link-remove {
+  flex: none;
+  width: 20px;
+  height: 19px;
+  margin-left: 1px;
+  border-radius: 5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: color-mix(in srgb, var(--text, #888) 70%, transparent);
+}
+.note-link-remove::before {
+  content: '';
+  width: 11px; height: 11px;
+  background: currentColor;
+  -webkit-mask: var(--note-x-icon) center / 11px no-repeat;
+  mask: var(--note-x-icon) center / 11px no-repeat;
+}
+.note-link-remove:hover {
+  color: #FF3B30;
+  background: rgba(255, 59, 48, 0.14);
+}
+:root {
+  --note-x-icon: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2024%2024'%20fill='none'%20stroke='black'%20stroke-width='3'%20stroke-linecap='round'%3E%3Cline%20x1='6'%20y1='6'%20x2='18'%20y2='18'/%3E%3Cline%20x1='18'%20y1='6'%20x2='6'%20y2='18'/%3E%3C/svg%3E");
 }
