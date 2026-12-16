@@ -3206,3 +3206,307 @@ html[data-theme="dark"] .notes-empty-chips svg { color: #6cb4ff; }
 @media (prefers-reduced-motion: reduce) {
   .notes-empty-icon { animation: none; }
 }
+
+/* ════════════════════════════════════════════════════════════════════
+   NOTES PRO — moderne Karten statt Pastell-Haftnotizen.
+   Die Notizfarbe ist nur noch Akzent (--note-accent, aus NotesPage):
+   farbige Kante oben, leichter Farbschimmer, Tags/Checkboxen/Fortschritt.
+   Steht am Dateiende und gewinnt per Kaskade + Spezifitaet.
+════════════════════════════════════════════════════════════════════ */
+.notes-board .sticky-note {
+  --note-accent: #3B82F6;
+  --ink: #1f2937;
+  --ink-soft: #64748b;
+  padding: 16px 14px 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: #ffffff;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--note-accent) 10%, #ffffff) 0%,
+    #ffffff 62%);
+  box-shadow:
+    inset 0 3px 0 var(--note-accent),
+    0 1px 2px rgba(15, 23, 42, 0.06),
+    0 10px 24px -12px rgba(15, 23, 42, 0.22);
+  color: var(--ink);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+html[data-theme="dark"] .notes-board .sticky-note {
+  --ink: #e7ecf5;
+  --ink-soft: #94a3b8;
+  border-color: rgba(255, 255, 255, 0.07);
+  background: #151c2b;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--note-accent) 16%, #151c2b) 0%,
+    #131a28 70%);
+  box-shadow:
+    inset 0 3px 0 var(--note-accent),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.02),
+    0 14px 30px -16px rgba(0, 0, 0, 0.85);
+}
+
+/* Hover: sanft anheben statt Papier-Kippen */
+@media (hover: hover) and (pointer: fine) {
+  .notes-board .sticky-note:hover {
+    transform: translateZ(0) translateY(-2px);
+    border-color: color-mix(in srgb, var(--note-accent) 35%, transparent);
+    box-shadow:
+      inset 0 3px 0 var(--note-accent),
+      0 2px 4px rgba(15, 23, 42, 0.06),
+      0 18px 34px -14px rgba(15, 23, 42, 0.3);
+  }
+  html[data-theme="dark"] .notes-board .sticky-note:hover {
+    box-shadow:
+      inset 0 3px 0 var(--note-accent),
+      0 22px 40px -16px rgba(0, 0, 0, 0.9);
+  }
+}
+.notes-board .sticky-note.selected {
+  outline: 2px solid color-mix(in srgb, var(--note-accent) 70%, transparent);
+  outline-offset: 3px;
+}
+.notes-board .sticky-note.dragging {
+  box-shadow:
+    inset 0 3px 0 var(--note-accent),
+    0 28px 50px -18px rgba(0, 0, 0, 0.55);
+}
+.notes-board .sticky-note.has-linked-task {
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+}
+html[data-theme="dark"] .notes-board .sticky-note.has-linked-task {
+  border-top-color: rgba(255, 255, 255, 0.07);
+}
+
+/* Aktionen schweben oben rechts und nehmen keinen Platz weg */
+.notes-board .sticky-note-header {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  margin: 0;
+  z-index: 4;
+}
+.notes-board .note-attach-anchor { display: none; }
+.notes-board .note-actions {
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.25);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+html[data-theme="dark"] .notes-board .note-actions {
+  background: rgba(30, 38, 56, 0.92);
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.7);
+}
+.notes-board .note-action-btn,
+.notes-board .note-action-btn.delete,
+.notes-board .note-action-btn.complete {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-soft);
+}
+.notes-board .note-action-btn:hover {
+  transform: none;
+  background: rgba(100, 116, 139, 0.14);
+  color: var(--ink);
+}
+.notes-board .note-action-btn.complete:hover { background: rgba(34, 197, 94, 0.16); color: #16a34a; }
+.notes-board .note-action-btn.delete:hover { background: rgba(244, 63, 94, 0.14); color: #e11d48; }
+html[data-theme="dark"] .notes-board .note-action-btn.complete:hover { color: #4ade80; }
+html[data-theme="dark"] .notes-board .note-action-btn.delete:hover { color: #fb7185; }
+
+/* Typografie */
+.notes-board .note-title-display,
+.notes-board .note-title-input {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  color: var(--ink);
+  border-bottom: 0;
+  padding: 0;
+  margin: 0 0 8px;
+  padding-right: 4px;
+}
+.notes-board .note-title-display:empty { display: none; }
+.notes-board .note-display,
+.notes-board .note-textarea {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+.notes-board .note-display strong { color: var(--ink); font-weight: 650; }
+.notes-board .note-content {
+  min-height: 64px;
+  max-height: 260px;
+  -webkit-mask-image: linear-gradient(180deg, #000 82%, transparent);
+          mask-image: linear-gradient(180deg, #000 82%, transparent);
+}
+.notes-board .note-md-bullet { color: var(--note-accent); }
+
+/* Checklisten: runde Kaestchen in der Akzentfarbe */
+.notes-board .note-display .note-md-checkbox {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  border: 1.5px solid color-mix(in srgb, var(--ink-soft) 70%, transparent);
+  background: transparent;
+  color: #fff;
+  box-shadow: none;
+}
+.notes-board .note-display .note-md-check.checked .note-md-checkbox {
+  background: var(--note-accent);
+  border-color: var(--note-accent);
+}
+.notes-board .note-display .note-md-check.checked .note-md-check-text {
+  color: color-mix(in srgb, var(--ink-soft) 75%, transparent);
+}
+
+/* Fortschritt */
+.notes-board .note-checklist-progress { margin: 0 0 10px; gap: 8px; }
+.notes-board .note-checklist-progress-bar {
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(100, 116, 139, 0.18);
+}
+.notes-board .note-checklist-progress-fill {
+  border-radius: 99px;
+  background: var(--note-accent);
+}
+.notes-board .note-checklist-progress-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Links: nur Anzeige, nicht klickbar (Klick oeffnet die Notiz) */
+.notes-board .note-link,
+.notes-board .note-link--static {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 1px 7px 1px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--note-accent) 14%, transparent);
+  color: color-mix(in srgb, var(--note-accent) 80%, var(--ink));
+  font-weight: 550;
+  vertical-align: baseline;
+  cursor: inherit;
+}
+.notes-board .note-link::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 11px;
+  height: 11px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.notes-board .note-link-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notes-board .note-link-open {
+  color: inherit;
+  text-decoration: none;
+}
+.notes-board .note-link-copy { display: none; }
+.notes-board .note-html a {
+  pointer-events: none;
+  cursor: inherit;
+}
+
+/* Tags */
+.notes-board .note-tags { gap: 4px; margin-top: 10px; }
+.notes-board .note-tag-chip {
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--note-accent) 14%, transparent);
+  color: color-mix(in srgb, var(--note-accent) 78%, var(--ink));
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: none;
+}
+.notes-board .note-tag-chip:hover {
+  background: color-mix(in srgb, var(--note-accent) 24%, transparent);
+}
+
+/* Verknuepfter Termin als ruhige Zeile */
+.notes-board .note-linked-tasks {
+  position: static;
+  max-height: none;
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.notes-board .linked-task-item {
+  border: 0;
+  border-radius: 10px;
+  background: rgba(100, 116, 139, 0.1);
+  box-shadow: none;
+  padding: 6px 6px 6px 8px;
+}
+html[data-theme="dark"] .notes-board .linked-task-item { background: rgba(255, 255, 255, 0.05); }
+.notes-board .linked-task-item .task-name { color: var(--ink); font-weight: 600; }
+.notes-board .linked-task-item .task-date {
+  background: transparent;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+.notes-board .task-unlink-btn {
+  background: transparent;
+  color: var(--ink-soft);
+  border: 0;
+  box-shadow: none;
+}
+.notes-board .task-unlink-btn:hover { background: rgba(244, 63, 94, 0.14); color: #e11d48; }
+.notes-board .note-linked-task-visual { display: none; }
+
+/* Fusszeile: Datum */
+.notes-board .note-meta {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(100, 116, 139, 0.14);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-soft);
+  min-height: 14px;
+}
+
+/* Kopfzeile der Seite: ruhiger, mehr Luft */
+.notes-board-header .board-title h1 {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Dark-Theme: aeltere html[data-theme="dark"]-Regeln fuer Tags/Termine schlagen */
+html[data-theme="dark"] .notes-board .note-tag-chip {
+  border: 0;
+  background: color-mix(in srgb, var(--note-accent) 20%, transparent);
+  color: color-mix(in srgb, var(--note-accent) 55%, #ffffff);
+}
+html[data-theme="dark"] .notes-board .linked-task-item .task-name,
+html[data-theme="dark"] .notes-board .linked-task-item .task-title { color: var(--ink); }
+html[data-theme="dark"] .notes-board .linked-task-item .task-date {
+  color: var(--ink-soft);
+  background: transparent;
+}
+.notes-board .linked-task-item {
+  border-left: 3px solid var(--task-color, #4CAF50);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.notes-board .linked-task-item:hover { transform: none; box-shadow: none; }
+.notes-board .sticky-note { min-height: 128px; }
+.notes-board .note-checklist-progress { padding: 0; }
