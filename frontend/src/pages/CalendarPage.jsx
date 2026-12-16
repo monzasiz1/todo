@@ -4,6 +4,7 @@ import { addDays, format as formatDate } from 'date-fns';
 import Calendar from '../components/Calendar';
 import { useTaskStore } from '../store/taskStore';
 import { api } from '../utils/api';
+import { predictRecurringForRange } from '../lib/recurrenceExpand';
 
 function filterTasksForRange(tasks, start, end) {
   if (!Array.isArray(tasks) || !start || !end) return [];
@@ -16,6 +17,26 @@ function filterTasksForRange(tasks, start, end) {
     const taskEnd = String(t.date_end || t.date).slice(0, 10);
     return taskStart <= endDay && taskEnd >= startDay;
   });
+}
+
+// Sofort-Stand fuer einen Ausschnitt: gecachter Server-Stand dieses Ausschnitts,
+// sonst alles Bekannte (Dashboard + andere gecachte Ausschnitte) plus lokal
+// vorausberechnete Serien-Vorkommen. So erscheinen Wiederkehrende ohne
+// Nachladezeit; die Server-Antwort ersetzt die Vorschau danach.
+function buildInstantRange(start, end) {
+  const state = useTaskStore.getState();
+  const cachedRange = state.getStaleTasksRange(start, end);
+  if (cachedRange) return cachedRange;
+  const known = new Map();
+  for (const t of state.tasks || []) if (t?.id != null) known.set(String(t.id), t);
+  for (const entry of Object.values(state.rangeCache || {})) {
+    for (const t of entry?.tasks || []) if (t?.id != null && !known.has(String(t.id))) known.set(String(t.id), t);
+  }
+  const knownList = [...known.values()];
+  return [
+    ...filterTasksForRange(knownList, start, end),
+    ...predictRecurringForRange(knownList, start, end),
+  ];
 }
 
 function shiftRangeWindow(start, end, direction) {
@@ -57,8 +78,7 @@ export default function CalendarPage() {
 
     // Sofort anzeigen: letzter bekannter Stand dieses Ausschnitts (auch wenn
     // älter), sonst die Aufgaben aus dem Dashboard. Frisches kommt danach.
-    const cachedRangeTasks = getStaleTasksRange(normStart, normEnd);
-    const localRangeTasks = cachedRangeTasks || filterTasksForRange(cachedTasks, normStart, normEnd);
+    const localRangeTasks = buildInstantRange(normStart, normEnd);
     if (localRangeTasks.length > 0) {
       setCalendarTasks(localRangeTasks);
     }
@@ -73,7 +93,7 @@ export default function CalendarPage() {
         inflightRangeKeyRef.current = '';
       }
     }
-  }, [cachedTasks, fetchTasksRange, getStaleTasksRange]);
+  }, [fetchTasksRange]);
 
   const handleTaskCreated = () => {
     if (visibleRange.start && visibleRange.end) {
@@ -88,8 +108,7 @@ export default function CalendarPage() {
 
   useEffect(() => {
     if (!visibleRange.start || !visibleRange.end) return;
-    const localRangeTasks = getStaleTasksRange(visibleRange.start, visibleRange.end)
-      || filterTasksForRange(cachedTasks, visibleRange.start, visibleRange.end);
+    const localRangeTasks = buildInstantRange(visibleRange.start, visibleRange.end);
     if (localRangeTasks.length > 0) {
       setCalendarTasks(localRangeTasks);
     }

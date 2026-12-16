@@ -1,5 +1,6 @@
 const { getPool } = require('./_lib/db');
 const { verifyToken, cors } = require('./_lib/auth');
+const { cacheManager } = require('./_lib/cache');
 
 function parseVirtualId(id) {
   if (typeof id !== 'string' || !id.startsWith('v_')) return null;
@@ -212,6 +213,10 @@ module.exports = async (req, res) => {
           [resolved.voteTaskId, user.id, nextStatus, resolved.occurrenceDate]
         );
       }
+
+      // Dashboard-Cache des Abstimmenden leeren, sonst zeigt Home bis zu 2 Min.
+      // die alten Zahlen / die alte eigene Stimme.
+      await cacheManager.invalidateByEvent(String(user.id), 'task_updated').catch(() => {});
 
       const votes = await loadVotes(pool, resolved.voteTaskId, resolved.occurrenceDate, user.id);
       return res.status(200).json(votes);

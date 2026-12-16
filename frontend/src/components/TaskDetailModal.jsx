@@ -26,6 +26,42 @@ import AvatarBadge from './AvatarBadge';
 import DeleteTaskChoiceModal from './DeleteTaskChoiceModal';
 import { isRecurringTask, getSeriesParentId, getRecurrenceLabel } from '../lib/taskSeries';
 
+// ── Abstimmung: sofort anzeigen statt nachladen ─────────────────────────
+// Die Aufgabe bringt die Zahlen (und die eigene Stimme) schon aus der Liste
+// mit; vollstaendige Ergebnisse (Namen) werden pro Task im Speicher gehalten,
+// damit erneutes Oeffnen ohne Wartezeit den letzten Stand zeigt.
+const EMPTY_TASK_VOTES = { yes_count: 0, no_count: 0, yes_users: [], no_users: [], unanswered_users: [], my_vote: null, member_count: null, unanswered_count: null };
+const taskVoteCache = new Map();
+
+function normalizeTaskVotes(res) {
+  return {
+    yes_count: Number(res?.yes_count || 0),
+    no_count: Number(res?.no_count || 0),
+    yes_users: Array.isArray(res?.yes_users) ? res.yes_users : [],
+    no_users: Array.isArray(res?.no_users) ? res.no_users : [],
+    unanswered_users: Array.isArray(res?.unanswered_users) ? res.unanswered_users : [],
+    my_vote: res?.my_vote === 'yes' || res?.my_vote === 'no' ? res.my_vote : null,
+    member_count: Number.isFinite(Number(res?.member_count)) ? Number(res.member_count) : null,
+    unanswered_count: Number.isFinite(Number(res?.unanswered_count)) ? Number(res.unanswered_count) : null,
+  };
+}
+
+function seedTaskVotes(task) {
+  if (!task?.id || task?.enable_group_rsvp !== true) return EMPTY_TASK_VOTES;
+  const cached = taskVoteCache.get(String(task.id));
+  if (cached) return cached;
+  const memberCount = Number(task.vote_member_count);
+  const unanswered = Number(task.vote_unanswered_count);
+  return {
+    ...EMPTY_TASK_VOTES,
+    yes_count: Number(task.vote_yes_count || 0),
+    no_count: Number(task.vote_no_count || 0),
+    my_vote: task.vote_my_status === 'yes' || task.vote_my_status === 'no' ? task.vote_my_status : null,
+    member_count: Number.isFinite(memberCount) && memberCount > 0 ? memberCount : null,
+    unanswered_count: Number.isFinite(unanswered) && memberCount > 0 ? Math.max(0, unanswered) : null,
+  };
+}
+
 const priorityConfig = {
   low: { label: 'Niedrig', color: 'var(--success)', icon: Flag },
   medium: { label: 'Mittel', color: 'var(--primary)', icon: Flag },
@@ -118,7 +154,7 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [commentText, setCommentText] = useState('');
   const [comments, setComments] = useState([]);
-  const [taskVotes, setTaskVotes] = useState({ yes_count: 0, no_count: 0, yes_users: [], no_users: [], unanswered_users: [], my_vote: null, member_count: null, unanswered_count: null });
+  const [taskVotes, setTaskVotes] = useState(() => seedTaskVotes(task));
   const [voting, setVoting] = useState(false);
   const [votesOpen, setVotesOpen] = useState(null);
   const menuRef = useRef(null);
@@ -582,26 +618,22 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
 
   useEffect(() => {
     if (!task?.id || task?.enable_group_rsvp !== true) {
-      setTaskVotes({ yes_count: 0, no_count: 0, yes_users: [], no_users: [], unanswered_users: [], my_vote: null, member_count: null, unanswered_count: null });
+      setTaskVotes(EMPTY_TASK_VOTES);
       setVotesOpen(null);
       return;
     }
-    api.getTaskVotes(task.id)
+    // Sofort mit dem bekannten Stand fuellen, dann im Hintergrund aktualisieren.
+    setTaskVotes(seedTaskVotes(task));
+    let cancelled = false;
+    const voteTaskId = task.id;
+    api.getTaskVotes(voteTaskId)
       .then((res) => {
-        setTaskVotes({
-          yes_count: Number(res?.yes_count || 0),
-          no_count: Number(res?.no_count || 0),
-          yes_users: Array.isArray(res?.yes_users) ? res.yes_users : [],
-          no_users: Array.isArray(res?.no_users) ? res.no_users : [],
-          unanswered_users: Array.isArray(res?.unanswered_users) ? res.unanswered_users : [],
-          my_vote: res?.my_vote || null,
-          member_count: Number.isFinite(Number(res?.member_count)) ? Number(res.member_count) : null,
-          unanswered_count: Number.isFinite(Number(res?.unanswered_count)) ? Number(res.unanswered_count) : null,
-        });
+        const next = normalizeTaskVotes(res);
+        taskVoteCache.set(String(voteTaskId), next);
+        if (!cancelled) setTaskVotes(next);
       })
-      .catch(() => {
-        setTaskVotes({ yes_count: 0, no_count: 0, yes_users: [], no_users: [], unanswered_users: [], my_vote: null, member_count: null, unanswered_count: null });
-      });
+      .catch(() => { /* Stand aus der Liste bleiben lassen */ });
+    return () => { cancelled = true; };
   }, [task?.id, task?.enable_group_rsvp]);
 
   useEffect(() => {
@@ -762,18 +794,25 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
     setVoting(true);
     try {
       const next = taskVotes.my_vote === status ? null : status;
-      const res = await api.voteTask(task.id, next);
-      setTaskVotes({
-        yes_count: Number(res?.yes_count || 0),
-        no_count: Number(res?.no_count || 0),
-        yes_users: Array.isArray(res?.yes_users) ? res.yes_users : [],
-        no_users: Array.isArray(res?.no_users) ? res.no_users : [],
-        unanswered_users: Array.isArray(res?.unanswered_users) ? res.unanswered_users : [],
-        my_vote: res?.my_vote || null,
-        member_count: Number.isFinite(Number(res?.member_count)) ? Number(res.member_count) : null,
-        unanswered_count: Number.isFinite(Number(res?.unanswered_count)) ? Number(res.unanswered_count) : null,
+      // Optimistisch: eigene Stimme + Zahlen sofort umstellen.
+      setTaskVotes((prev) => {
+        const adjust = (key, count) => {
+          let c = count;
+          if (prev.my_vote === key) c -= 1;
+          if (next === key) c += 1;
+          return Math.max(0, c);
+        };
+        const wasOpen = prev.my_vote !== 'yes' && prev.my_vote !== 'no';
+        const unanswered = prev.unanswered_count == null ? null
+          : Math.max(0, prev.unanswered_count + (wasOpen && next ? -1 : 0) + (!wasOpen && !next ? 1 : 0));
+        return { ...prev, my_vote: next, yes_count: adjust('yes', prev.yes_count), no_count: adjust('no', prev.no_count), unanswered_count: unanswered };
       });
+      const res = await api.voteTask(task.id, next);
+      const fresh = normalizeTaskVotes(res);
+      taskVoteCache.set(String(task.id), fresh);
+      setTaskVotes(fresh);
     } catch {
+      setTaskVotes(seedTaskVotes(task));
       addToast('Abstimmung konnte nicht gespeichert werden');
     } finally {
       setVoting(false);

@@ -657,6 +657,10 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
   // unterwegs ist (Server könnte mit älterem Stand antworten / Broadcast
   // könnte zwischendurch eintreffen).
   const savingInFlightRef = useRef(false);
+  // Verzoegertes Uebernehmen der Eingabe (siehe onEditorInput).
+  const inputSyncTimerRef = useRef(null);
+  const pendingInputElRef = useRef(null);
+  useEffect(() => () => { if (inputSyncTimerRef.current) clearTimeout(inputSyncTimerRef.current); }, []);
 
   // ESC schließt
   useEffect(() => {
@@ -795,7 +799,14 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
       saveTimerRef.current = null;
     }
     if (readOnly) return;
-    const builtContent = buildContent(content, color);
+    // Noch nicht uebernommene Eingabe direkt aus dem Editor lesen.
+    let liveContent = content;
+    if (pendingInputElRef.current) {
+      liveContent = pendingInputElRef.current.innerHTML;
+      pendingInputElRef.current = null;
+      if (inputSyncTimerRef.current) { clearTimeout(inputSyncTimerRef.current); inputSyncTimerRef.current = null; }
+    }
+    const builtContent = buildContent(liveContent, color);
     const colorName = color?.name || '';
     const key = `${note?.id}|${title}|${builtContent}|${colorName}|${importance}`;
     if (key === initialKeyRef.current) return;
@@ -945,14 +956,24 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
   };
 
   // Editor-Input -> State syncen (debounced Save kickt automatisch).
+  // Performance: bei langen Notizen ist innerHTML-Serialisieren + Re-Render
+  // des ganzen Editors pro Tastendruck zu teuer (Handy haengt sich auf).
+  // Deshalb erst nach einer kurzen Tipp-Pause in den State uebernehmen;
+  // flushSave liest bei Bedarf direkt aus dem DOM.
   const onEditorInput = useCallback(() => {
     const el = editorRef.current;
     if (!el) return;
     // Mobile-Schutz: Timestamp setzen, Live-Sync sperrt 1.5s.
     userTypingRef.current = Date.now();
-    // Keine Sanitization während des Tippens (sonst Caret-Reset).
-    // Wird vor jedem Speichern in scheduleSave/flushSave gesäubert.
-    setContent(el.innerHTML);
+    pendingInputElRef.current = el;
+    if (inputSyncTimerRef.current) clearTimeout(inputSyncTimerRef.current);
+    inputSyncTimerRef.current = setTimeout(() => {
+      inputSyncTimerRef.current = null;
+      const pendingEl = pendingInputElRef.current;
+      pendingInputElRef.current = null;
+      // Keine Sanitization waehrend des Tippens (sonst Caret-Reset).
+      if (pendingEl) setContent(pendingEl.innerHTML);
+    }, 300);
   }, []);
 
   // IME / virtuelle Tastatur Composition (Android/iOS-Autocorrect).
@@ -2078,9 +2099,11 @@ function NoteAuthorRail({ editorRef, authorMap, authors, currentUserId, tick }) 
   useEffect(() => {
     const editor = editorRef.current;
     if (!editor) return undefined;
+    // Nicht bei jedem Tastendruck alle Bloecke vermessen (teuer bei langen
+    // Notizen) — erst nach einer kurzen Ruhepause neu berechnen.
     const schedule = () => {
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      rafRef.current = requestAnimationFrame(compute);
+      if (rafRef.current) clearTimeout(rafRef.current);
+      rafRef.current = setTimeout(() => { rafRef.current = 0; compute(); }, 280);
     };
     const mo = new MutationObserver(schedule);
     mo.observe(editor, { childList: true, subtree: true, characterData: true });
@@ -2094,7 +2117,7 @@ function NoteAuthorRail({ editorRef, authorMap, authors, currentUserId, tick }) 
       mo.disconnect();
       if (ro) ro.disconnect();
       window.removeEventListener('resize', schedule);
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      if (rafRef.current) clearTimeout(rafRef.current);
     };
   }, [editorRef, compute]);
 
