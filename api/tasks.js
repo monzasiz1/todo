@@ -2126,6 +2126,9 @@ module.exports = async function handler(req, res) {
         ? 'WHERE id NOT IN (SELECT task_id FROM task_dismissals WHERE user_id = $1)'
         : '';
 
+      // Ort (location) wird im Home/Detail sofort gebraucht -> Spalte sicherstellen.
+      if (lite) await ensureLocationColumn(pool);
+
       let result;
       if (lite) {
         if (collabEnabled) {
@@ -2169,7 +2172,7 @@ module.exports = async function handler(req, res) {
              ranked_tasks AS (
                SELECT t.id, t.user_id, t.title, t.description, t.date, t.date_end, t.time, t.time_end,
                  t.priority, t.completed, t.type, t.sort_order, t.created_at, t.updated_at, t.visibility,
-                 t.recurrence_rule, t.recurrence_parent_id, t.enable_group_rsvp,
+                 t.recurrence_rule, t.recurrence_interval, t.recurrence_end, t.recurrence_parent_id, t.enable_group_rsvp, t.location,
                  t.teams_join_url, t.teams_meeting_id,
                  ${cbOn ? 't.completed_by, t.completed_at,' : ''}
                       t.category_id,
@@ -2224,7 +2227,7 @@ module.exports = async function handler(req, res) {
              )
                   SELECT rt.id, rt.user_id, rt.title, rt.description, rt.date, rt.date_end, rt.time, rt.time_end,
                     rt.priority, rt.completed, rt.type, rt.sort_order, rt.created_at, rt.updated_at, rt.visibility,
-                    rt.recurrence_rule, rt.recurrence_parent_id, rt.enable_group_rsvp,
+                    rt.recurrence_rule, rt.recurrence_interval, rt.recurrence_end, rt.recurrence_parent_id, rt.enable_group_rsvp, rt.location,
                     rt.teams_join_url, rt.teams_meeting_id,
                     ${cbOn ? `rt.completed_by, rt.completed_at, ${completedByNameSql('rt')}` : ''}
                     rt.category_id,
@@ -2321,7 +2324,7 @@ module.exports = async function handler(req, res) {
              ranked_tasks AS (
                SELECT t.id, t.user_id, t.title, t.description, t.date, t.date_end, t.time, t.time_end,
                  t.priority, t.completed, t.type, t.sort_order, t.created_at, t.updated_at,
-                 t.recurrence_rule, t.recurrence_parent_id, t.enable_group_rsvp,
+                 t.recurrence_rule, t.recurrence_interval, t.recurrence_end, t.recurrence_parent_id, t.enable_group_rsvp, t.location,
                  t.teams_join_url, t.teams_meeting_id,
                  ${cbOn ? 't.completed_by, t.completed_at,' : ''}
                       t.category_id
@@ -2338,7 +2341,7 @@ module.exports = async function handler(req, res) {
              )
                   SELECT rt.id, rt.user_id, rt.title, rt.description, rt.date, rt.date_end, rt.time, rt.time_end,
                     rt.priority, rt.completed, rt.type, rt.sort_order, rt.created_at, rt.updated_at,
-                    rt.recurrence_rule, rt.recurrence_parent_id, rt.enable_group_rsvp,
+                    rt.recurrence_rule, rt.recurrence_interval, rt.recurrence_end, rt.recurrence_parent_id, rt.enable_group_rsvp, rt.location,
                     rt.teams_join_url, rt.teams_meeting_id,
                     ${cbOn ? `rt.completed_by, rt.completed_at, ${completedByNameSql('rt')}` : ''}
                     rt.category_id,
