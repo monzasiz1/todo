@@ -73,6 +73,8 @@ const AVATAR_COLORS = [
 
 export default function ProfilePage() {
   const { user, logout, setUser } = useAuthStore();
+  // Profilbild laedt nicht (veraltete/geloeschte URL) -> Biene statt Alt-Text.
+  const [avatarBroken, setAvatarBroken] = useState(false);
   const { planId } = usePlan();
   const initialCached = readProfileCache();
   const [profile, setProfile] = useState(initialCached?.profile || user || null);
@@ -205,6 +207,9 @@ export default function ProfilePage() {
     }
   }, [user]);
 
+  // Neue Avatar-URL -> erneut versuchen zu laden.
+  useEffect(() => { setAvatarBroken(false); }, [profile?.avatar_url]);
+
   // Tracked timers, damit setState nach unmount nicht warned.
   const toastTimerRef = useRef(null);
   const glowTimerRef = useRef(null);
@@ -271,6 +276,9 @@ export default function ProfilePage() {
       const data = await api.getProfile();
       setProfile(data.user);
       setStats(data.stats);
+      // Frische Serverdaten auch in den gespeicherten User uebernehmen, sonst
+      // ueberschreibt ein veralteter User (z. B. alte Avatar-URL) das Profil wieder.
+      setUser(data.user);
       writeProfileCache(data.user, data.stats);
       setNameValue(data.user.name || '');
       setBioValue(data.user.bio || '');
@@ -527,8 +535,8 @@ export default function ProfilePage() {
         <div className="pv2-card pv2-hero">
           <motion.div className="pv2-avatar-wrap" whileTap={{ scale: 0.95 }}
             onClick={() => fileInputRef.current?.click()}>
-            {profile?.avatar_url
-              ? <img src={profile.avatar_url} alt="Avatar" className="pv2-avatar-img" />
+            {profile?.avatar_url && !avatarBroken
+              ? <img src={profile.avatar_url} alt="" className="pv2-avatar-img" onError={() => setAvatarBroken(true)} />
               : <div className="pv2-avatar-placeholder" style={{ background: profile?.avatar_color || '#007AFF' }}>
                   <BeeAvatar />
                 </div>
@@ -1034,8 +1042,8 @@ export default function ProfilePage() {
             whileTap={{ scale: 0.95 }}
             onClick={() => fileInputRef.current?.click()}
           >
-            {profile?.avatar_url ? (
-              <img src={profile.avatar_url} alt="Avatar" className="profile-avatar-img" />
+            {profile?.avatar_url && !avatarBroken ? (
+              <img src={profile.avatar_url} alt="" className="profile-avatar-img" onError={() => setAvatarBroken(true)} />
             ) : (
               <div
                 className="profile-avatar-placeholder"
