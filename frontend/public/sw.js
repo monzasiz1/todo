@@ -1,5 +1,5 @@
 ﻿const CACHE_NAME = 'beequ-v14';
-const API_CACHE_NAME = 'beequ-api-v2';
+const API_CACHE_NAME = 'beequ-api-v3';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
@@ -32,6 +32,9 @@ const API_CACHE_BLOCKLIST = [
   '/tasks/reminders/due',
   '/notes',
   '/tasks',
+  // Anhang-Listen: sonst liefert der Cache nach einem Upload die alte (leere)
+  // Liste, und die darin enthaltenen signierten Bild-URLs laufen nach 15 min ab.
+  '/attachments',
   '/categories',
   '/comments',
   '/note-connections',
