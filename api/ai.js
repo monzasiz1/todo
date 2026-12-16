@@ -1,6 +1,7 @@
 const { getPool } = require('./_lib/db');
 const { verifyToken, cors } = require('./_lib/auth');
 const { getUserPlan, canUseFeature, consumeAiCall, paymentRequired } = require('./_lib/plans');
+const { hasColumn } = require('./_lib/schemaOnce');
 const {
   parseTaskWithAI,
   parsePermissionsWithAI,
@@ -759,10 +760,7 @@ module.exports = async function handler(req, res) {
       const { input } = req.body;
       if (!input) return res.status(400).json({ error: 'Eingabe ist erforderlich' });
 
-      const hasCollab = await pool.query(
-        `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'tasks' AND column_name = 'visibility') as has_visibility`
-      );
-      const collabEnabled = hasCollab.rows[0]?.has_visibility === true;
+      const collabEnabled = await hasColumn(pool, 'tasks', 'visibility');
 
       // Fetch user's tasks for matching
       let userTasks = [];

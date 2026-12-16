@@ -2,13 +2,18 @@
 // genutzt (und kann fuer weitere notes-bezogene Endpoints wiederverwendet
 // werden). Auto-Migration, TTL-cached, failt nie den Haupt-Request.
 
-let noteActivityEnsuredAt = 0;
-const NOTE_ACTIVITY_TTL_MS = 10 * 60 * 1000;
+const { isSchemaMarked, markSchema } = require('./schemaOnce');
+
+const NOTE_ACTIVITY_SCHEMA_KEY = 'note_activity.table.v1';
+let noteActivityReady = false;
 
 async function ensureNoteActivityTable(pool) {
-  const now = Date.now();
-  if (now - noteActivityEnsuredAt < NOTE_ACTIVITY_TTL_MS) return;
+  if (noteActivityReady) return;
   try {
+    if (await isSchemaMarked(pool, NOTE_ACTIVITY_SCHEMA_KEY)) {
+      noteActivityReady = true;
+      return;
+    }
     await pool.query(`
       CREATE TABLE IF NOT EXISTS note_activity (
         id BIGSERIAL PRIMARY KEY,
@@ -20,7 +25,8 @@ async function ensureNoteActivityTable(pool) {
       )
     `);
     await pool.query('CREATE INDEX IF NOT EXISTS idx_note_activity_note_created ON note_activity (note_id, created_at DESC)');
-    noteActivityEnsuredAt = now;
+    await markSchema(pool, NOTE_ACTIVITY_SCHEMA_KEY);
+    noteActivityReady = true;
   } catch (err) {
     console.warn('[notes] ensure note_activity failed:', err?.message || err);
   }

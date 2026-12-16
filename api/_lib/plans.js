@@ -1,4 +1,5 @@
 // api/_lib/plans.js
+const { ensureSchemaOnce } = require('./schemaOnce');
 // ── Server-side plan enforcement ─────────────────────────────────────
 // Authoritative mirror of frontend/src/lib/plans.js. The frontend gating
 // is only UX — these checks are the ones that actually protect paid
@@ -76,8 +77,10 @@ const PLAN_EXPIRY_GRACE_MS = 3 * 24 * 60 * 60 * 1000; // 3 Tage
 let planColsEnsured = false;
 async function ensurePlanColumns(pool) {
   if (planColsEnsured) return;
-  await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_comp BOOLEAN NOT NULL DEFAULT FALSE`);
-  await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_cancel_at_period_end BOOLEAN NOT NULL DEFAULT FALSE`);
+  await ensureSchemaOnce(pool, 'plans.users_plan_cols.v1', async () => {
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_comp BOOLEAN NOT NULL DEFAULT FALSE`);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_cancel_at_period_end BOOLEAN NOT NULL DEFAULT FALSE`);
+  });
   planColsEnsured = true;
 }
 
@@ -118,8 +121,10 @@ function paymentRequired(res, { feature, recommendPlan = 'pro', message }) {
 let aiColsEnsured = false;
 async function ensureAiUsageColumns(pool) {
   if (aiColsEnsured) return;
-  await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ai_calls_used INTEGER NOT NULL DEFAULT 0`);
-  await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ai_calls_period VARCHAR(7)`);
+  await ensureSchemaOnce(pool, 'plans.users_ai_cols.v1', async () => {
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ai_calls_used INTEGER NOT NULL DEFAULT 0`);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS ai_calls_period VARCHAR(7)`);
+  });
   aiColsEnsured = true;
 }
 

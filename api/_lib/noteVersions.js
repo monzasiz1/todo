@@ -9,7 +9,7 @@
 
 const SNAPSHOT_MIN_INTERVAL_MS = 90 * 1000;
 const MAX_VERSIONS = 50;
-const ENSURE_TTL_MS = 10 * 60 * 1000;
+const { isSchemaMarked, markSchema } = require('./schemaOnce');
 
 // Whitespace-normalisierter Vergleich, damit reine Formatter-Aenderungen
 // (z.B. zusaetzliche Leerzeichen im HTML) keinen neuen Snapshot anlegen.
@@ -18,12 +18,16 @@ function normalizeForCompare(value) {
   return String(value).replace(/\s+/g, ' ').trim();
 }
 
-let ensuredAt = 0;
+const NOTE_VERSIONS_SCHEMA_KEY = 'note_versions.table.v1';
+let noteVersionsReady = false;
 
 async function ensureNoteVersionsTable(pool) {
-  const now = Date.now();
-  if (now - ensuredAt < ENSURE_TTL_MS) return;
+  if (noteVersionsReady) return;
   try {
+    if (await isSchemaMarked(pool, NOTE_VERSIONS_SCHEMA_KEY)) {
+      noteVersionsReady = true;
+      return;
+    }
     await pool.query(`
       CREATE TABLE IF NOT EXISTS note_versions (
         id BIGSERIAL PRIMARY KEY,
@@ -38,7 +42,8 @@ async function ensureNoteVersionsTable(pool) {
     `);
     await pool.query('CREATE INDEX IF NOT EXISTS idx_note_versions_note_created ON note_versions (note_id, created_at DESC)');
     await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS idx_note_versions_note_no ON note_versions (note_id, version_no)');
-    ensuredAt = now;
+    await markSchema(pool, NOTE_VERSIONS_SCHEMA_KEY);
+    noteVersionsReady = true;
   } catch (err) {
     console.warn('[notes] ensure note_versions failed:', err?.message || err);
   }

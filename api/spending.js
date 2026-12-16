@@ -1,6 +1,7 @@
 const { getPool } = require('./_lib/db');
 const { verifyToken, cors } = require('./_lib/auth');
 const { getUserPlan, getLimit, paymentRequired } = require('./_lib/plans');
+const { ensureSchemaOnce } = require('./_lib/schemaOnce');
 
 const EXPENSE_CATEGORIES = new Set(['food', 'home', 'travel', 'free']);
 const INCOME_CATEGORIES = new Set(['salary', 'gift', 'side', 'other']);
@@ -109,6 +110,11 @@ let tablesReady = false;
 
 async function ensureTables(pool) {
   if (tablesReady) return;
+  await ensureSchemaOnce(pool, 'spending.tables.v1', () => runSpendingSchema(pool));
+  tablesReady = true;
+}
+
+async function runSpendingSchema(pool) {
   // Idempotent guard fuer produktive Cold-Starts mit deaktiviertem
   // schemaInit (DB_SCHEMA_INIT_ON_START=0). Verhindert 500-Errors fuer
   // den allerersten Aufruf.
@@ -179,7 +185,6 @@ async function ensureTables(pool) {
     created_at TIMESTAMPTZ DEFAULT NOW(),
     UNIQUE(group_id, user_id)
   )`);
-  tablesReady = true;
 }
 
 function sanitizeMonth(value) {

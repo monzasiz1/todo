@@ -2,9 +2,16 @@ const { getPool } = require('./_lib/db');
 const { verifyToken, cors } = require('./_lib/auth');
 const { sendPushToUser } = require('./_lib/pushService');
 
+const { ensureSchemaOnce } = require('./_lib/schemaOnce');
+
 let schemaReady = false;
 async function ensureSchema(pool) {
   if (schemaReady) return;
+  await ensureSchemaOnce(pool, 'focus_timers.table.v1', () => runFocusTimerSchema(pool));
+  schemaReady = true;
+}
+
+async function runFocusTimerSchema(pool) {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS focus_timers (
       id SERIAL PRIMARY KEY,
@@ -22,7 +29,6 @@ async function ensureSchema(pool) {
   await pool.query(`
     CREATE INDEX IF NOT EXISTS idx_focus_timers_due ON focus_timers(ends_at) WHERE fired = FALSE
   `);
-  schemaReady = true;
 }
 
 module.exports = async function handler(req, res) {

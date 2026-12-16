@@ -10,6 +10,18 @@
 const { getPool } = require('./_lib/db');
 const { verifyToken, cors } = require('./_lib/auth');
 const { getAiUsage } = require('./_lib/plans');
+const { ensureSchemaOnce } = require('./_lib/schemaOnce');
+
+// Frueher lief dieses ALTER TABLE users bei JEDEM /plans/me — das holt sich
+// einen exklusiven Lock auf die users-Tabelle. Jetzt einmal pro Datenbank.
+let subscriptionSourceReady = false;
+async function ensureSubscriptionSourceColumn(pool) {
+  if (subscriptionSourceReady) return;
+  await ensureSchemaOnce(pool, 'users.subscription_source.v1', () =>
+    pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_source TEXT`)
+  );
+  subscriptionSourceReady = true;
+}
 
 const VALID_PLANS = ['free', 'pro', 'team'];
 
@@ -38,7 +50,7 @@ module.exports = async function handler(req, res) {
     if (!user) return res.status(401).json({ error: 'Nicht autorisiert' });
 
     const pool = getPool();
-    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_source TEXT`);
+    await ensureSubscriptionSourceColumn(pool);
     const result = await pool.query(
       'SELECT plan, plan_expires_at, subscription_source FROM users WHERE id = $1',
       [user.id]
@@ -78,7 +90,7 @@ module.exports = async function handler(req, res) {
     }
 
     const pool = getPool();
-    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_source TEXT`);
+    await ensureSubscriptionSourceColumn(pool);
     const current = await pool.query(
       'SELECT plan, subscription_source FROM users WHERE id = $1',
       [user.id]

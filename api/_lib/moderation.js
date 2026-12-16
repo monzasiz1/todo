@@ -2,6 +2,7 @@
 // Inhalte/Nutzer melden und Nutzer blockieren. Tabellen werden lazy angelegt,
 // weil die Schema-Initialisierung in Produktion nicht automatisch läuft.
 const { sendPlainMail } = require('./mailer');
+const { ensureSchemaOnce } = require('./schemaOnce');
 
 const REPORT_REASONS = ['spam', 'harassment', 'hate', 'sexual', 'violence', 'other'];
 const REASON_LABELS = {
@@ -17,6 +18,11 @@ const TARGET_TYPES = ['message', 'group', 'user'];
 let schemaReady = false;
 async function ensureModerationSchema(pool) {
   if (schemaReady) return;
+  await ensureSchemaOnce(pool, 'moderation.tables.v1', () => runModerationSchema(pool));
+  schemaReady = true;
+}
+
+async function runModerationSchema(pool) {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS content_reports (
       id SERIAL PRIMARY KEY,
@@ -40,7 +46,6 @@ async function ensureModerationSchema(pool) {
       PRIMARY KEY (blocker_id, blocked_id)
     )
   `);
-  schemaReady = true;
 }
 
 // Liefert die IDs (als String) der Nutzer, die `userId` blockiert hat.
