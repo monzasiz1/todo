@@ -1,6 +1,26 @@
 const jwt = require('jsonwebtoken');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'fallback-dev-secret';
+// JWT_SECRET MUSS in Produktion gesetzt sein. Ein bekannter Ersatzwert waere
+// ein Auth-Bypass: jeder koennte Tokens fuer beliebige Accounts faelschen.
+// Deshalb lieber gar nicht starten (alle Endpoints 500) als unsicher laufen.
+function resolveJwtSecret() {
+  const secret = process.env.JWT_SECRET;
+  if (secret) {
+    if (secret.length < 32) {
+      // eslint-disable-next-line no-console
+      console.warn('[auth] WARN: JWT_SECRET ist kuerzer als 32 Zeichen – bitte verlaengern.');
+    }
+    return secret;
+  }
+  if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
+    throw new Error('[auth] JWT_SECRET ist nicht gesetzt.');
+  }
+  // eslint-disable-next-line no-console
+  console.warn('[auth] WARN: JWT_SECRET fehlt – unsicherer Dev-Fallback. NIEMALS in Production!');
+  return 'insecure-dev-only-secret-do-not-use-in-prod';
+}
+
+const JWT_SECRET = resolveJwtSecret();
 
 function verifyToken(req) {
   const header = req.headers.authorization;
