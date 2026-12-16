@@ -254,6 +254,22 @@ function StickyNoteImpl({ note, onUpdate, onDelete, onComplete, onPositionChange
   const isHtmlContent = useMemo(() => looksLikeHtml(displayContent), [displayContent]);
   const htmlForDisplay = useMemo(() => (isHtmlContent ? toDisplayHtml(displayContent) : ''), [isHtmlContent, displayContent]);
 
+  // Vorschau auf der Karte ist in der Hoehe begrenzt. Nur wenn der Inhalt
+  // wirklich abgeschnitten wird, blenden wir unten weich aus.
+  const contentRef = useRef(null);
+  const [isClipped, setIsClipped] = useState(false);
+  useLayoutEffect(() => {
+    const el = contentRef.current;
+    if (!el) return undefined;
+    const measure = () => setIsClipped(el.scrollHeight > el.clientHeight + 2);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => ro.disconnect();
+  }, [htmlForDisplay, displayContent, isEditing]);
+
   // Checklist-Fortschritt für die Card-Anzeige. Basiert auf dem ECHTEN
   // content, nicht auf displayContent (damit auch gekürzte/expanded
   // Zustände konsistent sind).
@@ -633,7 +649,7 @@ function StickyNoteImpl({ note, onUpdate, onDelete, onComplete, onPositionChange
         </div>
       )}
 
-      <div className="note-content">
+      <div ref={contentRef} className={`note-content${isClipped && !isEditing ? ' is-clipped' : ''}`}>
         {isEditing ? (
           <textarea
             className="note-textarea"
