@@ -2364,7 +2364,8 @@ body.spending-modal-open .bottom-nav {
     radial-gradient(50% 45% at 82% 28%, rgba(167,139,250,0.28), transparent 60%),
     radial-gradient(55% 50% at 50% 82%, rgba(52,211,153,0.09), transparent 60%);
   filter: blur(70px);
-  animation: bg-mesh-shift 32s ease-in-out infinite alternate;
+  /* bewusst statisch: Hintergrund darf nicht pulsieren */
+  animation: none;
 }
 
 @keyframes bg-mesh-shift {
@@ -2387,7 +2388,8 @@ body.spending-modal-open .bottom-nav {
   background: radial-gradient(circle, #60A5FA 0%, transparent 70%);
   top: -8%;
   left: -10%;
-  animation: orb-float-1 28s ease-in-out infinite alternate;
+  /* bewusst statisch: Hintergrund darf nicht pulsieren */
+  animation: none;
 }
 
 .spending-bg-orb-2 {
@@ -2396,7 +2398,8 @@ body.spending-modal-open .bottom-nav {
   background: radial-gradient(circle, #A78BFA 0%, transparent 70%);
   top: 30%;
   right: -12%;
-  animation: orb-float-2 36s ease-in-out infinite alternate;
+  /* bewusst statisch: Hintergrund darf nicht pulsieren */
+  animation: none;
 }
 
 .spending-bg-orb-3 {
