@@ -37355,3 +37355,284 @@ html[data-theme="dark"] .dashboard-page .dash-section.dash-section[data-section=
     border-right-color: var(--border);
   }
 }
+
+/* ════════════════════════════════════════════════════════════════════
+   ABSTIMMUNG (Gruppen-RSVP) — neues Layout: Status + Fortschritt,
+   zwei große Antwort-Buttons, Übersicht Zugesagt / Abgesagt / Offen
+   ════════════════════════════════════════════════════════════════════ */
+.task-detail-modal .task-detail-section.task-detail-votes-section.rsvp-card {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, #34C759 18%, var(--border));
+  background:
+    radial-gradient(260px 120px at 0% 0%, color-mix(in srgb, #34C759 12%, transparent), transparent 70%),
+    linear-gradient(165deg, color-mix(in srgb, var(--text, #fff) 3%, var(--card-solid)), var(--card-solid));
+  box-shadow: none;
+  overflow: hidden;
+}
+.task-detail-modal .task-detail-section.task-detail-votes-section.rsvp-card.vote-needs-action {
+  border-color: color-mix(in srgb, var(--primary, #007AFF) 45%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #007AFF) 12%, transparent);
+}
+
+.rsvp-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.rsvp-head-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  color: #34C759;
+  background: color-mix(in srgb, #34C759 16%, transparent);
+}
+.rsvp-head-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.rsvp-head-text strong {
+  font-size: 14.5px;
+  font-weight: 750;
+  color: var(--text);
+  letter-spacing: -0.01em;
+}
+.rsvp-head-text span {
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rsvp-my-badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.rsvp-my-badge.is-yes { color: #34C759; background: color-mix(in srgb, #34C759 15%, transparent); }
+.rsvp-my-badge.is-no  { color: #FF6B60; background: color-mix(in srgb, #FF453A 15%, transparent); }
+
+/* Fortschritt: grün = Zusagen, rot = Absagen, Rest = offen */
+.rsvp-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--text, #fff) 10%, transparent);
+}
+.rsvp-bar > span {
+  height: 100%;
+  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.rsvp-bar-yes { background: linear-gradient(90deg, #2fb350, #34C759); }
+.rsvp-bar-no  { background: linear-gradient(90deg, #ff5a4f, #FF453A); }
+
+.rsvp-cta {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--primary, #4DA3FF);
+}
+
+/* Antwort-Buttons */
+.rsvp-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.rsvp-choice {
+  --tone: #34C759;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px 9px 9px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--tone) 32%, transparent);
+  background: color-mix(in srgb, var(--tone) 9%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.rsvp-choice.is-no { --tone: #FF453A; }
+.rsvp-choice:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--tone) 15%, transparent);
+}
+.rsvp-choice:active:not(:disabled) { transform: scale(0.98); }
+.rsvp-choice:disabled { cursor: progress; opacity: 0.75; }
+.rsvp-choice-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 18%, transparent);
+}
+.rsvp-choice-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rsvp-choice-count {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  background: color-mix(in srgb, var(--text, #fff) 9%, transparent);
+}
+.rsvp-choice.is-active {
+  color: #fff;
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--tone), color-mix(in srgb, var(--tone) 72%, #000));
+  box-shadow: 0 10px 22px -10px var(--tone);
+}
+.rsvp-choice.is-active:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--tone), color-mix(in srgb, var(--tone) 72%, #000));
+}
+.rsvp-choice.is-active .rsvp-choice-ic,
+.rsvp-choice.is-active .rsvp-choice-count {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* Übersicht Zugesagt / Abgesagt / Offen */
+.rsvp-groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.rsvp-group {
+  --tone: #34C759;
+  display: grid;
+  gap: 6px;
+  padding: 8px 9px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--text, #fff) 3%, transparent);
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.rsvp-group.is-no { --tone: #FF6B60; }
+.rsvp-group.is-pending { --tone: #9a9aa3; }
+.rsvp-group:hover:not(:disabled),
+.rsvp-group.is-open {
+  border-color: color-mix(in srgb, var(--tone) 50%, transparent);
+  background: color-mix(in srgb, var(--tone) 10%, transparent);
+}
+.rsvp-group:disabled { cursor: default; opacity: 0.7; }
+.rsvp-group-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--tone);
+  white-space: nowrap;
+}
+.rsvp-group-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 24px;
+}
+.rsvp-group-count {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+}
+.rsvp-group-empty {
+  color: var(--text-tertiary, var(--text-secondary));
+  font-weight: 600;
+}
+.rsvp-stack {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.rsvp-stack-item {
+  position: relative;
+  display: inline-flex;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--card-solid);
+}
+.rsvp-stack-item + .rsvp-stack-item { margin-left: -7px; }
+.rsvp-stack-more {
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--text);
+  background: color-mix(in srgb, var(--text, #fff) 14%, var(--card-solid));
+}
+
+/* Aufgeklappte Namensliste */
+.rsvp-list {
+  overflow: hidden;
+}
+.rsvp-list-inner {
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text, #fff) 4%, transparent);
+  max-height: 220px;
+  overflow-y: auto;
+}
+.rsvp-list-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 9px;
+}
+.rsvp-list-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rsvp-bar > span,
+  .rsvp-choice { transition: none; }
+}
