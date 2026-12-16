@@ -184,6 +184,8 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
   const [editingMsgId, setEditingMsgId] = useState(null);
   const [editText, setEditText] = useState('');
   const [deletingMsgId, setDeletingMsgId] = useState(null);
+  // Nachricht, deren Aktionen (Pin/Loeschen/...) gerade per Tipp offen sind (Touch).
+  const [actionsMsgId, setActionsMsgId] = useState(null);
   const [creatingFor, setCreatingFor] = useState(null); // '${msgId}_${type}'
   const [undoInfo, setUndoInfo] = useState(null);       // { taskId, label }
   const [votingId, setVotingId] = useState(null);        // 'msgId_optionId'
@@ -1125,9 +1127,12 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
                             key={g.id}
                             className={`gchat-group-option ${g.id === selectedGroupId ? 'active' : ''}`}
                             onClick={() => {
+                              setGroupDropOpen(false);
+                              // Gleiche Gruppe erneut gewaehlt: nichts leeren. Sonst
+                              // bleibt der Chat leer, bis das naechste Polling laeuft.
+                              if (String(g.id) === String(selectedGroupId)) return;
                               setSelectedGroupId(g.id);
                               setMessages([]);
-                              setGroupDropOpen(false);
                             }}
                           >
                             <span className="gchat-group-dot" style={{ background: g.color || '#007AFF' }} />
@@ -1263,7 +1268,11 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
                       <div
                         key={msg.id}
                         id={`gchat-msg-${msg.id}`}
-                        className={`gchat-msg-row ${isOwn ? 'own' : 'other'} ${highlightMsgId === String(msg.id) ? 'gchat-msg-highlight' : ''}`}
+                        className={`gchat-msg-row ${isOwn ? 'own' : 'other'} ${highlightMsgId === String(msg.id) ? 'gchat-msg-highlight' : ''} ${actionsMsgId === msg.id ? 'show-actions' : ''}`}
+                        onClick={(e) => {
+                          if (e.target.closest('button, a, input, textarea, select, label')) return;
+                          setActionsMsgId((cur) => (cur === msg.id ? null : msg.id));
+                        }}
                       >
                         {/* Avatar (only for first message in a streak) */}
                         {!isOwn && (
@@ -1467,7 +1476,10 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
                                 </div>
                               )}
                               <div className="gchat-bubble-meta">
+                                {msg.is_pinned && <Pin size={10} className="gchat-pinned-mark" aria-label="Angepinnt" />}
                                 <span className="gchat-time">{formatTime(msg.created_at)}</span>
+                                </div>
+                                <div className="gchat-bubble-actions">
                                 {isOwn && (
                                   <button
                                     className={`gchat-pin-btn gchat-delete-btn ${deletingMsgId === msg.id ? 'deleting' : ''}`}
@@ -1519,7 +1531,10 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
                                 </button>
                               </div>
                               <div className="gchat-bubble-meta">
+                                {msg.is_pinned && <Pin size={10} className="gchat-pinned-mark" aria-label="Angepinnt" />}
                                 <span className="gchat-time">{formatTime(msg.created_at)}</span>
+                                </div>
+                                <div className="gchat-bubble-actions">
                                 {isOwn && (
                                   <button
                                     className={`gchat-pin-btn gchat-delete-btn ${deletingMsgId === msg.id ? 'deleting' : ''}`}
@@ -1682,7 +1697,10 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
 
                               {/* Timestamp + pin + edit/delete for own messages */}
                               <div className="gchat-bubble-meta">
+                                {msg.is_pinned && <Pin size={10} className="gchat-pinned-mark" aria-label="Angepinnt" />}
                                 <span className="gchat-time">{formatTime(msg.created_at)}</span>
+                                </div>
+                                <div className="gchat-bubble-actions">
                                 {isOwn && editingMsgId !== msg.id && (
                                   <>
                                     <button
