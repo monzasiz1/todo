@@ -166,6 +166,21 @@ function urlTokenFromCaret(node, offset) {
   return /^https?:\/\/\S{3,}$/i.test(token) ? token : null;
 }
 
+// Avatar in den Teilen-Chips: kaputte Bild-URL (geloeschtes/abgelaufenes
+// Profilbild) zeigt die Biene bzw. Initiale statt eines kaputten Bild-Symbols.
+function ChipAvatar({ src, fallback = null }) {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => { setBroken(false); }, [src]);
+  if (src && !broken) {
+    return <img src={src} alt="" className="nem-share-chip-avatar" onError={() => setBroken(true)} />;
+  }
+  return (
+    <span className="nem-share-chip-avatar nem-share-chip-avatar--initial">
+      {fallback ?? <BeeAvatar />}
+    </span>
+  );
+}
+
 function FormatToolbar({ onAction, onAiAction, aiBusy = false }) {
   const [aiOpen, setAiOpen] = useState(false);
   const [aiMenuPos, setAiMenuPos] = useState(null); // { top, right }
@@ -1490,13 +1505,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
                       className="nem-share-chip nem-share-chip--pin is-owner"
                       title={`Geteilt von ${note.owner_name}`}
                     >
-                      {note.owner_avatar_url ? (
-                        <img src={note.owner_avatar_url} alt="" className="nem-share-chip-avatar" />
-                      ) : (
-                        <span className="nem-share-chip-avatar nem-share-chip-avatar--initial">
-                          <BeeAvatar />
-                        </span>
-                      )}
+                      <ChipAvatar src={note.owner_avatar_url} />
                     </span>
                   )}
                   {recipientList.map((r) => {
@@ -1507,13 +1516,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
                         className={`nem-share-chip nem-share-chip--pin${isMe ? ' is-me' : ''}`}
                         title={`${isMe ? 'Du' : r.name} — ${r.permission === 'edit' ? 'darf bearbeiten' : 'kann nur lesen'}`}
                       >
-                        {r.avatar_url ? (
-                          <img src={r.avatar_url} alt="" className="nem-share-chip-avatar" />
-                        ) : (
-                          <span className="nem-share-chip-avatar nem-share-chip-avatar--initial">
-                            <BeeAvatar />
-                          </span>
-                        )}
+                        <ChipAvatar src={(isMe && currentUser?.avatar_url) || r.avatar_url} />
                       </span>
                     );
                   })}
@@ -1533,11 +1536,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
                         className={`nem-share-chip nem-share-chip--pin is-active${isEdit ? ' is-edit' : ''}`}
                         title={`${getFriendName(f)} — ${isEdit ? 'darf bearbeiten' : 'kann nur lesen'}`}
                       >
-                        {getFriendAvatar(f) ? (
-                          <img src={getFriendAvatar(f)} alt="" className="nem-share-chip-avatar" />
-                        ) : (
-                          <span className="nem-share-chip-avatar nem-share-chip-avatar--initial">{getFriendInitial(f)}</span>
-                        )}
+                        <ChipAvatar src={getFriendAvatar(f)} fallback={getFriendInitial(f)} />
                         <button
                           type="button"
                           className={`nem-share-chip-perm${isEdit ? ' is-edit' : ''}`}
@@ -1596,11 +1595,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
                           onClick={() => handleAddFriend(f)}
                           role="option"
                         >
-                          {getFriendAvatar(f) ? (
-                            <img src={getFriendAvatar(f)} alt="" className="nem-share-chip-avatar" />
-                          ) : (
-                            <span className="nem-share-chip-avatar nem-share-chip-avatar--initial">{getFriendInitial(f)}</span>
-                          )}
+                          <ChipAvatar src={getFriendAvatar(f)} fallback={getFriendInitial(f)} />
                           <span className="nem-link-picker-title">{getFriendName(f)}</span>
                           {f.email && <span className="nem-link-picker-meta">{f.email}</span>}
                         </button>
