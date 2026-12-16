@@ -16,6 +16,7 @@ import { de } from 'date-fns/locale';
 import SharedTaskBadge from './SharedTaskBadge';
 import AvatarBadge from './AvatarBadge';
 import DeleteTaskChoiceModal from './DeleteTaskChoiceModal';
+import { isRecurringTask, getSeriesParentId, getRecurrenceLabel } from '../lib/taskSeries';
 const ShareTaskSheet = lazy(() => import('./ShareTaskSheet'));
 
 function TaskCard({ task, index, disableLayout = false, showDashboardDateTile = false, showSharedInfo = true }) {
@@ -138,7 +139,8 @@ function TaskCard({ task, index, disableLayout = false, showDashboardDateTile = 
   const handleDeleteClick = () => {
     // Owner ODER Gruppen-Admin → Wahldialog (Komplett löschen vs Aus meinem Kalender)
     // Alle anderen (Member, Freund mit Freigabe) → direkt aus dem Kalender entfernen
-    if (isOwnerResolved || isGroupAdmin) {
+    // Wiederkehrende: immer den Dialog, damit jeder die ganze Serie entfernen kann.
+    if (isOwnerResolved || isGroupAdmin || isRecurringTask(task)) {
       setDeleteChoiceOpen(true);
     } else {
       deleteTask(task.id, { mode: 'dismiss' });
@@ -751,6 +753,11 @@ function TaskCard({ task, index, disableLayout = false, showDashboardDateTile = 
       canFullDelete={isOwnerResolved || isGroupAdmin}
       isOwner={isOwnerResolved}
       isRecurringOccurrence={String(task.id).startsWith('v_')}
+      isRecurring={isRecurringTask(task)}
+      isSeriesTemplate={isRecurringTask(task) && String(getSeriesParentId(task)) === String(task.id)}
+      recurrenceLabel={getRecurrenceLabel(task)}
+      onSeriesDelete={() => deleteTask(task.id, { mode: 'series', task })}
+      onSeriesDismiss={() => deleteTask(task.id, { mode: 'series_dismiss', task })}
       onFullDelete={() => deleteTask(task.id, { mode: 'full' })}
       onDismiss={() => deleteTask(task.id, { mode: 'dismiss' })}
     />

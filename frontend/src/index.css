@@ -37744,3 +37744,23 @@ html[data-theme="dark"] .task-edit-modal .task-edit-footer.task-edit-footer {
     box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.35) !important;
   }
 }
+
+/* Loeschen-Dialog: Gruppen "Nur dieses Vorkommen" / "Ganze Serie" */
+.dt-choice-group-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 2px -2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-tertiary, var(--text-secondary));
+}
+.dt-choice-actions > .dt-choice-group-label:first-child {
+  margin-top: 0;
+}
+.dt-choice-sheet {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

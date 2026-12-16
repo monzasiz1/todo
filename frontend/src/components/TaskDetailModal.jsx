@@ -24,6 +24,7 @@ const ShareTaskSheet = lazy(() => import('./ShareTaskSheet'));
 import TaskAttachments from './TaskAttachments';
 import AvatarBadge from './AvatarBadge';
 import DeleteTaskChoiceModal from './DeleteTaskChoiceModal';
+import { isRecurringTask, getSeriesParentId, getRecurrenceLabel } from '../lib/taskSeries';
 
 const priorityConfig = {
   low: { label: 'Niedrig', color: 'var(--success)', icon: Flag },
@@ -653,7 +654,8 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
 
   const handleDelete = () => {
     // Owner ODER Admin → Wahldialog. Andere → direkt dismissen.
-    if (isOwnerResolved || isGroupAdminTask) {
+    // Wiederkehrende: immer den Dialog, damit jeder die ganze Serie entfernen kann.
+    if (isOwnerResolved || isGroupAdminTask || isRecurringTask(task)) {
       setDeleteChoiceOpen(true);
       return;
     }
@@ -1753,6 +1755,11 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
       canFullDelete={isOwnerResolved || isGroupAdminTask}
       isOwner={isOwnerResolved}
       isRecurringOccurrence={String(task?.id || '').startsWith('v_')}
+      isRecurring={isRecurringTask(task)}
+      isSeriesTemplate={isRecurringTask(task) && String(getSeriesParentId(task)) === String(task?.id)}
+      recurrenceLabel={getRecurrenceLabel(task)}
+      onSeriesDelete={() => { deleteTask(task.id, { mode: 'series', task }); onClose(); }}
+      onSeriesDismiss={() => { deleteTask(task.id, { mode: 'series_dismiss', task }); onClose(); }}
       onFullDelete={() => { deleteTask(task.id, { mode: 'full' }); onClose(); }}
       onDismiss={() => { deleteTask(task.id, { mode: 'dismiss' }); onClose(); }}
     />
