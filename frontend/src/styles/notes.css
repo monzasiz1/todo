@@ -3510,3 +3510,22 @@ html[data-theme="dark"] .notes-board .linked-task-item .task-date {
 .notes-board .linked-task-item:hover { transform: none; box-shadow: none; }
 .notes-board .sticky-note { min-height: 128px; }
 .notes-board .note-checklist-progress { padding: 0; }
+
+/* Lösch-Button der ausgewählten Verbindung liegt in eigener Ebene über den Notes */
+.notes-connections-layer.notes-connections-overlay {
+  z-index: 30;
+  pointer-events: none;
+  overflow: visible;
+}
+.notes-connections-overlay .connection-delete-btn {
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.notes-connections-overlay .connection-delete-btn circle.connection-delete-hit {
+  fill: transparent;
+  stroke: none;
+  filter: none;
+}
+.notes-connections-overlay .connection-delete-btn:hover circle:not(.connection-delete-hit) {
+  fill: #e0352b;
+}
