@@ -1042,6 +1042,7 @@ export default function NotesPage() {
     archivedNotes, archivedLoading,
     connections, fetchConnections, addConnection, removeConnection,
   } = useNotesStore();
+  const notesLoaded = useNotesStore((s) => s.notesLoaded);
   const tasks = useTaskStore((s) => s.tasks);
   const fetchTasks = useTaskStore((s) => s.fetchTasks);
   const [showArchive, setShowArchive] = useState(false);
@@ -2394,8 +2395,14 @@ export default function NotesPage() {
           )}
         </div>
 
+        {notes.length === 0 && !notesLoaded && (
+          <div className="empty-board" aria-busy="true" aria-label="Notizen werden geladen">
+            <span className="spinner spinner-dark" />
+          </div>
+        )}
+
         {/* Leer-Zustand ausserhalb des gezoomten Boards: bleibt mittig und klein */}
-        {notes.length === 0 && (
+        {notes.length === 0 && notesLoaded && (
           <div className="empty-board empty-board--fresh">
             <motion.div
               className="notes-empty-card"

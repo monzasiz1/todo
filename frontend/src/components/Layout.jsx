@@ -12,6 +12,7 @@ import FocusTimerPin from './FocusTimerPin';
 import { lockScroll, unlockScroll } from '../utils/scrollLock';
 import { useGroupStore } from '../store/groupStore';
 import { useNotificationStore } from '../store/notificationStore';
+import { useNotesStore } from '../store/notesStore';
 import '../styles/shared-spending.css';
 
 // On-Demand: erst beim Oeffnen laden, reduziert initiales App-Bundle.
@@ -62,6 +63,15 @@ export default function Layout() {
   useEffect(() => {
     const { groups, fetchGroups } = useGroupStore.getState();
     if (!groups || groups.length === 0) fetchGroups();
+  }, []);
+
+  // Notizen kurz nach dem Start im Hintergrund vorladen, damit die
+  // Notizen-Seite sofort Inhalte zeigt statt erst eines Laders.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try { useNotesStore.getState().fetchNotes({ maxAgeMs: 60000 }); } catch { /* ignore */ }
+    }, 1500);
+    return () => clearTimeout(t);
   }, []);
 
   useEffect(() => {

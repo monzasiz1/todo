@@ -37,6 +37,9 @@ export const useNotesStore = create((set, get) => ({
   loading: false,
   error: null,
   lastFetchAt: 0,
+  // true, sobald der erste Abruf (Erfolg oder Fehler) durch ist. Vorher
+  // zeigt die Seite einen Lader statt "Erste Notiz erstellen".
+  notesLoaded: readNotesCache().length > 0,
 
   // Mindmap-Verbindungen zwischen Notes (note_connections-Tabelle)
   connections: [],
@@ -83,15 +86,15 @@ export const useNotesStore = create((set, get) => ({
 
       const notes = [...mergedById.values()];
       writeNotesCache(notes);
-      set({ notes, loading: false, error: null, lastFetchAt: now });
+      set({ notes, loading: false, error: null, lastFetchAt: now, notesLoaded: true });
       return notes;
     } catch (err) {
       const cached = readNotesCache();
       if (cached.length > 0) {
-        set({ notes: cached, error: null, loading: false });
+        set({ notes: cached, error: null, loading: false, notesLoaded: true });
         return cached;
       }
-      set({ error: err.message, loading: false });
+      set({ error: err.message, loading: false, notesLoaded: true });
       return get().notes;
     }
   },
@@ -455,7 +458,7 @@ export const useNotesStore = create((set, get) => ({
   // Clear cache
   clearCache: () => {
     localStorage.removeItem(getNotesCacheKey());
-    set({ notes: [], lastFetchAt: 0 });
+    set({ notes: [], lastFetchAt: 0, notesLoaded: false });
   },
 }));
 
