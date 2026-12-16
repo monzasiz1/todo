@@ -14,6 +14,8 @@ import { usePlan } from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
 import { isRecurringTask } from '../lib/taskSeries';
 
+const SECTIONS_OPEN_BY_DEFAULT = new Set(['today', 'tomorrow', 'week']);
+
 function getSeriesKey(task) {
   // Use user_id + normalized title + recurrence_rule as key.
   // This groups ALL instances of the same series regardless of whether they are
@@ -487,7 +489,15 @@ export default function Dashboard() {
   const fetchGroups = useGroupStore((s) => s.fetchGroups);
   const { limit, atLimit } = usePlan();
   const [showCompleted, setShowCompleted] = useState(false);
-  const [collapsedSections, setCollapsedSections] = useState({ today: false, week: true, later: true, past_events: true });
+  // Standard: nur Heute, Morgen und Diese Woche offen — alle anderen
+  // Abschnitte (inkl. Wiederkehrend) starten zugeklappt. Hier stehen nur
+  // die vom Nutzer umgeschalteten Abschnitte.
+  const [collapsedSections, setCollapsedSections] = useState({});
+  const isSectionCollapsed = (key) => (
+    Object.prototype.hasOwnProperty.call(collapsedSections, key)
+      ? collapsedSections[key]
+      : !SECTIONS_OPEN_BY_DEFAULT.has(key)
+  );
   const [groupVisibleCounts, setGroupVisibleCounts] = useState({});
   const [showTaskLimitModal, setShowTaskLimitModal] = useState(false);
   const [showManualModal, setShowManualModal] = useState(false);
@@ -748,7 +758,7 @@ export default function Dashboard() {
   const greeting = greetingHour < 12 ? 'Guten Morgen' : greetingHour < 18 ? 'Guten Tag' : 'Guten Abend';
 
   const toggleSection = (key) => {
-    setCollapsedSections((s) => ({ ...s, [key]: !s[key] }));
+    setCollapsedSections((s) => ({ ...s, [key]: !isSectionCollapsed(key) }));
   };
 
   const toggleExpandedInSection = (key, totalCount) => {
@@ -779,7 +789,7 @@ export default function Dashboard() {
   const recurringGroup = groups.find((g) => g.key === 'recurring');
   const renderSection = (group) => {
     const Icon = group.icon;
-    const collapsed = collapsedSections[group.key];
+    const collapsed = isSectionCollapsed(group.key);
     const visibleCount = groupVisibleCounts[group.key] || INITIAL_GROUP_VISIBLE;
     const visibleTasks = group.tasks.slice(0, visibleCount);
     const hasMore = visibleTasks.length < group.tasks.length;
