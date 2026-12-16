@@ -2362,7 +2362,7 @@ body.spending-modal-open .bottom-nav {
   background:
     radial-gradient(60% 50% at 18% 22%, rgba(96,165,250,0.32), transparent 60%),
     radial-gradient(50% 45% at 82% 28%, rgba(167,139,250,0.28), transparent 60%),
-    radial-gradient(55% 50% at 50% 82%, rgba(52,211,153,0.24), transparent 60%);
+    radial-gradient(55% 50% at 50% 82%, rgba(52,211,153,0.09), transparent 60%);
   filter: blur(70px);
   animation: bg-mesh-shift 32s ease-in-out infinite alternate;
 }
