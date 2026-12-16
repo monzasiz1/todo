@@ -21,9 +21,8 @@ async function migrate(pool) {
   const { rows } = await pool.query(
     `SELECT id FROM users WHERE avatar_url LIKE 'data:%' ORDER BY id LIMIT 50`
   );
-  if (rows.length === 0) { done = true; return; }
   if (!storage.isConfigured()) {
-    console.warn(`[avatarSelfHeal] ${rows.length} Base64-Avatare gefunden, aber Storage nicht konfiguriert`);
+    if (rows.length) console.warn(`[avatarSelfHeal] ${rows.length} Base64-Avatare gefunden, aber Storage nicht konfiguriert`);
     return;
   }
 
@@ -45,7 +44,37 @@ async function migrate(pool) {
       console.error(`[avatarSelfHeal] user=${id} fehlgeschlagen:`, e?.message || e);
     }
   }
-  if (failed === 0 && rows.length < 50) done = true;
+  const groupsDone = await migrateGroupImages(pool);
+  if (failed === 0 && rows.length < 50 && groupsDone) done = true;
+}
+
+// Gleiches Problem bei Gruppenbildern: groups.image_url wird in jede
+// Aufgaben-Abfrage pro Gruppen-Aufgabe gejoint. Liefert true, wenn nichts
+// mehr zu migrieren ist.
+async function migrateGroupImages(pool) {
+  const { rows } = await pool.query(
+    `SELECT id FROM groups WHERE image_url LIKE 'data:%' ORDER BY id LIMIT 50`
+  );
+  if (rows.length === 0) return true;
+
+  let failed = 0;
+  for (const { id } of rows) {
+    try {
+      const { rows: r } = await pool.query('SELECT image_url FROM groups WHERE id = $1', [id]);
+      const dataUri = r[0]?.image_url;
+      if (!dataUri || !dataUri.startsWith('data:')) continue;
+      const url = await storage.uploadGroupImageFromDataUri(id, dataUri);
+      await pool.query(
+        'UPDATE groups SET image_url = $2 WHERE id = $1 AND image_url = $3',
+        [id, url, dataUri]
+      );
+      console.log(`[avatarSelfHeal] group=${id} migriert (${Math.round(dataUri.length / 1024)} kB)`);
+    } catch (e) {
+      failed++;
+      console.error(`[avatarSelfHeal] group=${id} fehlgeschlagen:`, e?.message || e);
+    }
+  }
+  return failed === 0 && rows.length < 50;
 }
 
 async function ensureAvatarsInStorage(pool) {
