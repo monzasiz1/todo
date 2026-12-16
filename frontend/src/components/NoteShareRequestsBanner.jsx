@@ -20,11 +20,12 @@ export default function NoteShareRequestsBanner() {
 
   useEffect(() => {
     fetchShareRequests();
-    // Periodisch (alle 60 s) im Hintergrund nachladen, damit neue Anfragen
-    // ankommen auch ohne harten Page-Refresh.
+    // Neue Anfragen kommen per Realtime (beequ:notes-changed). Das Polling
+    // ist nur noch Sicherheitsnetz: alle 5 min und nur im Vordergrund.
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       fetchShareRequests();
-    }, 60000);
+    }, 5 * 60 * 1000);
     const onRealtime = () => fetchShareRequests();
     window.addEventListener('beequ:notes-changed', onRealtime);
     window.addEventListener('focus', onRealtime);

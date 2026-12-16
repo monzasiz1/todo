@@ -62,7 +62,13 @@ export default function ReminderChecker() {
   }, []);
 
   useEffect(() => {
+    let lastCheckAt = 0;
     const check = async () => {
+      // Im Hintergrund nur alle 3 min (Browser-Tab ohne Push braucht den
+      // Check weiterhin); beim Zurueckkehren laeuft sofort ein Check.
+      const hidden = typeof document !== 'undefined' && document.hidden;
+      if (hidden && Date.now() - lastCheckAt < 3 * 60 * 1000 - 1000) return;
+      lastCheckAt = Date.now();
       const now = Date.now();
       let dueTasks = [];
 
@@ -146,10 +152,15 @@ export default function ReminderChecker() {
       }
     };
 
-    // Run immediately and then every 30 seconds
+    // Sofort, dann alle 60 Sekunden (nur im Vordergrund) und beim Zurueckkehren.
     check();
-    const interval = setInterval(check, 30000);
-    return () => clearInterval(interval);
+    const interval = setInterval(check, 60000);
+    const onVisible = () => { if (!document.hidden) check(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [addLocalNotification, addToast, fetchLog]);
 
   // Cleanup old fired IDs (prevent memory leak)
