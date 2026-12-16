@@ -175,6 +175,13 @@ function toPlainText(value) {
   }
 }
 
+// Elemente, auf denen ein Druck KEIN Ziehen startet.
+const NOTE_DRAG_IGNORE = [
+  '.note-actions', '.note-linked-tasks', '.note-title-input', '.note-textarea',
+  '.task-picker-overlay', '.expand-text-btn', '.collapse-text-btn', '.note-tags',
+  '.note-md-checkbox', 'button', 'input', 'textarea', 'select', '[contenteditable="true"]',
+].join(', ');
+
 function StickyNoteImpl({ note, onUpdate, onDelete, onComplete, onPositionChange, isSelected, onSelect, tasks = [], onOpenTask, boardScaleRef, gridPos = null, dragDisabled = false, onDragLive, onOpenEditor, isDimmed = false, noteTags = [], onTagClick, unreadCount = 0, hasUnreadMention = false }) {
   const isReadOnly = note?.read_only === true
     || (note?.is_foreign === true && note?.shared_permission !== 'edit' && note?.permission !== 'edit');
@@ -186,7 +193,6 @@ function StickyNoteImpl({ note, onUpdate, onDelete, onComplete, onPositionChange
   const [showTaskPicker, setShowTaskPicker] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const noteRef = useRef(null);
-  const dragStartPos = useRef({ x: 0, y: 0 });
   // Doppelklick-Erkennung auf .note-display: erster Klick startet
   // setIsEditing erst nach kurzer Verzögerung — kommt ein zweiter Klick
   // davor, wird stattdessen der Vollbild-Editor geöffnet.
@@ -298,117 +304,132 @@ function StickyNoteImpl({ note, onUpdate, onDelete, onComplete, onPositionChange
     catch (err) { console.error('HTML-Checklist-Toggle failed:', err); }
   }, [actualContent, noteColor.name, note.id, onUpdate]);
 
-  // rAF-throttled drag — never thrash layout, single style write per frame
+  // Ziehen: von ueberall auf der Karte (ausser Buttons/Eingaben), startet erst
+  // ab ein paar Pixeln Bewegung -> Klick/Doppelklick funktionieren weiter.
+  // Listener haengen sofort am document (nicht erst nach Re-Render), und die
+  // neue Position bleibt nach dem Loslassen stehen, bis der Server sie bestaetigt.
   const rafIdRef = useRef(0);
   const pendingPosRef = useRef(null);
+  const dragCleanupRef = useRef(null);
+  const [localPos, setLocalPos] = useState(null);
+  const latestRef = useRef({});
+  latestRef.current = { note, onSelect, onPositionChange, onDragLive, boardScaleRef, dragDisabled, isReadOnly };
+
+  // Server-/Realtime-Position angekommen -> lokale Zwischenposition verwerfen.
+  useEffect(() => { setLocalPos(null); }, [note.x, note.y]);
+  useEffect(() => () => { dragCleanupRef.current?.(); }, []);
 
   const handlePointerDown = useCallback((e) => {
-    if (
-      e.target.closest('.note-content') ||
-      e.target.closest('.note-actions') ||
-      e.target.closest('.note-linked-tasks') ||
-      e.target.closest('.note-title-input') ||
-      e.target.closest('.note-title-display') ||
-      e.target.closest('.task-picker-overlay')
-    ) return;
+    const isTouch = !!e.touches;
+    if (!isTouch && e.button !== 0) return;
+    if (isTouch && e.touches.length !== 1) return;
+    const t = e.target;
+    if (t && t.closest && t.closest(NOTE_DRAG_IGNORE)) return;
 
-    // Drag im Grid-Modus deaktiviert
-    if (dragDisabled || isReadOnly) {
-      onSelect(note.id);
-      return;
-    }
+    const L = latestRef.current;
+    L.onSelect(L.note.id);
+    if (L.dragDisabled || L.isReadOnly) return;
 
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-
-    setIsDragging(true);
-    onSelect(note.id);
-
-    dragStartPos.current = {
-      noteX: note.x ?? 100,
-      noteY: note.y ?? 100,
-      startX: clientX,
-      startY: clientY,
-      lastX: note.x ?? 100,
-      lastY: note.y ?? 100,
+    dragCleanupRef.current?.();
+    const p = isTouch ? e.touches[0] : e;
+    const el = noteRef.current;
+    const d = {
+      isTouch,
+      startX: p.clientX,
+      startY: p.clientY,
+      noteX: el ? el.offsetLeft : (L.note.x ?? 100),
+      noteY: el ? el.offsetTop : (L.note.y ?? 100),
+      lastX: null,
+      lastY: null,
+      started: false,
     };
 
-    // preventDefault nur wenn das Event überhaupt cancelable ist
-    // (React's synthetisches onTouchStart ist passive → preventDefault wirkt nicht
-    // und spammt nur die Konsole). Native touchstart unten ist non-passive.
-    if (e.cancelable) e.preventDefault();
-  }, [note.id, note.x, note.y, onSelect, dragDisabled, isReadOnly]);
+    const onMove = (ev) => {
+      const q = ev.touches ? ev.touches[0] : ev;
+      if (!q) return;
+      const dx = q.clientX - d.startX;
+      const dy = q.clientY - d.startY;
+      if (!d.started) {
+        if (Math.hypot(dx, dy) < (d.isTouch ? 6 : 4)) return;
+        d.started = true;
+        setIsDragging(true);
+      }
+      if (ev.cancelable) ev.preventDefault();
+      // Pointer-Delta durch Board-Zoom teilen -> Karte bleibt unter dem Finger.
+      const zoom = latestRef.current.boardScaleRef?.current ?? 1;
+      d.lastX = Math.max(0, d.noteX + dx / zoom);
+      d.lastY = Math.max(0, d.noteY + dy / zoom);
+      pendingPosRef.current = { x: d.lastX, y: d.lastY };
+      if (rafIdRef.current) return;
+      rafIdRef.current = requestAnimationFrame(() => {
+        rafIdRef.current = 0;
+        const pos = pendingPosRef.current;
+        const node = noteRef.current;
+        if (!pos || !node) return;
+        node.style.left = `${pos.x}px`;
+        node.style.top = `${pos.y}px`;
+        latestRef.current.onDragLive?.(latestRef.current.note.id, pos.x, pos.y);
+      });
+    };
 
-  const handlePointerMove = useCallback((e) => {
-    if (!isDragging) return;
+    const cleanup = () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      document.removeEventListener('touchmove', onMove);
+      document.removeEventListener('touchend', onUp);
+      document.removeEventListener('touchcancel', onUp);
+      if (dragCleanupRef.current === cleanup) dragCleanupRef.current = null;
+    };
 
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    function onUp() {
+      cleanup();
+      if (rafIdRef.current) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = 0;
+      }
+      if (!d.started) return;
+      const L2 = latestRef.current;
+      const node = noteRef.current;
+      const prevX = L2.note.x ?? 100;
+      const prevY = L2.note.y ?? 100;
+      setIsDragging(false);
+      L2.onDragLive?.(null);
+      // Den Klick, den der Browser nach dem Loslassen schickt, schlucken —
+      // sonst oeffnet sich nach jedem Verschieben der Editor.
+      const swallow = (ce) => { ce.stopPropagation(); ce.preventDefault(); };
+      window.addEventListener('click', swallow, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 350);
 
-    // Pointer-Delta in Screen-Pixeln, dann durch Board-Scale teilen,
-    // damit das Notizblatt unter dem Finger bleibt, auch wenn rein-/rausgezoomt.
-    const zoom = boardScaleRef?.current ?? 1;
-    const deltaX = (clientX - dragStartPos.current.startX) / zoom;
-    const deltaY = (clientY - dragStartPos.current.startY) / zoom;
-
-    const newX = Math.max(0, dragStartPos.current.noteX + deltaX);
-    const newY = Math.max(0, dragStartPos.current.noteY + deltaY);
-
-    pendingPosRef.current = { x: newX, y: newY };
-    if (rafIdRef.current) return;
-    rafIdRef.current = requestAnimationFrame(() => {
-      rafIdRef.current = 0;
-      const pos = pendingPosRef.current;
-      if (!pos || !noteRef.current) return;
-      noteRef.current.style.left = `${pos.x}px`;
-      noteRef.current.style.top = `${pos.y}px`;
-      dragStartPos.current.lastX = pos.x;
-      dragStartPos.current.lastY = pos.y;
-    });
-  }, [isDragging, boardScaleRef]);
-
-  const handlePointerUp = useCallback(() => {
-    if (!isDragging) return;
-    if (rafIdRef.current) {
-      cancelAnimationFrame(rafIdRef.current);
-      rafIdRef.current = 0;
+      if (d.lastX != null && (Math.abs(d.lastX - prevX) > 2 || Math.abs(d.lastY - prevY) > 2)) {
+        if (node) {
+          node.style.left = `${d.lastX}px`;
+          node.style.top = `${d.lastY}px`;
+        }
+        setLocalPos({ x: d.lastX, y: d.lastY });
+        L2.onPositionChange(L2.note.id, d.lastX, d.lastY);
+      } else if (node) {
+        node.style.left = `${prevX}px`;
+        node.style.top = `${prevY}px`;
+      }
     }
-    const x = Math.max(0, dragStartPos.current.lastX ?? (note.x ?? 100));
-    const y = Math.max(0, dragStartPos.current.lastY ?? (note.y ?? 100));
-    // Nur persistieren, wenn die Position sich wirklich verändert hat
-    // (Toleranz 2 px). Verhindert API-Calls bei reinem Klick ohne Drag.
-    const prevX = note.x ?? 100;
-    const prevY = note.y ?? 100;
-    if (Math.abs(x - prevX) > 2 || Math.abs(y - prevY) > 2) {
-      onPositionChange(note.id, x, y);
-    }
-    setIsDragging(false);
-    // Drag-Ende → Live-Position aufräumen (Linien snappen zur Server-Position).
-    onDragLive?.(null);
-  }, [isDragging, note.id, note.x, note.y, onPositionChange, onDragLive]);
 
-  useEffect(() => {
-    if (isDragging) {
-      document.addEventListener('mousemove', handlePointerMove);
-      document.addEventListener('mouseup', handlePointerUp);
-      document.addEventListener('touchmove', handlePointerMove, { passive: false });
-      document.addEventListener('touchend', handlePointerUp);
-      return () => {
-        document.removeEventListener('mousemove', handlePointerMove);
-        document.removeEventListener('mouseup', handlePointerUp);
-        document.removeEventListener('touchmove', handlePointerMove);
-        document.removeEventListener('touchend', handlePointerUp);
-      };
+    if (isTouch) {
+      document.addEventListener('touchmove', onMove, { passive: false });
+      document.addEventListener('touchend', onUp);
+      document.addEventListener('touchcancel', onUp);
+    } else {
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
     }
-  }, [isDragging, handlePointerMove, handlePointerUp]);
+    dragCleanupRef.current = cleanup;
+  }, []);
 
-  // Touchstart als native non-passive Listener anhängen, damit preventDefault
-  // tatsaechlich wirkt (React's onTouchStart ist seit React 18 passive).
+  // Touchstart als native Listener anhaengen (React-Touch-Events sind passive).
   useEffect(() => {
     const el = noteRef.current;
-    if (!el) return;
+    if (!el) return undefined;
     const handler = (ev) => handlePointerDown(ev);
-    el.addEventListener('touchstart', handler, { passive: false });
+    el.addEventListener('touchstart', handler, { passive: true });
     return () => el.removeEventListener('touchstart', handler);
   }, [handlePointerDown]);
 
@@ -444,8 +465,8 @@ function StickyNoteImpl({ note, onUpdate, onDelete, onComplete, onPositionChange
   }, [title, note.title, note.id, onUpdate]);
 
   const hasTitle = !!(note.title && String(note.title).trim());
-  const posX = gridPos ? gridPos.x : (note.x ?? 100);
-  const posY = gridPos ? gridPos.y : (note.y ?? 100);
+  const posX = gridPos ? gridPos.x : (localPos?.x ?? note.x ?? 100);
+  const posY = gridPos ? gridPos.y : (localPos?.y ?? note.y ?? 100);
 
   return (
     <div
@@ -458,7 +479,7 @@ function StickyNoteImpl({ note, onUpdate, onDelete, onComplete, onPositionChange
         top: posY,
         // Farbe der Notiz nur als Akzent; Karte, Schatten und Rahmen kommen aus notes.css.
         '--note-accent': noteColor.accent,
-        zIndex: isSelected ? 15 : isDragging ? 20 : 1,
+        zIndex: isDragging ? 20 : isSelected ? 15 : 1,
         transform: 'translateZ(0)',
       }}
       onMouseDown={handlePointerDown}

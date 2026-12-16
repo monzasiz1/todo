@@ -187,15 +187,36 @@ export const useNotesStore = create((set, get) => ({
 
   // Delete note (permanent)
   deleteNote: async (noteId) => {
+    const dropLocal = () => set((s) => {
+      const updated = s.notes.filter((n) => String(n.id) !== String(noteId));
+      const updatedArchive = s.archivedNotes.filter((n) => String(n.id) !== String(noteId));
+      writeNotesCache(updated);
+      return { notes: updated, archivedNotes: updatedArchive };
+    });
     try {
       await api.deleteNote?.(noteId);
-      set((s) => {
-        const updated = s.notes.filter((n) => String(n.id) !== String(noteId));
-        const updatedArchive = s.archivedNotes.filter((n) => String(n.id) !== String(noteId));
-        writeNotesCache(updated);
-        return { notes: updated, archivedNotes: updatedArchive };
-      });
+      dropLocal();
     } catch (err) {
+      // 404: Notiz ist schon weg (z. B. erster Versuch hat geloescht, die
+      // Antwort ging aber verloren und der automatische Retry fand nichts mehr).
+      if (err?.status === 404) {
+        dropLocal();
+        return;
+      }
+      // Unklarer Fehler: beim Server nachsehen, ob die Notiz noch existiert.
+      try {
+        const [open, archived] = await Promise.all([
+          api.getNotes?.(),
+          api.getNotes?.({ view: 'archived' }),
+        ]);
+        const list = Array.isArray(open?.notes) && Array.isArray(archived?.notes)
+          ? [...open.notes, ...archived.notes]
+          : null;
+        if (list && !list.some((n) => String(n.id) === String(noteId))) {
+          dropLocal();
+          return;
+        }
+      } catch { /* ignore */ }
       set({ error: err.message });
       throw err;
     }
