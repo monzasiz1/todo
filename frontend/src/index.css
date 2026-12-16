@@ -36648,3 +36648,79 @@ html[data-theme="dark"] .task-card-swipe-wrap.swiping .task-card-swipe-track > .
 html[data-theme="dark"] .task-card-swipe-wrap.open .task-card-swipe-track > .task-card {
   box-shadow: 10px 0 24px -10px rgba(0, 0, 0, 0.65), inset -1px 0 0 rgba(255, 255, 255, 0.08) !important;
 }
+
+/* =====================================================================
+   CHAT: Aktionen (Pin, Loeschen, Bearbeiten, Melden) UNTER der Nachricht
+   statt neben der Uhrzeit. Desktop: beim Ueberfahren; Handy: per Tipp.
+   Die Uhrzeit bleibt so immer sauber unten rechts in der Blase.
+   ===================================================================== */
+.gchat-bubble,
+.gchat-shared-event {
+  position: relative;
+}
+.gchat-bubble-meta {
+  justify-content: flex-end;
+  gap: 4px;
+}
+.gchat-pinned-mark {
+  flex: 0 0 auto;
+  color: #B8860B;
+}
+.gchat-bubble.own .gchat-pinned-mark { color: #FFCC00; }
+
+.gchat-bubble-actions {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 6px;
+  z-index: 6;
+  display: none;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--card-solid);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.5);
+}
+/* Unsichtbare Bruecke, damit der Hover beim Wechsel in die Leiste haelt */
+.gchat-bubble-actions::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -8px;
+  height: 8px;
+}
+.gchat-msg-row.other .gchat-bubble-actions {
+  right: auto;
+  left: 6px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gchat-msg-row:hover .gchat-bubble-actions { display: flex; }
+}
+.gchat-msg-row.show-actions .gchat-bubble-actions { display: flex; }
+/* Per Tipp geoeffnet: Platz schaffen, damit die Leiste nichts verdeckt */
+.gchat-msg-row.show-actions { margin-bottom: 40px; transition: margin-bottom 0.15s ease; }
+.gchat-msg-row:hover,
+.gchat-msg-row.show-actions { position: relative; z-index: 5; }
+
+.gchat-bubble-actions .gchat-pin-btn,
+.gchat-bubble.own .gchat-bubble-actions .gchat-pin-btn,
+.gchat-shared-event .gchat-bubble-actions .gchat-pin-btn {
+  opacity: 1;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  color: var(--text-secondary);
+  background: transparent;
+}
+.gchat-bubble-actions .gchat-pin-btn:hover,
+.gchat-bubble.own .gchat-bubble-actions .gchat-pin-btn:hover {
+  background: rgba(127, 127, 127, 0.16);
+  color: var(--text-primary);
+}
+.gchat-bubble-actions .gchat-pin-btn.active,
+.gchat-bubble.own .gchat-bubble-actions .gchat-pin-btn.active { color: #B8860B; }
+.gchat-bubble-actions .gchat-delete-btn:hover,
+.gchat-bubble.own .gchat-bubble-actions .gchat-delete-btn:hover { color: #ef4444; }
+.gchat-bubble-actions svg { width: 14px; height: 14px; }
