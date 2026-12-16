@@ -346,6 +346,13 @@ async function handleAppleEligibility(req, res) {
       code: 'plan_already_active',
     });
   }
+  // Upgrade Pro -> Team innerhalb von Apple (gleiche Abo-Gruppe): Apple stellt
+  // sofort um und rechnet anteilig ab, es entsteht kein zweites Abo.
+  const targetPlan = req.body?.plan;
+  if (account.subscription_source === 'apple' && account.plan === 'pro' && targetPlan === 'team') {
+    return res.json({ allowed: true, upgrade: true });
+  }
+
   if (account.plan === 'pro' || account.plan === 'team') {
     return res.status(409).json({
       error: account.subscription_source === 'apple'

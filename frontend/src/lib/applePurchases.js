@@ -123,3 +123,45 @@ export function getAppleEntitlementId(plan) {
   }
   return import.meta.env.VITE_REVENUECAT_PRO_ENTITLEMENT || 'pro';
 }
+
+// Pro -> Team liegt in derselben Apple-Abo-Gruppe: Apple stellt sofort um und
+// rechnet anteilig ab. Den Kauf deshalb auch mit aktivem Pro-Abo erlauben.
+// Team -> Pro ist ein Downgrade, das Apple erst zur Verlaengerung umsetzt;
+// das laeuft ueber die Apple-Abo-Verwaltung.
+export function isAppleUpgrade(activeProvider, currentPlan, targetPlan) {
+  return activeProvider === 'apple' && currentPlan === 'pro' && targetPlan === 'team';
+}
+
+// Kauft ein Apple-Abo und gleicht den Status mit dem Server ab. Massgeblich
+// ist, was der Server danach als Plan meldet (nicht nur das gekaufte
+// Entitlement): Laeuft auf der Apple-ID z. B. schon ein Team-Abo, wertet Apple
+// einen Pro-Kauf als spaeteren Downgrade und Team bleibt aktiv.
+// Gibt { plan, notice } zurueck; notice ist ein Hinweis fuer den Nutzer.
+export async function buyApplePlan({ api, userId, aPackage, targetPlan }) {
+  const eligibility = await api.checkAppleSubscriptionEligibility(targetPlan);
+  if (eligibility?.allowed !== true) {
+    throw new Error('Für dieses Konto ist kein neuer Apple-Abo-Kauf möglich.');
+  }
+
+  await purchaseApplePackage(userId, aPackage);
+
+  let synced;
+  try {
+    synced = await api.verifyAppleSubscription();
+  } catch {
+    throw new Error('Der Kauf ist erfolgt, aber BeeQu konnte den Abo-Status noch nicht bestätigen. Bitte versuche „Käufe wiederherstellen“.');
+  }
+  const plan = synced?.plan;
+  if (plan === targetPlan) return { plan, notice: null };
+  if (targetPlan === 'pro' && plan === 'team') {
+    return {
+      plan,
+      notice: 'Auf deiner Apple-ID ist bereits ein Team-Abo aktiv. Dein Konto nutzt deshalb Team. '
+        + 'Ein Wechsel zu Pro gilt bei Apple erst ab der nächsten Verlängerung.',
+    };
+  }
+  if (plan === 'pro' || plan === 'team') {
+    throw new Error('Der Kauf ist erfolgt, aber der neue Plan ist noch nicht aktiv. Bitte versuche gleich „Käufe wiederherstellen“.');
+  }
+  throw new Error('Apple hat den Kauf nicht als aktives Abo bestätigt.');
+}
