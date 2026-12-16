@@ -910,7 +910,8 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
 
   const content = (
     <motion.div
-      className={`task-detail-modal${pageMode ? ' task-detail-page-mode' : ''}${isMobile ? ' is-mobile-fullscreen' : ''}${!isEvent ? ' is-task-detail' : ''}`}
+      className={`task-detail-modal${pageMode ? ' task-detail-page-mode' : ''}${isMobile ? ' is-mobile-fullscreen' : ''}${!isEvent ? ' is-task-detail' : ''}${isMobile && pullOffset > 0 ? ' is-pulling' : ''}`}
+      style={isMobile ? { '--prio-color': priority.color, '--pull': Math.min(1, pullOffset / 420) } : undefined}
       initial={isMobile ? { y: '100%' } : (pageMode ? { opacity: 0, x: 30 } : false)}
       animate={isMobile ? { y: pullOffset } : (pageMode ? { opacity: 1, x: 0 } : { opacity: 1, y: 0 })}
       exit={isMobile ? { y: '100%' } : (pageMode ? {} : undefined)}
