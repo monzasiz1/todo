@@ -23,6 +23,7 @@ import NoteActivityPanel from './NoteActivityPanel';
 import NoteCommentsPanel from './NoteCommentsPanel';
 import NoteVersionsPanel from './NoteVersionsPanel';
 import AvatarBadge from './AvatarBadge';
+import { attachEditorKeys } from '../lib/noteEditorKeys';
 import '../styles/note-editor-modal.css';
 
 const NOTE_EDITOR_SIZE_KEY = 'note_editor_modal_size_v1';
@@ -952,6 +953,21 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
     const el = editorRef.current;
     if (el) setContent(el.innerHTML);
   }, []);
+
+  // Tastatur-Verbesserungen (Mehrzeilen-Loeschen ueber Link-Chips, Checklisten-
+  // Enter/Ruecktaste, Markdown-Kuerzel). Laeuft ueber natives beforeinput,
+  // damit es auch mit der iOS-/Android-Bildschirmtastatur greift.
+  const readOnlyRef = useRef(readOnly);
+  readOnlyRef.current = readOnly;
+  useEffect(() => {
+    const el = editorRef.current;
+    if (!el) return undefined;
+    return attachEditorKeys(el, {
+      onChange: onEditorInput,
+      isComposing: () => composingRef.current,
+      isReadOnly: () => readOnlyRef.current,
+    });
+  }, [onEditorInput, note?.id]);
 
   // Klick im Editor: Checkbox-Toggle ODER Klick in den Leerraum
   // unter dem letzten Block -> Caret ans Ende (damit man unter
