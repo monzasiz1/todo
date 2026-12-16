@@ -379,6 +379,8 @@ function GroupList({ groups, loading, onOpenGroup, onCreateClick, onJoinClick, o
       if (action === 'accept') {
         await api.acceptGroupInvitation(groupId);
         await fetchGroups();
+        // Gruppeneintraege sofort in Home & Kalender anzeigen
+        useTaskStore.getState().invalidateTaskCaches?.();
       } else {
         await api.rejectGroupInvitation(groupId);
       }
