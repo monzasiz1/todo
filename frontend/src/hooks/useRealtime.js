@@ -324,6 +324,13 @@ export function useRealtime({ userId, enabled = true } = {}) {
         } catch { /* ignore */ }
       }, 300);
 
+      const refetchTasksAfterMembership = debounce(async () => {
+        try {
+          const { useTaskStore } = await import('../store/taskStore');
+          useTaskStore.getState().invalidateTaskCaches?.();
+        } catch { /* ignore */ }
+      }, 800);
+
       const groupsChannel = supabase
         .channel(`rt-groups-${userId}`)
         .on(
@@ -334,12 +341,20 @@ export function useRealtime({ userId, enabled = true } = {}) {
         .on(
           'postgres_changes',
           { event: '*', schema: 'public', table: 'group_members' },
-          () => refetchGroups()
+          () => {
+            refetchGroups();
+            // Mitgliedschaft geaendert (z. B. Beitrittsanfrage angenommen):
+            // sichtbare Gruppeneintraege aendern sich -> Home & Kalender neu laden.
+            refetchTasksAfterMembership();
+          }
         )
         .subscribe((status, err) => {
           setStatus({ groupsChannel: status, groupsErr: err?.message });
         });
-      _rt.channels.push({ channel: groupsChannel, cancel: refetchGroups.cancel });
+      _rt.channels.push({
+        channel: groupsChannel,
+        cancel: () => { refetchGroups.cancel?.(); refetchTasksAfterMembership.cancel?.(); },
+      });
 
       // 3b) NOTES — Aenderungen an notes/note_shares/note_connections
       //     refreshen die Notes-Liste. Wir nutzen zwei Channels parallel:

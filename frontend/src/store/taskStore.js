@@ -326,6 +326,17 @@ export const useTaskStore = create((set, get) => ({
     }
   },
 
+  // Alle Aufgaben-Caches verwerfen und Home/Kalender sofort neu laden lassen
+  // (z. B. nach einem Gruppenbeitritt: die Gruppeneintraege muessen sofort
+  // erscheinen). Kalender-Ausschnitte werden als veraltet markiert, damit sie
+  // auch beim naechsten Oeffnen frisch geladen werden.
+  invalidateTaskCaches: () => {
+    const staleRanges = markRangesStale(get().rangeCache);
+    set({ rangeCache: staleRanges, lastTasksFetchKey: '', lastTasksFetchAt: 0 });
+    writeCachedTaskRanges(staleRanges);
+    emitTasksChanged();
+  },
+
   // Letzter bekannter Stand eines Kalender-Ausschnitts, egal wie alt
   // (nur zum sofortigen Anzeigen; frische Daten kommen über fetchTasksRange).
   getStaleTasksRange: (start, end) => {

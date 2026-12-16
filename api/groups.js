@@ -23,6 +23,20 @@ async function invalidateGroupMembersCache(pool, groupId) {
   }
 }
 
+// Nach einem Beitritt (Code, Einladung, angenommene Anfrage): Dashboard-Cache
+// des neuen Mitglieds leeren (sonst bis zu 120 s alte Liste ohne die
+// Gruppeneintraege) und sein Geraet per Realtime anstossen, damit Home und
+// Kalender sofort neu laden - auch wenn ein Admin auf einem anderen Geraet
+// die Anfrage annimmt. Best-effort, nie throwen.
+async function onUserJoinedGroup(userId, groupId) {
+  try {
+    await invalidateCacheOnEvent(String(userId), 'group_change', { groupId: String(groupId) });
+  } catch { /* ignore */ }
+  // awaiten: auf Vercel kann die Funktion nach res.json eingefroren werden.
+  await rtBroadcast(`rt-tasks-${userId}`, 'task_changed', { change: 'group_joined', group_id: String(groupId) })
+    .catch((e) => console.error('[groups] group_joined broadcast failed:', e?.message));
+}
+
 // Server-side spiegel der Plan-Limits (muss mit frontend/src/lib/plans.js sync sein)
 const PLAN_LIMITS = {
   free: { groups: 1, groupMembers: 3 },
@@ -622,6 +636,7 @@ module.exports = async function handler(req, res) {
       );
 
       await pool.query('UPDATE groups SET updated_at = NOW() WHERE id = $1', [group.id]);
+      await onUserJoinedGroup(user.id, group.id);
 
       return res.json({ group: { ...group, role: 'member' }, message: `Du bist "${group.name}" beigetreten!` });
     } catch (err) {
@@ -2377,6 +2392,7 @@ module.exports = async function handler(req, res) {
            ON CONFLICT (group_id, user_id) DO NOTHING`,
           [groupId, user.id]
         );
+        await onUserJoinedGroup(user.id, groupId);
         return res.json({ success: true, status: 'accepted' });
       }
 
@@ -2515,6 +2531,7 @@ module.exports = async function handler(req, res) {
            ON CONFLICT (group_id, user_id) DO NOTHING`,
           [groupId, req_.user_id]
         );
+        await onUserJoinedGroup(req_.user_id, groupId);
         const grpInfo = await pool.query('SELECT name FROM groups WHERE id = $1', [groupId]);
         await sendPushToUser(req_.user_id, {
           title: 'Beitrittsanfrage angenommen',

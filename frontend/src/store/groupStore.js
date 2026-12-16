@@ -100,6 +100,12 @@ export const useGroupStore = create((set, get) => ({
   joinGroup: async (code) => {
     const data = await api.joinGroup(code);
     set((s) => ({ groups: [data.group, ...s.groups] }));
+    // Gruppeneintraege sofort in Home & Kalender (taskStore importiert groupStore,
+    // daher dynamisch importieren) und Gruppenliste mit vollen Daten laden.
+    import('./taskStore')
+      .then((m) => m.useTaskStore.getState().invalidateTaskCaches?.())
+      .catch(() => {});
+    get().fetchGroups?.().catch?.(() => {});
     return data;
   },
 
