@@ -48,6 +48,15 @@ function parseVirtualTaskId(taskId) {
   return { parentId, date };
 }
 
+// Liegt der Touch in einem Bereich, der nach unten gescrollt ist (z. B. der
+// Formular-Body)? Dann scrollt der Finger den Inhalt statt das Fenster zu ziehen.
+function isInsideScrolledArea(target, root) {
+  for (let el = target; el && el !== root; el = el.parentElement) {
+    if (el.scrollTop > 0) return true;
+  }
+  return Boolean(root && root.scrollTop > 0);
+}
+
 export default function TaskEditModal({ task, onClose, onSaved }) {
   const updateTask = useTaskStore((s) => s.updateTask);
   const fetchTasks = useTaskStore((s) => s.fetchTasks);
@@ -145,8 +154,13 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
 
   const handleTouchMove = (e) => {
     if (!isMobile || !swipeRef.current.active) return;
+    // Inhalt ist nach unten gescrollt: erst normal hochscrollen lassen und den
+    // Startpunkt mitfuehren, damit das Runterziehen danach nicht springt.
+    if (isInsideScrolledArea(e.target, e.currentTarget)) {
+      swipeRef.current.startY = e.touches[0].clientY;
+    }
     const dy = e.touches[0].clientY - swipeRef.current.startY;
-    if (dy <= 0 || e.currentTarget.scrollTop > 0) {
+    if (dy <= 0) {
       if (pullOffsetRef.current !== 0) {
         pullOffsetRef.current = 0;
         queuePullOffset(0);
@@ -164,7 +178,7 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
     if (!isMobile || !swipeRef.current.active) return;
     const dy = e.changedTouches[0].clientY - swipeRef.current.startY;
     swipeRef.current.active = false;
-    const shouldClose = dy > 120 && e.currentTarget.scrollTop <= 0;
+    const shouldClose = dy > 120 && pullOffsetRef.current > 0 && !isInsideScrolledArea(e.target, e.currentTarget);
     pullOffsetRef.current = 0;
     queuePullOffset(0);
     if (shouldClose) onClose();
