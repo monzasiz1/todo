@@ -39,6 +39,14 @@ export function getSupabase() {
     },
     realtime: {
       params: { eventsPerSecond: 10 },
+      // Exponentielles Backoff mit Jitter (1s, 2s, 4s … max. 60s). Der
+      // Standard (max. 10s fest) laesst bei einer Stoerung alle Geraete im
+      // Gleichtakt alle 10s neu verbinden – bei vielen Nutzern ein
+      // Request-Sturm auf Supabase.
+      reconnectAfterMs: (tries) => {
+        const base = Math.min(60_000, 1000 * 2 ** Math.max(0, tries - 1));
+        return Math.round(base * (0.75 + Math.random() * 0.5));
+      },
     },
   });
   return client;
