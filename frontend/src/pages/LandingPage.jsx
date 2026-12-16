@@ -124,6 +124,13 @@ const storyChapters = [
 ];
 
 
+const highlights = [
+  { icon: Sparkles,   color: '#4da3ff', title: 'Einfach drauflos schreiben', text: '„Zahnarzt Dienstag 15 Uhr" — BeeQu macht daraus den fertigen Termin.', chip: 'Di · 15:00', chipIcon: CalendarDays },
+  { icon: UsersRound, color: '#30d158', title: 'Gemeinsam planen',          text: 'Gruppen, Zusagen und Kommentare direkt am Termin — ohne Chat-Chaos.', chip: '7 zugesagt', chipIcon: ThumbsUp },
+  { icon: Bell,       color: '#ffb340', title: 'Nichts mehr vergessen',      text: 'Push-Erinnerungen auf Handy, Web und Desktop — genau zur richtigen Zeit.', chip: 'in 30 Min', chipIcon: Bell },
+  { icon: Timer,      color: '#a99cff', title: 'Fokus statt Chaos',          text: 'Focus-Timer und „Fokus heute" zeigen, was heute wirklich zählt.', chip: '25:00', chipIcon: Timer },
+];
+
 const ease = [0.25, 0.46, 0.45, 0.94];
 const fadeUp = {
   hidden:  { opacity: 0, y: 28 },
@@ -470,26 +477,38 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* ══════════ MARQUEE STRIP ══════════ */}
-      <div className="lp-marquee" aria-hidden>
-        <div className="lp-marquee-track">
-          {[...Array(2)].map((_, dup) => (
-            [
-              { icon: Sparkles,     text: 'KI versteht natürliche Sprache' },
-              { icon: CalendarDays, text: 'Drag & Drop im Kalender' },
-              { icon: MessageSquare,text: 'Team-Chat mit Events' },
-              { icon: FolderKanban, text: 'Geteilte Gruppen-Aufgaben' },
-              { icon: Timer,        text: 'Focus-Timer mit Push-Alert' },
-              { icon: Bell,         text: 'Push-Erinnerungen' },
-              { icon: Leaf,         text: 'Stripe Climate bei Web-Abos' },
-            ].map(({ icon: Icon, text }) => (
-              <span className="lp-marquee-item" key={`${dup}-${text}`}>
-                <Icon size={16} /> {text}
-              </span>
-            ))
-          ))}
+      {/* ══════════ HIGHLIGHTS — vier Kacheln mit Maus-Spotlight ══════════ */}
+      <section className="lp-highlights" aria-label="Highlights">
+        <div className="lp-container">
+          <motion.div
+            className="lp-hl-grid"
+            initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-40px' }}
+            variants={{ visible: { transition: { staggerChildren: 0.09 } } }}
+          >
+            {highlights.map(({ icon: Icon, color, title, text, chip, chipIcon: ChipIcon }, i) => (
+              <motion.article
+                key={title}
+                className="lp-hl"
+                style={{ '--hl': color }}
+                variants={fadeUp}
+                custom={i}
+                onPointerMove={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`);
+                  e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`);
+                }}
+              >
+                <div className="lp-hl-top">
+                  <span className="lp-hl-ico"><Icon size={19} /></span>
+                  <span className="lp-hl-chip"><ChipIcon size={12} /> {chip}</span>
+                </div>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </motion.article>
+            ))}
+          </motion.div>
         </div>
-      </div>
+      </section>
 
       {/* ══════════ SIGNATURE: PINNED SCROLL-STORY ══════════ */}
       <PhoneTour onCta={openRegister} />
