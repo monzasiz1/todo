@@ -30,6 +30,7 @@
  */
 
 const { getPool } = require('./_lib/db');
+const { ensureSchemaOnce } = require('./_lib/schemaOnce');
 const { verifyToken, cors } = require('./_lib/auth');
 const crypto = require('crypto');
 
@@ -71,6 +72,11 @@ function planForPriceId(priceId) {
 let schemaReady = false;
 async function ensureSchema(pool) {
   if (schemaReady) return;
+  await ensureSchemaOnce(pool, 'billing.users_cols.v1', () => runBillingSchema(pool));
+  schemaReady = true;
+}
+
+async function runBillingSchema(pool) {
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS stripe_customer_id TEXT`);
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS stripe_subscription_id TEXT`);
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_interval TEXT`);
@@ -82,7 +88,6 @@ async function ensureSchema(pool) {
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS apple_product_id TEXT`);
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_users_stripe_customer ON users(stripe_customer_id)`);
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_users_stripe_sub      ON users(stripe_subscription_id)`);
-  schemaReady = true;
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────

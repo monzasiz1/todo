@@ -7,13 +7,18 @@
 const { getPool } = require('./_lib/db');
 const { verifyToken, cors } = require('./_lib/auth');
 
-const ENSURE_TTL_MS = 10 * 60 * 1000;
-let ensuredAt = 0;
+const { isSchemaMarked, markSchema } = require('./_lib/schemaOnce');
+
+const WHITEBOARD_SCHEMA_KEY = 'whiteboard_strokes.table.v1';
+let whiteboardReady = false;
 
 async function ensureTable(pool) {
-  const now = Date.now();
-  if (now - ensuredAt < ENSURE_TTL_MS) return;
+  if (whiteboardReady) return;
   try {
+    if (await isSchemaMarked(pool, WHITEBOARD_SCHEMA_KEY)) {
+      whiteboardReady = true;
+      return;
+    }
     await pool.query(`
       CREATE TABLE IF NOT EXISTS whiteboard_strokes (
         id          TEXT PRIMARY KEY,
@@ -28,7 +33,8 @@ async function ensureTable(pool) {
     // aber beim Rendern via destination-out abgezogen.
     await pool.query("ALTER TABLE whiteboard_strokes ADD COLUMN IF NOT EXISTS erase BOOLEAN NOT NULL DEFAULT false");
     await pool.query('CREATE INDEX IF NOT EXISTS idx_whiteboard_strokes_user_created ON whiteboard_strokes (user_id, created_at ASC)');
-    ensuredAt = now;
+    await markSchema(pool, WHITEBOARD_SCHEMA_KEY);
+    whiteboardReady = true;
   } catch (err) {
     console.warn('[whiteboard] ensure table failed:', err?.message || err);
   }

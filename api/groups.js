@@ -3,6 +3,7 @@ const { verifyToken, cors } = require('./_lib/auth');
 const storage = require('./_lib/storage');
 const { sendPushToUser } = require('./_lib/pushService');
 const { broadcast: rtBroadcast } = require('./_lib/realtimeBroadcast');
+const { hasTable, hasColumn } = require('./_lib/schemaOnce');
 
 // Leichter Trigger an alle, die den Chat dieser Gruppe gerade offen haben
 // (Topic 'rt-group-<id>', siehe frontend/src/lib/groupRealtime.js).
@@ -521,23 +522,15 @@ module.exports = async function handler(req, res) {
   // ============================================
   if (segments.length === 0 && req.method === 'GET') {
     try {
-      const hasGroupTasks = await pool.query(
-        `SELECT EXISTS (
-           SELECT 1 FROM information_schema.tables
-           WHERE table_schema = 'public' AND table_name = 'group_tasks'
-         ) as ok`
-      );
-      const hasUpdatedAt = await pool.query(
-        `SELECT EXISTS (
-           SELECT 1 FROM information_schema.columns
-           WHERE table_schema = 'public' AND table_name = 'groups' AND column_name = 'updated_at'
-         ) as ok`
-      );
+      const [hasGroupTasks, hasUpdatedAt] = await Promise.all([
+        hasTable(pool, 'group_tasks'),
+        hasColumn(pool, 'groups', 'updated_at'),
+      ]);
 
-      const taskCountExpr = hasGroupTasks.rows[0]?.ok
+      const taskCountExpr = hasGroupTasks
         ? `(SELECT COUNT(*) FROM group_tasks WHERE group_id = g.id) as task_count`
         : `0::bigint as task_count`;
-      const orderExpr = hasUpdatedAt.rows[0]?.ok ? 'g.updated_at DESC' : 'g.id DESC';
+      const orderExpr = hasUpdatedAt ? 'g.updated_at DESC' : 'g.id DESC';
 
       const result = await pool.query(
         `SELECT g.*, gm.role,
@@ -1097,10 +1090,7 @@ module.exports = async function handler(req, res) {
       if (!membership) return res.status(403).json({ error: 'Kein Zugriff auf diese Gruppe' });
 
       // Existiert task_dismissals?
-      const tableCheck = await pool.query(
-        `SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'task_dismissals') as has_dismissals`
-      );
-      if (!tableCheck.rows[0]?.has_dismissals) {
+      if (!(await hasTable(pool, 'task_dismissals'))) {
         return res.json({ tasks: [] });
       }
 

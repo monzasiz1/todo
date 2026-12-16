@@ -5,6 +5,7 @@ const { sendPushToUser } = require('./_lib/pushService');
 const { getUserPlan, canUseFeature, paymentRequired } = require('./_lib/plans');
 const { broadcast: realtimeBroadcast } = require('./_lib/realtimeBroadcast');
 const { ensureAvatarsInStorage } = require('./_lib/avatarSelfHeal');
+const { ensureSchemaOnce, hasTable, hasColumn } = require('./_lib/schemaOnce');
 
 const REMINDER_GRACE_WINDOW = '6 hours';
 const EVENT_REMINDER_OFFSET = '5 hours';
@@ -25,17 +26,18 @@ const APP_TIME_ZONE = resolveAppTimeZone(process.env.APP_TIME_ZONE);
 const EVENT_DUE_AT_SQL = `(((t.date::date + COALESCE(t.time, TIME '${EVENT_DEFAULT_START_TIME}'))::timestamp AT TIME ZONE '${APP_TIME_ZONE}') - INTERVAL '${EVENT_REMINDER_OFFSET}')`;
 
 // ─── Schema-Migration: tasks.location ─────────────────────────────────────
-// Wird einmalig pro Function-Instance + alle 5 Minuten ausgefuehrt, damit
-// ein vergessener Migration-Run nicht das Speichern von Standort-Daten
+// Damit ein vergessener Migration-Run nicht das Speichern von Standort-Daten
 // blockiert. ADD COLUMN IF NOT EXISTS ist idempotent.
-let locationColumnEnsuredAt = 0;
-const LOCATION_COLUMN_TTL_MS = 5 * 60 * 1000;
+// Laeuft nur noch einmal pro Datenbank (app_schema_marks), nicht mehr
+// alle 5 Minuten pro Instanz — ALTER TABLE tasks sperrt sonst die Tabelle.
+let locationColumnReady = false;
 async function ensureLocationColumn(pool) {
-  const now = Date.now();
-  if (now - locationColumnEnsuredAt < LOCATION_COLUMN_TTL_MS) return;
+  if (locationColumnReady) return;
   try {
-    await pool.query('ALTER TABLE tasks ADD COLUMN IF NOT EXISTS location TEXT');
-    locationColumnEnsuredAt = now;
+    await ensureSchemaOnce(pool, 'tasks.location.v1', () =>
+      pool.query('ALTER TABLE tasks ADD COLUMN IF NOT EXISTS location TEXT')
+    );
+    locationColumnReady = true;
   } catch (err) {
     console.warn('[tasks] ensureLocationColumn failed:', err.message);
   }
@@ -44,12 +46,16 @@ async function ensureLocationColumn(pool) {
 // ─── Schema: wer hat die Aufgabe erledigt (tasks.completed_by/_at) ───────
 let completedByEnsuredAt = 0;
 let completedByAvailable = false;
+const COMPLETED_BY_RETRY_MS = 5 * 60 * 1000;
 async function ensureCompletedByColumns(pool) {
+  if (completedByAvailable) return true;
   const now = Date.now();
-  if (now - completedByEnsuredAt < LOCATION_COLUMN_TTL_MS) return completedByAvailable;
+  if (now - completedByEnsuredAt < COMPLETED_BY_RETRY_MS) return false;
   try {
-    await pool.query('ALTER TABLE tasks ADD COLUMN IF NOT EXISTS completed_by INTEGER NULL');
-    await pool.query('ALTER TABLE tasks ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ NULL');
+    await ensureSchemaOnce(pool, 'tasks.completed_by.v1', async () => {
+      await pool.query('ALTER TABLE tasks ADD COLUMN IF NOT EXISTS completed_by INTEGER NULL');
+      await pool.query('ALTER TABLE tasks ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ NULL');
+    });
     completedByAvailable = true;
   } catch (err) {
     console.warn('[tasks] ensureCompletedByColumns failed:', err.message);
@@ -768,23 +774,19 @@ async function enrichTaskVoteStats(pool, tasks, userId = null) {
   });
 }
 
-let collabEnabledCache = null;
-let collabEnabledCacheAt = 0;
-const COLLAB_CACHE_TTL_MS = 5 * 60 * 1000;
-
-let dismissalsEnabledCache = null;
-let dismissalsEnabledCacheAt = 0;
 let recurrenceExceptionsSchemaReady = false;
 
 async function ensureRecurrenceExceptionsSchema(pool) {
   if (recurrenceExceptionsSchemaReady) return;
-  await pool.query(`CREATE TABLE IF NOT EXISTS task_recurrence_exceptions (
-    recurrence_parent_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
-    occurrence_date DATE NOT NULL,
-    deleted_by INTEGER NOT NULL REFERENCES users(id),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    PRIMARY KEY (recurrence_parent_id, occurrence_date)
-  )`);
+  await ensureSchemaOnce(pool, 'tasks.recurrence_exceptions.v1', () =>
+    pool.query(`CREATE TABLE IF NOT EXISTS task_recurrence_exceptions (
+      recurrence_parent_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+      occurrence_date DATE NOT NULL,
+      deleted_by INTEGER NOT NULL REFERENCES users(id),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (recurrence_parent_id, occurrence_date)
+    )`)
+  );
   recurrenceExceptionsSchemaReady = true;
 }
 
@@ -840,31 +842,14 @@ async function notifyRecurringOccurrenceDeleted(pool, parentId, ownerId) {
   await broadcastTaskAudience(recipientIds, 'recurrence_occurrence_deleted');
 }
 
-async function getDismissalsEnabled(pool) {
-  const now = Date.now();
-  if (dismissalsEnabledCache !== null && (now - dismissalsEnabledCacheAt) < COLLAB_CACHE_TTL_MS) {
-    return dismissalsEnabledCache;
-  }
-  const result = await pool.query(
-    `SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'task_dismissals') as has_dismissals`
-  );
-  dismissalsEnabledCache = result.rows[0]?.has_dismissals === true;
-  dismissalsEnabledCacheAt = now;
-  return dismissalsEnabledCache;
+// Existenz-Pruefungen ueber pg_catalog statt information_schema; ein "ja"
+// bleibt fuer die Lebensdauer der Instanz gecacht (siehe _lib/schemaOnce).
+function getDismissalsEnabled(pool) {
+  return hasTable(pool, 'task_dismissals');
 }
 
-async function getCollabEnabled(pool) {
-  const now = Date.now();
-  if (collabEnabledCache !== null && (now - collabEnabledCacheAt) < COLLAB_CACHE_TTL_MS) {
-    return collabEnabledCache;
-  }
-
-  const hasCollab = await pool.query(
-    `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'tasks' AND column_name = 'visibility') as has_visibility`
-  );
-  collabEnabledCache = hasCollab.rows[0]?.has_visibility === true;
-  collabEnabledCacheAt = now;
-  return collabEnabledCache;
+function getCollabEnabled(pool) {
+  return hasColumn(pool, 'tasks', 'visibility');
 }
 
 module.exports = async function handler(req, res) {

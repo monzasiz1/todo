@@ -1,7 +1,15 @@
 const { getPool } = require('./_lib/db');
 const { verifyToken, cors } = require('./_lib/auth');
+const { ensureSchemaOnce } = require('./_lib/schemaOnce');
 
+let canvasTextsReady = false;
 async function ensureTable(pool) {
+  if (canvasTextsReady) return;
+  await ensureSchemaOnce(pool, 'canvas_texts.table.v1', () => runCanvasTextsSchema(pool));
+  canvasTextsReady = true;
+}
+
+async function runCanvasTextsSchema(pool) {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS note_canvas_texts (
       id           TEXT PRIMARY KEY,

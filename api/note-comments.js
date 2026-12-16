@@ -11,13 +11,18 @@ const { recordNoteActivity } = require('./_lib/noteActivity');
 const { parseMentions, resolveMentions } = require('./_lib/mentions');
 const { sendPushToUser } = require('./_lib/pushService');
 
-let noteCommentsEnsuredAt = 0;
-const NOTE_COMMENTS_TTL_MS = 10 * 60 * 1000;
+const { isSchemaMarked, markSchema } = require('./_lib/schemaOnce');
+
+const NOTE_COMMENTS_SCHEMA_KEY = 'note_comments.tables.v1';
+let noteCommentsReady = false;
 
 async function ensureNoteCommentsTable(pool) {
-  const now = Date.now();
-  if (now - noteCommentsEnsuredAt < NOTE_COMMENTS_TTL_MS) return;
+  if (noteCommentsReady) return;
   try {
+    if (await isSchemaMarked(pool, NOTE_COMMENTS_SCHEMA_KEY)) {
+      noteCommentsReady = true;
+      return;
+    }
     await pool.query(`
       CREATE TABLE IF NOT EXISTS note_comments (
         id BIGSERIAL PRIMARY KEY,
@@ -53,7 +58,8 @@ async function ensureNoteCommentsTable(pool) {
     `);
     await pool.query('CREATE INDEX IF NOT EXISTS idx_note_comment_mentions_user ON note_comment_mentions (user_id)');
 
-    noteCommentsEnsuredAt = now;
+    await markSchema(pool, NOTE_COMMENTS_SCHEMA_KEY);
+    noteCommentsReady = true;
   } catch (err) {
     console.warn('[note-comments] ensure failed:', err?.message || err);
   }

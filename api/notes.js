@@ -1,6 +1,7 @@
 const { getPool } = require('./_lib/db');
 const { verifyToken, cors } = require('./_lib/auth');
 const { broadcastNoteChange } = require('./_lib/notesBroadcast');
+const { isSchemaMarked, markSchema } = require('./_lib/schemaOnce');
 const { ensureNoteActivityTable, recordNoteActivity } = require('./_lib/noteActivity');
 const {
   snapshotNoteVersion,
@@ -13,12 +14,13 @@ const { buildAuthorshipMap } = require('./_lib/noteAuthorship');
 
 let linkedTaskColumnTypeCache = null;
 let linkedTaskColumnTypeCacheAt = 0;
-const LINKED_TASK_TYPE_CACHE_TTL_MS = 60 * 1000;
+// Spaltentypen aendern sich nur durch Migrationen -> lange cachen statt
+// jede Minute information_schema abzufragen.
+const LINKED_TASK_TYPE_CACHE_TTL_MS = 60 * 60 * 1000;
 let notesUserIdTypeCache = null;
 let notesUserIdTypeCacheAt = 0;
-const NOTES_USER_TYPE_CACHE_TTL_MS = 60 * 1000;
-let noteStatusColumnsEnsuredAt = 0;
-const NOTE_STATUS_COLUMNS_TTL_MS = 5 * 60 * 1000;
+const NOTES_USER_TYPE_CACHE_TTL_MS = 60 * 60 * 1000;
+let noteStatusColumnsReady = false;
 let getEffectivePermsFn = null;
 let getEffectivePermsLoaded = false;
 
@@ -140,11 +142,16 @@ async function tryAutoRepairNotesUserIdType(pool) {
   }
 }
 
+const NOTES_STATUS_SCHEMA_KEY = 'notes.status_columns.v1';
+
 async function ensureNotesStatusColumns(pool) {
-  const now = Date.now();
-  if (now - noteStatusColumnsEnsuredAt < NOTE_STATUS_COLUMNS_TTL_MS) return;
+  if (noteStatusColumnsReady) return;
 
   try {
+    if (await isSchemaMarked(pool, NOTES_STATUS_SCHEMA_KEY)) {
+      noteStatusColumnsReady = true;
+      return;
+    }
     await pool.query('ALTER TABLE notes ADD COLUMN IF NOT EXISTS completed BOOLEAN DEFAULT FALSE');
     await pool.query('ALTER TABLE notes ADD COLUMN IF NOT EXISTS completed_at TIMESTAMP NULL');
     await pool.query("ALTER TABLE notes ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'open'");
@@ -167,7 +174,8 @@ async function ensureNotesStatusColumns(pool) {
     // Neue Shares setzen explizit status='pending'.
     await pool.query("ALTER TABLE note_shares ADD COLUMN IF NOT EXISTS status VARCHAR(16) NOT NULL DEFAULT 'accepted'");
     await pool.query("CREATE INDEX IF NOT EXISTS idx_note_shares_friend_status ON note_shares (friend_id, status)");
-    noteStatusColumnsEnsuredAt = now;
+    await markSchema(pool, NOTES_STATUS_SCHEMA_KEY);
+    noteStatusColumnsReady = true;
   } catch (err) {
     console.warn('[notes] ensure status columns failed:', err?.message || err);
   }

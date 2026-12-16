@@ -240,18 +240,12 @@ export function useRealtime({ userId, enabled = true } = {}) {
         } catch { /* ignore */ }
       }, 250);
 
+      // Keine postgres_changes mehr: die prueften bei JEDER Aenderung die RLS
+      // fuer JEDEN verbundenen Client. Stattdessen schicken DB-Trigger
+      // (backend/models/realtime_broadcast_triggers.sql) und die API einen
+      // Ping nur an die betroffenen Nutzer auf ihren eigenen Kanal.
       const tasksChannel = supabase
         .channel(`rt-tasks-${userId}`)
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'tasks' },
-          () => refetchTasks()
-        )
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'group_tasks' },
-          () => refetchTasks()
-        )
         .on(
           'broadcast',
           { event: 'task_changed' },
@@ -290,18 +284,13 @@ export function useRealtime({ userId, enabled = true } = {}) {
       const groupsChannel = supabase
         .channel(`rt-groups-${userId}`)
         .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'groups' },
-          () => refetchGroups()
-        )
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'group_members' },
-          () => {
+          'broadcast',
+          { event: 'groups_changed' },
+          (msg) => {
             refetchGroups();
             // Mitgliedschaft geaendert (z. B. Beitrittsanfrage angenommen):
             // sichtbare Gruppeneintraege aendern sich -> Home & Kalender neu laden.
-            refetchTasksAfterMembership();
+            if (msg?.payload?.membership) refetchTasksAfterMembership();
           }
         )
         .subscribe((status, err) => {
@@ -313,17 +302,11 @@ export function useRealtime({ userId, enabled = true } = {}) {
       });
 
       // 3b) NOTES — Aenderungen an notes/note_shares/note_connections
-      //     refreshen die Notes-Liste. Wir nutzen zwei Channels parallel:
-      //
-      //     • postgres_changes (RLS-gesichert, ~500-1000ms) als Fallback,
-      //       falls der Broadcast-Pfad (z.B. fehlendes SERVICE_ROLE_KEY) nicht
-      //       greift. Pfad funktioniert auch bei Direct-DB-Writes ausserhalb
-      //       der API.
-      //
-      //     • broadcast 'rt-notes-<userId>' (Server-getrieben, ~50-150ms) als
-      //       Fast-Lane. api/notes.js sendet nach jedem Write einen Trigger
-      //       (note_id + op, KEINE Inhalte) an alle betroffenen User. Skaliert
-      //       weil jeder Client nur seinen eigenen Topic abonniert.
+      //     refreshen die Notes-Liste ueber broadcast 'rt-notes-<userId>'.
+      //     Quellen: api/notes.js nach jedem Write und zusaetzlich DB-Trigger
+      //     (fangen auch Writes ausserhalb der API ab). Nur note_id + op,
+      //     KEINE Inhalte. Skaliert, weil jeder Client nur seinen eigenen
+      //     Topic abonniert.
       const refetchNotes = debounce(async (detail) => {
         try {
           const { useNotesStore } = await import('../store/notesStore');
@@ -338,28 +321,6 @@ export function useRealtime({ userId, enabled = true } = {}) {
         } catch { /* ignore */ }
       }, 250);
 
-      const notesChannel = supabase
-        .channel(`rt-notes-pg-${userId}`)
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'notes' },
-          () => refetchNotes({ via: 'pg', table: 'notes' })
-        )
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'note_shares' },
-          () => refetchNotes({ via: 'pg', table: 'note_shares' })
-        )
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'note_connections' },
-          () => refetchNotes({ via: 'pg', table: 'note_connections' })
-        )
-        .subscribe((status, err) => {
-          setStatus({ notesChannel: status, notesErr: err?.message });
-        });
-      _rt.channels.push({ channel: notesChannel, cancel: refetchNotes.cancel });
-
       const notesBroadcastChannel = supabase
         .channel(`rt-notes-${userId}`)
         .on(
@@ -373,11 +334,11 @@ export function useRealtime({ userId, enabled = true } = {}) {
         .subscribe((status, err) => {
           setStatus({ notesBroadcast: status, notesBroadcastErr: err?.message });
         });
-      _rt.channels.push({ channel: notesBroadcastChannel });
+      _rt.channels.push({ channel: notesBroadcastChannel, cancel: refetchNotes.cancel });
 
       // 3c) AUSGABEN (Shared Spending) — Änderungen an spending_* refreshen die
-      //     Gruppenliste und die gerade geöffnete Gruppe. RLS filtert auf
-      //     Gruppen, in denen der User Owner/akzeptiertes Mitglied ist.
+      //     Gruppenliste und die gerade geöffnete Gruppe. Der DB-Trigger pingt
+      //     nur Owner/akzeptierte Mitglieder (und Eingeladene).
       const refetchSpending = debounce(async () => {
         try {
           const { useSharedSpendingStore } = await import('../store/sharedSpendingStore');
@@ -391,11 +352,7 @@ export function useRealtime({ userId, enabled = true } = {}) {
 
       const spendingChannel = supabase
         .channel(`rt-spending-${userId}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'spending_expenses' }, () => refetchSpending())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'spending_groups' }, () => refetchSpending())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'spending_members' }, () => refetchSpending())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'spending_custom_categories' }, () => refetchSpending())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'spending_overrides' }, () => refetchSpending())
+        .on('broadcast', { event: 'spending_changed' }, () => refetchSpending())
         .subscribe((status, err) => {
           setStatus({ spendingChannel: status, spendingErr: err?.message });
         });
