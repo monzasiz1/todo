@@ -37651,3 +37651,33 @@ html[data-theme="dark"] .dashboard-page .dash-section.dash-section[data-section=
   .rsvp-bar > span,
   .rsvp-choice { transition: none; }
 }
+
+/* ════════════════════════════════════════════════════════════════════
+   ABSTIMMUNG — Desktop-Seitenleiste: kein zusätzlicher Seiten-Innenabstand
+   für die Kinder der Karte + schmale Breiten sauber umbrechen
+   ════════════════════════════════════════════════════════════════════ */
+.task-detail-modal .task-detail-aside .task-detail-section.rsvp-card > * {
+  padding-left: 0;
+  padding-right: 0;
+}
+.task-detail-modal .task-detail-section.task-detail-votes-section.rsvp-card {
+  container: rsvp / inline-size;
+}
+.rsvp-head-text span {
+  white-space: normal;
+}
+@container rsvp (max-width: 340px) {
+  .rsvp-choice {
+    gap: 7px;
+    padding: 8px 10px 8px 8px;
+    font-size: 13.5px;
+  }
+  .rsvp-choice-ic { width: 28px; height: 28px; }
+  .rsvp-group { padding: 8px 7px; }
+  .rsvp-group-label { font-size: 10px; letter-spacing: 0.2px; }
+}
+@container rsvp (max-width: 280px) {
+  .rsvp-choices { grid-template-columns: 1fr; }
+  .rsvp-groups { grid-template-columns: 1fr; }
+  .rsvp-group { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+}
