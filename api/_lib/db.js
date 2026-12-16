@@ -42,6 +42,9 @@ async function runSchemaInit(rawQuery) {
     `ALTER TABLE users ADD COLUMN IF NOT EXISTS notification_prefs JSONB DEFAULT '{"reminder":true,"daily_tasks":true,"engagement":true,"team_task":true,"group_message":true}'::jsonb`,
     // Task location (free-text Ort / Google-Maps Query)
     `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS location TEXT`,
+    // Wer hat die Aufgabe erledigt (geteilte/Gruppen-Aufgaben)
+    `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS completed_by INTEGER NULL`,
+    `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ NULL`,
 
     // Groups core
     `CREATE TABLE IF NOT EXISTS groups (

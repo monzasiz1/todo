@@ -504,6 +504,42 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
   const isShared = task?.visibility && task.visibility !== 'private';
   const canSeePrivateShareInfo = task?.visibility !== 'selected_users' || task?.can_see_private_share_info === true;
   const showPrivateShareSection = isShared && !hidePrivateShareInfo && canSeePrivateShareInfo;
+
+  // Wer hat die (geteilte/Gruppen-)Aufgabe erledigt? Kommt aus der Toggle-
+  // Antwort oder wird bei Bedarf einmal vom Server nachgeladen.
+  const isCollabTask = !!isShared || !!task?.group_id;
+  const [completedInfo, setCompletedInfo] = useState(null);
+  useEffect(() => {
+    if (!task?.id || !task?.completed || !isCollabTask || task?.type === 'event') {
+      setCompletedInfo(null);
+      return undefined;
+    }
+    if (task.completed_by_name) {
+      setCompletedInfo({
+        id: task.completed_by,
+        name: task.completed_by_name,
+        color: task.completed_by_color,
+        avatar_url: task.completed_by_avatar_url,
+        at: task.completed_at,
+      });
+      return undefined;
+    }
+    let alive = true;
+    api.getTask(task.id)
+      .then((data) => {
+        const t = data?.task || data;
+        if (!alive || !t?.completed || !t?.completed_by_name) return;
+        setCompletedInfo({
+          id: t.completed_by,
+          name: t.completed_by_name,
+          color: t.completed_by_color,
+          avatar_url: t.completed_by_avatar_url,
+          at: t.completed_at,
+        });
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [task?.id, task?.completed, task?.completed_by, task?.completed_by_name, task?.type, isCollabTask]);
   const shareRowVisibility = showSharePanel ? shareVisibility : (task?.visibility || shareVisibility || 'private');
   const shareRowUsers = showSharePanel
     ? sharePermissions
@@ -959,6 +995,27 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
             {isEvent && <span className="task-detail-status event">Termin</span>}
             {isEvent && isEventEnded && <span className="task-detail-status ended">Beendet</span>}
             {!isEvent && task.completed && <span className="task-detail-status done">Erledigt</span>}
+            {!isEvent && task.completed && completedInfo && (
+              <div className="task-detail-completed-by">
+                <AvatarBadge
+                  name={completedInfo.name}
+                  color={completedInfo.color || '#34C759'}
+                  avatarUrl={completedInfo.avatar_url}
+                  size={18}
+                />
+                <span>
+                  Erledigt von{' '}
+                  <strong>
+                    {String(completedInfo.id) === String(currentUser?.id) ? 'dir' : completedInfo.name}
+                  </strong>
+                  {completedInfo.at && (() => {
+                    try {
+                      return ` · ${format(new Date(completedInfo.at), "d. MMM, HH:mm 'Uhr'", { locale: de })}`;
+                    } catch { return ''; }
+                  })()}
+                </span>
+              </div>
+            )}
             {isOverdue && !isEvent && <span className="task-detail-status overdue">Überfällig</span>}
           </div>
         </div>

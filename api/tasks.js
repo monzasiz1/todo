@@ -41,6 +41,24 @@ async function ensureLocationColumn(pool) {
   }
 }
 
+// ─── Schema: wer hat die Aufgabe erledigt (tasks.completed_by/_at) ───────
+let completedByEnsuredAt = 0;
+let completedByAvailable = false;
+async function ensureCompletedByColumns(pool) {
+  const now = Date.now();
+  if (now - completedByEnsuredAt < LOCATION_COLUMN_TTL_MS) return completedByAvailable;
+  try {
+    await pool.query('ALTER TABLE tasks ADD COLUMN IF NOT EXISTS completed_by INTEGER NULL');
+    await pool.query('ALTER TABLE tasks ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ NULL');
+    completedByAvailable = true;
+  } catch (err) {
+    console.warn('[tasks] ensureCompletedByColumns failed:', err.message);
+    completedByAvailable = false;
+  }
+  completedByEnsuredAt = now;
+  return completedByAvailable;
+}
+
 // ─── Gruppen-Berechtigung pruefen ──────────────────────────────────────────
 // Liefert {allowed, reason, message}. Greift fuer Gruppen-Tasks:
 //   * Owner/Admin der Gruppe → immer erlaubt
@@ -1249,8 +1267,13 @@ module.exports = async function handler(req, res) {
       }
 
       // Owner, has edit permission, or is a member of the group this task belongs to
+      const hasCompletedBy = await ensureCompletedByColumns(pool);
+      const completedBySql = hasCompletedBy
+        ? `, completed_by = CASE WHEN completed THEN NULL ELSE $3::int END,
+           completed_at = CASE WHEN completed THEN NULL ELSE NOW() END`
+        : '';
       const result = await pool.query(
-        `UPDATE tasks SET completed = NOT completed, updated_at = NOW(), last_edited_by = $3
+        `UPDATE tasks SET completed = NOT completed, updated_at = NOW(), last_edited_by = $3${completedBySql}
          WHERE id = $1 AND (
            user_id = $2
            OR EXISTS (SELECT 1 FROM task_permissions WHERE task_id = $1 AND user_id = $2 AND can_edit = true)
@@ -1344,6 +1367,16 @@ module.exports = async function handler(req, res) {
         }
       }
 
+      if (toggled.completed === true && toggled.completed_by) {
+        try {
+          const who = await pool.query('SELECT name, avatar_color, avatar_url FROM users WHERE id = $1', [toggled.completed_by]);
+          if (who.rows[0]) {
+            toggled.completed_by_name = who.rows[0].name || null;
+            toggled.completed_by_color = who.rows[0].avatar_color || null;
+            toggled.completed_by_avatar_url = who.rows[0].avatar_url || null;
+          }
+        } catch { /* optional */ }
+      }
       return res.json({ task: normalizeTaskRow(toggled), nextTask: null });
     } catch (err) {
       console.error('Toggle error:', err);
@@ -1366,11 +1399,18 @@ module.exports = async function handler(req, res) {
         ? 'AND NOT EXISTS (SELECT 1 FROM task_dismissals td WHERE td.task_id = t.id AND td.user_id = $2)'
         : '';
 
+      const hasCompletedBy = await ensureCompletedByColumns(pool);
+      const completedBySelect = hasCompletedBy
+        ? `(SELECT cb.name FROM users cb WHERE cb.id = t.completed_by) AS completed_by_name,
+             (SELECT cb.avatar_color FROM users cb WHERE cb.id = t.completed_by) AS completed_by_color,
+             (SELECT cb.avatar_url FROM users cb WHERE cb.id = t.completed_by) AS completed_by_avatar_url,`
+        : '';
       let rows = [];
       try {
         const result = await pool.query(
           `SELECT t.*, c.name AS category_name, c.color AS category_color, c.icon as category_icon,
              u.name as creator_name, u.avatar_color as creator_color, u.avatar_url as creator_avatar_url,
+             ${completedBySelect}
              editor.name as last_editor_name, editor.avatar_color as last_editor_color, editor.avatar_url as last_editor_avatar_url,
              CASE WHEN t.user_id = $2 THEN true ELSE false END as is_owner,
              CASE
