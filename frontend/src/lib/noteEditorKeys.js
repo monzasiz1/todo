@@ -1,0 +1,252 @@
+// Tastatur-Logik fuer den Notiz-Editor (contentEditable).
+//
+// Alles laeuft ueber das native `beforeinput`-Event: das feuert auf Desktop
+// UND auf der iOS/Android-Bildschirmtastatur zuverlaessig (keydown dort nicht).
+//
+//  1. Link-Chips sind contenteditable=false. Beginnt/endet eine Markierung
+//     IN so einem Chip, verweigert der Browser Loeschen/Ueberschreiben ganz.
+//     -> Markierung vorher so erweitern, dass der Chip komplett drin ist.
+//  2. Checklisten: Enter erzeugt einen neuen Punkt MIT Kaestchen, Enter auf
+//     leerem Punkt beendet die Liste, Ruecktaste am Anfang macht Text daraus.
+//  3. Markdown-Kuerzel am Zeilenanfang + Leertaste:
+//     "- " / "* " Liste, "1. " Nummerierung, "[] " Checkbox,
+//     "# " / "## " / "### " Ueberschrift, "> " Zitat.
+
+const BLOCK_RE = /^(P|DIV|H1|H2|H3|LI|BLOCKQUOTE|PRE)$/;
+
+function selectionIn(root) {
+  const sel = typeof window !== 'undefined' && window.getSelection ? window.getSelection() : null;
+  if (!sel || sel.rangeCount === 0) return null;
+  const range = sel.getRangeAt(0);
+  if (!root.contains(range.commonAncestorContainer)) return null;
+  return { sel, range };
+}
+
+function outermostAtom(node, root) {
+  let atom = null;
+  let n = node;
+  while (n && n !== root) {
+    if (n.nodeType === 1 && n.getAttribute('contenteditable') === 'false') atom = n;
+    n = n.parentNode;
+  }
+  return atom;
+}
+
+function closestEl(node, root, test) {
+  let n = node && node.nodeType === 1 ? node : node?.parentNode;
+  while (n && n !== root) {
+    if (n.nodeType === 1 && test(n)) return n;
+    n = n.parentNode;
+  }
+  return null;
+}
+
+function placeCaret(node, atEnd = false) {
+  const sel = window.getSelection();
+  const r = document.createRange();
+  r.selectNodeContents(node);
+  r.collapse(!atEnd);
+  sel.removeAllRanges();
+  sel.addRange(r);
+}
+
+function textBeforeCaret(block, range) {
+  const r = document.createRange();
+  r.selectNodeContents(block);
+  r.setEnd(range.startContainer, range.startOffset);
+  return r.toString();
+}
+
+function makeCheckItem(contentFragment) {
+  const item = document.createElement('div');
+  item.className = 'ne-check';
+  const cb = document.createElement('input');
+  cb.type = 'checkbox';
+  const span = document.createElement('span');
+  if (contentFragment) span.appendChild(contentFragment);
+  if (!span.textContent) {
+    span.textContent = '';
+    span.appendChild(document.createElement('br'));
+  }
+  item.append(cb, document.createTextNode(' '), span);
+  return { item, span };
+}
+
+// (1) Markierung ueber nicht editierbare Chips ausdehnen.
+// Gibt true zurueck, wenn die Auswahl angepasst wurde.
+export function expandSelectionOverAtoms(root) {
+  const s = selectionIn(root);
+  if (!s || s.sel.isCollapsed) return false;
+  const startAtom = outermostAtom(s.range.startContainer, root);
+  const endAtom = outermostAtom(s.range.endContainer, root);
+  if (!startAtom && !endAtom) return false;
+  const r = s.range.cloneRange();
+  if (startAtom) r.setStartBefore(startAtom);
+  if (endAtom) r.setEndAfter(endAtom);
+  s.sel.removeAllRanges();
+  s.sel.addRange(r);
+  return true;
+}
+
+// (2a) Enter in einem Checklisten-Punkt.
+export function handleChecklistEnter(root) {
+  const s = selectionIn(root);
+  if (!s || !s.sel.isCollapsed) return false;
+  const item = closestEl(s.range.startContainer, root, (n) => n.classList?.contains('ne-check'));
+  if (!item) return false;
+
+  let span = item.querySelector(':scope > span');
+  if (!span) {
+    span = document.createElement('span');
+    item.appendChild(span);
+  }
+
+  // Leerer Punkt -> Liste verlassen (wie in Apple Notizen).
+  if (!span.textContent.replace(/ /g, ' ').trim()) {
+    const p = document.createElement('p');
+    p.appendChild(document.createElement('br'));
+    item.replaceWith(p);
+    placeCaret(p);
+    return true;
+  }
+
+  // Text hinter dem Caret wandert in den neuen Punkt.
+  const tail = document.createRange();
+  if (span.contains(s.range.startContainer)) {
+    tail.setStart(s.range.startContainer, s.range.startOffset);
+  } else {
+    // Caret vor dem Text (z. B. neben dem Kaestchen) -> ganzer Text wandert.
+    tail.setStart(span, 0);
+  }
+  tail.setEnd(span, span.childNodes.length);
+  const frag = tail.extractContents();
+  if (!span.textContent) span.appendChild(document.createElement('br'));
+
+  const { item: next, span: nextSpan } = makeCheckItem(frag);
+  item.after(next);
+  placeCaret(nextSpan);
+  return true;
+}
+
+// (2b) Ruecktaste ganz am Anfang eines Checklisten-Punkts -> normaler Text.
+export function handleChecklistBackspace(root) {
+  const s = selectionIn(root);
+  if (!s || !s.sel.isCollapsed) return false;
+  const item = closestEl(s.range.startContainer, root, (n) => n.classList?.contains('ne-check'));
+  if (!item) return false;
+  const span = item.querySelector(':scope > span');
+  if (span && span.contains(s.range.startContainer) && textBeforeCaret(span, s.range) !== '') return false;
+  const p = document.createElement('p');
+  if (span) while (span.firstChild) p.appendChild(span.firstChild);
+  if (!p.textContent) {
+    p.textContent = '';
+    p.appendChild(document.createElement('br'));
+  }
+  item.replaceWith(p);
+  placeCaret(p);
+  return true;
+}
+
+// (3) Markdown-Kuerzel beim Tippen der Leertaste.
+export function applyMarkdownShortcut(root) {
+  const s = selectionIn(root);
+  if (!s || !s.sel.isCollapsed) return false;
+  const block = closestEl(s.range.startContainer, root, (n) => BLOCK_RE.test(n.tagName));
+  // Nur in normalen Absaetzen (oder direkt im Editor), nicht in Listen/Checks.
+  if (block && !/^(P|DIV)$/.test(block.tagName)) return false;
+  if (block && block.classList?.contains('ne-check')) return false;
+  if (block && closestEl(block, root, (n) => /^(LI|BLOCKQUOTE|PRE|TABLE)$/.test(n.tagName))) return false;
+
+  const container = block || root;
+  const prefix = textBeforeCaret(container, s.range).replace(/ /g, ' ');
+  if (!/^(-|\*|1\.|\[\s?\]|#{1,3}|>)$/.test(prefix)) return false;
+
+  // Kuerzel entfernen
+  const del = document.createRange();
+  del.selectNodeContents(container);
+  del.setEnd(s.range.startContainer, s.range.startOffset);
+  del.deleteContents();
+  // Leerer Absatz braucht ein <br> + Caret, sonst formatiert der Browser nichts.
+  if (!container.textContent && container !== root && !container.querySelector('br')) {
+    container.appendChild(document.createElement('br'));
+  }
+  if (container !== root) placeCaret(container);
+
+  const exec = (cmd, val = null) => document.execCommand(cmd, false, val);
+  if (prefix === '-' || prefix === '*' || prefix === '1.') {
+    // Liste selbst bauen: execCommand wuerde sie IN das <p> schachteln.
+    const list = document.createElement(prefix === '1.' ? 'ol' : 'ul');
+    const li = document.createElement('li');
+    const restRange = document.createRange();
+    restRange.selectNodeContents(container);
+    li.appendChild(restRange.extractContents());
+    if (!li.textContent) { li.textContent = ''; li.appendChild(document.createElement('br')); }
+    list.appendChild(li);
+    if (container === root) root.appendChild(list); else container.replaceWith(list);
+    placeCaret(li);
+    return true;
+  }
+  if (prefix.startsWith('#')) return exec('formatBlock', `<h${prefix.length}>`) || true;
+  if (prefix === '>') return exec('formatBlock', '<blockquote>') || true;
+
+  // Checkbox: restlichen Absatzinhalt in einen Checklisten-Punkt packen
+  const rest = document.createRange();
+  rest.selectNodeContents(container);
+  const frag = rest.extractContents();
+  const { item, span } = makeCheckItem(frag);
+  if (block) {
+    block.replaceWith(item);
+  } else {
+    root.appendChild(item);
+  }
+  placeCaret(span);
+  return true;
+}
+
+// Bindet alles an den Editor. onChange wird nach jeder eigenen DOM-Aenderung
+// aufgerufen (State-Sync/Speichern). Gibt eine Aufraeumfunktion zurueck.
+export function attachEditorKeys(root, { onChange, isComposing, isReadOnly } = {}) {
+  const onBeforeInput = (e) => {
+    if (isReadOnly?.()) return;
+    if (e.isComposing || isComposing?.()) return;
+    const type = e.inputType || '';
+
+    // (1) Auswahl mit Chips am Rand: selbst ausfuehren, sonst passiert nichts.
+    if ((type.startsWith('delete') || type === 'insertText' || type === 'insertReplacementText'
+      || type === 'insertParagraph' || type === 'insertLineBreak' || type === 'insertFromPaste')
+      && expandSelectionOverAtoms(root)) {
+      e.preventDefault();
+      document.execCommand('delete');
+      if (type === 'insertParagraph') document.execCommand('insertParagraph');
+      else if (type === 'insertLineBreak') document.execCommand('insertLineBreak');
+      else if (type === 'insertFromPaste') {
+        const txt = e.dataTransfer?.getData?.('text/plain');
+        if (txt) document.execCommand('insertText', false, txt);
+      } else if (type === 'insertText' || type === 'insertReplacementText') {
+        const txt = e.data ?? e.dataTransfer?.getData?.('text/plain') ?? '';
+        if (txt) document.execCommand('insertText', false, txt);
+      }
+      onChange?.();
+      return;
+    }
+
+    let handled = false;
+    if (type === 'insertParagraph') handled = handleChecklistEnter(root);
+    else if (type === 'deleteContentBackward') handled = handleChecklistBackspace(root);
+    else if (type === 'insertText' && e.data === ' ') handled = applyMarkdownShortcut(root);
+    if (handled) {
+      e.preventDefault();
+      onChange?.();
+    }
+  };
+
+  // Ausschneiden: Chips am Rand ebenfalls komplett mitnehmen.
+  const onCut = () => { expandSelectionOverAtoms(root); };
+
+  root.addEventListener('beforeinput', onBeforeInput);
+  root.addEventListener('cut', onCut);
+  return () => {
+    root.removeEventListener('beforeinput', onBeforeInput);
+    root.removeEventListener('cut', onCut);
+  };
+}
