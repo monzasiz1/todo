@@ -29,8 +29,42 @@ if (VAPID_PUBLIC && VAPID_PRIVATE) {
  * @param {string|null} taskId - optional related task
  * @param {string|null} groupId - optional related group
  */
-async function sendPushToUser(userId, payload, type, taskId = null, groupId = null, refId = null) {
+// Schalter aus den Benachrichtigungs-Einstellungen (users.notification_prefs).
+// Aufrufer uebergeben einen davon als 6. Argument, z. B. 'team_task'.
+const HIGH_URGENCY_TYPES = new Set(['focus_timer', 'reminder', 'reminder_seen']);
+
+const PREF_KEYS = new Set(['reminder', 'daily_tasks', 'engagement', 'team_task', 'group_message']);
+
+async function isPrefEnabled(pool, userId, prefKey) {
+  try {
+    const { rows } = await pool.query('SELECT notification_prefs FROM users WHERE id = $1', [userId]);
+    let prefs = rows[0]?.notification_prefs || {};
+    if (typeof prefs === 'string') {
+      try { prefs = JSON.parse(prefs); } catch { prefs = {}; }
+    }
+    return prefs[prefKey] !== false;
+  } catch (err) {
+    console.error('[pushService] pref lookup failed:', err.message);
+    return true;
+  }
+}
+
+/**
+ * @param {string|null} refIdOrPrefKey - entweder eine Referenz-ID (z. B. die
+ *   gemeldete Chat-Nachricht) oder ein Einstellungs-Schalter aus PREF_KEYS.
+ *   Ist der Schalter beim Nutzer aus, wird nichts gesendet und nichts geloggt.
+ */
+async function sendPushToUser(userId, payload, type, taskId = null, groupId = null, refIdOrPrefKey = null) {
   const pool = getPool();
+
+  let refId = refIdOrPrefKey;
+  if (typeof refIdOrPrefKey === 'string' && PREF_KEYS.has(refIdOrPrefKey)) {
+    refId = null;
+    if (!(await isPrefEnabled(pool, userId, refIdOrPrefKey))) {
+      console.log(`[pushService] pref '${refIdOrPrefKey}' disabled for user ${userId} — skipping ${type}`);
+      return 0;
+    }
+  }
 
   // ─── STEP 1: ALWAYS log to notification_log FIRST ───────────────────────
   // This guarantees the in-app notification bell always shows entries,
@@ -96,7 +130,12 @@ async function sendPushToUser(userId, payload, type, taskId = null, groupId = nu
       keys: { p256dh: sub.keys_p256dh, auth: sub.keys_auth },
     };
     try {
-      await webpush.sendNotification(pushSub, notifPayload);
+      // Zeitkritische Typen mit hoher Dringlichkeit, sonst stellen Browser
+      // (v. a. Android im Energiesparmodus) sie u. U. stark verzoegert zu.
+      const pushOptions = HIGH_URGENCY_TYPES.has(type)
+        ? { urgency: 'high', TTL: 60 * 60 }
+        : { urgency: 'normal', TTL: 24 * 60 * 60 };
+      await webpush.sendNotification(pushSub, notifPayload, pushOptions);
       sent++;
       console.log(`[pushService] Push sent to subscription ${sub.id} for user ${userId}`);
     } catch (err) {
