@@ -856,8 +856,8 @@ export const api = {
   getCheckoutSession: (sessionId) =>
     request(`/billing/session?id=${encodeURIComponent(sessionId)}`),
 
-  checkAppleSubscriptionEligibility: () =>
-    request('/billing/apple-eligibility', { method: 'POST' }),
+  checkAppleSubscriptionEligibility: (plan) =>
+    request('/billing/apple-eligibility', { method: 'POST', body: JSON.stringify({ plan }) }),
 
   verifyAppleSubscription: () =>
     request('/billing/apple-verify', { method: 'POST' }),

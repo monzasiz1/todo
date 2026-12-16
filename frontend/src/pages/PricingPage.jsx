@@ -12,10 +12,10 @@ import { api } from '../utils/api';
 import { reloadApp } from '../utils/reloadApp';
 import { useAuthStore } from '../store/authStore';
 import {
-  getAppleEntitlementId,
+  buyApplePlan,
   getApplePackages,
+  isAppleUpgrade,
   isNativeIOS,
-  purchaseApplePackage,
   restoreApplePurchases,
 } from '../lib/applePurchases';
 
@@ -214,7 +214,8 @@ export default function PricingPage() {
       return;
     }
 
-    if (hasPaidPlan) {
+    const appleUpgrade = nativeIOS && isAppleUpgrade(activeProvider, planId, targetPlanId);
+    if (hasPaidPlan && !appleUpgrade) {
       if (activeProvider === 'apple') {
         window.location.assign(APPLE_SUBSCRIPTIONS_URL);
         return;
@@ -248,19 +249,10 @@ export default function PricingPage() {
         if (!selectedPackage) {
           throw new Error('Dieses Abo ist im App Store noch nicht verfügbar.');
         }
-        const eligibility = await api.checkAppleSubscriptionEligibility();
-        if (eligibility?.allowed !== true) {
-          throw new Error('Für dieses Konto ist kein neuer Apple-Abo-Kauf möglich.');
-        }
-        const { customerInfo } = await purchaseApplePackage(userId, selectedPackage);
-        const entitlementId = getAppleEntitlementId(targetPlanId);
-        if (!customerInfo?.entitlements?.active?.[entitlementId]) {
-          throw new Error('Apple hat den Kauf nicht als aktives Abo bestätigt.');
-        }
-        const synced = await api.verifyAppleSubscription();
-        if (synced?.plan !== targetPlanId && !(targetPlanId === 'pro' && synced?.plan === 'team')) {
-          throw new Error('Der Kauf ist erfolgt, aber BeeQu konnte den Abo-Status noch nicht bestätigen. Bitte versuche „Käufe wiederherstellen“.');
-        }
+        const { notice } = await buyApplePlan({
+          api, userId, aPackage: selectedPackage, targetPlan: targetPlanId,
+        });
+        if (notice) window.alert(notice);
         await refreshUser();
         reloadApp();
         return;
@@ -458,7 +450,7 @@ export default function PricingPage() {
                 onClick={() => handleSelect(p.id)}
                 disabled={isCurrent || isLoading || !!loading
                   || (nativeIOS && p.id !== 'free'
-                    && (billingPlanLoading || !!billingPlanError || !serverPlanId || hasPaidPlan
+                    && (billingPlanLoading || !!billingPlanError || !serverPlanId || (hasPaidPlan && activeProvider !== 'apple')
                       || !applePackages[`${p.id}_${interval}`]))}
               >
                 {isLoading
@@ -466,7 +458,11 @@ export default function PricingPage() {
                   : isCurrent
                     ? 'Aktueller Plan'
                     : hasPaidPlan
-                      ? nativeIOS ? 'Abo bereits aktiv' : 'Plan wechseln'
+                      ? nativeIOS
+                        ? activeProvider === 'apple'
+                          ? isAppleUpgrade(activeProvider, planId, p.id) ? `Auf ${p.label} upgraden` : 'Über Apple wechseln'
+                          : 'Abo bereits aktiv'
+                        : 'Plan wechseln'
                       : p.id === 'free'
                         ? 'Zu Free wechseln'
                         : nativeIOS ? `${p.label} abonnieren` : `${p.label} wählen`}

@@ -11,10 +11,10 @@ import { useAuthStore } from '../store/authStore';
 import { useBillingPlan } from '../hooks/useBillingPlan';
 import AppleSubscriptionNotice from './AppleSubscriptionNotice';
 import {
-  getAppleEntitlementId,
+  buyApplePlan,
   getApplePackages,
+  isAppleUpgrade,
   isNativeIOS,
-  purchaseApplePackage,
   restoreApplePurchases,
 } from '../lib/applePurchases';
 
@@ -93,7 +93,8 @@ export default function UpgradeModal({ onClose, feature, recommendPlan = 'pro' }
   };
 
   const handleUpgrade = async (planId) => {
-    if (hasPaidPlan) {
+    const appleUpgrade = nativeIOS && isAppleUpgrade(activeProvider, currentPlan, planId);
+    if (hasPaidPlan && !appleUpgrade) {
       if (activeProvider === 'apple' || !nativeIOS) {
         return handleManage();
       }
@@ -110,20 +111,10 @@ export default function UpgradeModal({ onClose, feature, recommendPlan = 'pro' }
         }
         const aPackage = applePackages[`${planId}_${interval}`];
         if (!aPackage) throw new Error('Dieses Abo ist im App Store noch nicht verfügbar.');
-        const eligibility = await api.checkAppleSubscriptionEligibility();
-        if (eligibility?.allowed !== true) {
-          throw new Error('Für dieses Konto ist kein neuer Apple-Abo-Kauf möglich.');
-        }
-
-        const { customerInfo } = await purchaseApplePackage(userId, aPackage);
-        const entitlementId = getAppleEntitlementId(planId);
-        if (!customerInfo?.entitlements?.active?.[entitlementId]) {
-          throw new Error('Apple hat den Kauf nicht als aktives Abo bestätigt.');
-        }
-        const synced = await api.verifyAppleSubscription();
-        if (synced?.plan !== planId && !(planId === 'pro' && synced?.plan === 'team')) {
-          throw new Error('Der Kauf ist erfolgt, aber BeeQu konnte den Abo-Status noch nicht bestätigen. Bitte versuche „Käufe wiederherstellen“.');
-        }
+        const { notice } = await buyApplePlan({
+          api, userId, aPackage, targetPlan: planId,
+        });
+        if (notice) window.alert(notice);
         await refreshUser();
         onClose();
         reloadApp();
@@ -255,7 +246,8 @@ export default function UpgradeModal({ onClose, feature, recommendPlan = 'pro' }
               const aPackage = applePackages[`${planId}_${interval}`];
               const isCurrent = currentPlan === planId;
               const appleCanPurchase = !nativeIOS
-                || (!billingPlanLoading && !billingPlanError && serverPlan === 'free' && !!aPackage);
+                || (!billingPlanLoading && !billingPlanError && !!aPackage
+                  && (serverPlan === 'free' || isAppleUpgrade(activeProvider, serverPlan, planId)));
 
               return (
                 <div
@@ -296,13 +288,15 @@ export default function UpgradeModal({ onClose, feature, recommendPlan = 'pro' }
                   <button
                     className={`upgrade-plan-btn ${isRecommended ? 'primary' : 'secondary'}`}
                     onClick={() => handleUpgrade(planId)}
-                    disabled={!!loading || isCurrent || (nativeIOS && (hasPaidPlan || !appleCanPurchase))}
+                    disabled={!!loading || isCurrent || (nativeIOS && ((hasPaidPlan && !isAppleUpgrade(activeProvider, currentPlan, planId)) || !appleCanPurchase))}
                   >
                     {isCurrent
                       ? 'Aktueller Plan'
                       : isLoading
                         ? 'Wird gestartet…'
-                        : hasPaidPlan && nativeIOS
+                        : nativeIOS && isAppleUpgrade(activeProvider, currentPlan, planId)
+                          ? `Auf ${plan.label} upgraden`
+                          : hasPaidPlan && nativeIOS
                           ? 'Abo bereits aktiv'
                           : nativeIOS ? `${plan.label} abonnieren` : `${plan.label} wählen`}
                   </button>
