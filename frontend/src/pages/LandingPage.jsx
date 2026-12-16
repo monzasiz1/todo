@@ -74,7 +74,7 @@ const featureCopy = [
 // Reihenfolge = echte App-Nav: Home · Kalender · Notes · Gruppen · Budget · Profil.
 const storyChapters = [
   {
-    id: 'home', src: '/bilder/homehandy.png', navLabel: 'Home',
+    id: 'home', src: '/bilder/homehandy-2026.jpg', navLabel: 'Home',
     icon: LayoutDashboard, color: '#007AFF',
     eyebrow: 'Home',
     title: 'Dein Tag auf einen Blick.',
@@ -82,7 +82,7 @@ const storyChapters = [
     plan: 'Alle Pläne',
   },
   {
-    id: 'kalender', src: '/bilder/kalenderhandy.png', navLabel: 'Kalender',
+    id: 'kalender', src: '/bilder/kalenderhandy-2026.jpg', navLabel: 'Kalender',
     icon: CalendarDays, color: '#34C759',
     eyebrow: 'Kalender',
     title: 'Termine im Griff.',
@@ -439,7 +439,7 @@ export default function LandingPage() {
               <PeekingBuddies positions={['28%', '50%', '72%']} scale={0.62} className="peek-on-phone" />
               <div className="lp-hero-phone-screen">
                 <PhoneStatusBar />
-                <img src="/bilder/homehandy.png" alt="BeeQu App — Home" draggable={false} />
+                <img src="/bilder/homehandy-2026.jpg" alt="BeeQu App — Home" draggable={false} />
               </div>
             </div>
 
@@ -528,71 +528,60 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ══════════ WERBEBLOCK: GRUPPEN-TERMIN (Termin-Detail) ══════════ */}
-      <section className="lp-ai lp-event" id="termine">
+      {/* ══════════ WERBEBLOCK: GRUPPEN-TERMIN — großer Showcase ══════════ */}
+      <section className="lp-event" id="termine">
         <div className="lp-container">
-          <div className="lp-ai-card">
-            <Honeycomb className="lp-ai-hex" a="rgba(0,122,255,0.12)" b="rgba(58,109,240,0.1)" />
-            <div className="lp-ai-grid lp-event-grid">
-              <motion.div
-                className="lp-ai-copy"
-                initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-60px' }}
-                variants={{ visible: { transition: { staggerChildren: 0.08 } } }}
-              >
-                <motion.span className="lp-kicker" variants={fadeUp}>Gruppen-Termine</motion.span>
-                <motion.h2 variants={fadeUp}>Ein Termin.<br /><span className="lp-hero-accent">Alles geklärt.</span></motion.h2>
-                <motion.p variants={fadeUp}>
-                  Geburtstagsparty, Elternabend, Team-Offsite: Wer kommt, was wird mitgebracht, wo trefft ihr euch?
-                  In BeeQu steht alles direkt im Termin — kein Hin und Her im Gruppenchat.
-                </motion.p>
-                <motion.div className="lp-ai-points" variants={fadeUp}>
-                  {[
-                    { icon: ThumbsUp,      text: 'Abstimmung mit einem Tipp — „Bin dabei" oder „Kann nicht", alle sehen sofort den Stand.' },
-                    { icon: MessageSquare, text: 'Kommentare direkt am Termin statt verstreut in fünf Chats.' },
-                    { icon: Paperclip,     text: 'Einladung, Notizen und Dateien hängen dort, wo sie gebraucht werden.' },
-                    { icon: MapPin,        text: 'Ort, Uhrzeit und Erinnerung — mit einem Klick in der Karte geöffnet.' },
-                  ].map(({ icon: Icon, text }) => (
-                    <div key={text} className="lp-ai-point">
-                      <span className="lp-ai-point-ico"><Icon size={16} /></span>
-                      <span>{text}</span>
-                    </div>
-                  ))}
-                </motion.div>
-                <motion.div className="lp-ai-cta" variants={fadeUp}>
-                  <button onClick={openRegister} className="lp-btn lp-primary lp-btn-lg">
-                    Gruppe kostenlos starten <ArrowRight size={17} />
-                  </button>
-                </motion.div>
-              </motion.div>
+          <motion.div
+            className="lp-section-head center lp-event-head"
+            initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-60px' }}
+            variants={{ visible: { transition: { staggerChildren: 0.08 } } }}
+          >
+            <motion.span className="lp-kicker" variants={fadeUp}>Gruppen-Termine</motion.span>
+            <motion.h2 variants={fadeUp}>Ein Termin.<br /><span className="lp-hero-accent">Alles geklärt.</span></motion.h2>
+            <motion.p variants={fadeUp}>
+              Wer kommt, wer bringt was mit, wo trefft ihr euch? Zusagen, Kommentare, Notizen und Dateien
+              stehen direkt im Termin — kein Hin und Her im Gruppenchat.
+            </motion.p>
+          </motion.div>
 
-              <motion.div
-                className="lp-event-shot"
-                initial={{ opacity: 0, y: 30, scale: 0.97 }} whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                viewport={{ once: true, margin: '-60px' }} transition={{ duration: 0.6, ease }}
-              >
-                <div className="lp-event-glow" aria-hidden />
-                <img
-                  src="/bilder/termin-detail.png"
-                  alt="BeeQu Termin-Ansicht: Geburtstagsparty mit Abstimmung, Kommentaren und Dateien"
-                  loading="lazy"
-                  draggable={false}
-                />
-                <div className="lp-float lp-event-badge lp-event-badge-vote">
-                  <span className="lp-float-ico lp-event-ico-green"><ThumbsUp size={14} /></span>
-                  <div>
-                    <span className="lp-float-title">9 von 12 abgestimmt</span>
-                    <span className="lp-float-sub">Live in der Gruppe</span>
-                  </div>
-                </div>
-                <div className="lp-float lp-event-badge lp-event-badge-chat">
-                  <span className="lp-float-ico"><MessageSquare size={14} /></span>
-                  <div>
-                    <span className="lp-float-title">5 neue Kommentare</span>
-                    <span className="lp-float-sub">Freundeskreis · Orga-Team</span>
-                  </div>
-                </div>
+          <motion.figure
+            className="lp-event-shot"
+            initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: '-80px' }} transition={{ duration: 0.7, ease }}
+          >
+            <div className="lp-event-glow" aria-hidden />
+            <img
+              src="/bilder/termin-gruppe.jpg"
+              alt="BeeQu Termin-Ansicht: Geburtstagsparty mit Abstimmung, Kommentaren, Notizen und Dateien"
+              width="1800" height="2100"
+              loading="lazy"
+              draggable={false}
+            />
+          </motion.figure>
+
+          <motion.div
+            className="lp-event-features"
+            initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-60px' }}
+            variants={{ visible: { transition: { staggerChildren: 0.07 } } }}
+          >
+            {[
+              { icon: ThumbsUp,      title: 'Zu- und Absagen',  text: 'Ein Tipp genügt — alle sehen sofort, wer dabei ist.' },
+              { icon: MessageSquare, title: 'Kommentare',       text: 'Absprachen bleiben am Termin statt in fünf Chats.' },
+              { icon: Paperclip,     title: 'Notizen & Dateien', text: 'Einladung, Liste, Plan — genau dort, wo sie gebraucht werden.' },
+              { icon: MapPin,        title: 'Ort & Erinnerung', text: 'Adresse mit einem Klick in der Karte, Erinnerung inklusive.' },
+            ].map(({ icon: Icon, title, text }, i) => (
+              <motion.div key={title} className="lp-event-feature" variants={fadeUp} custom={i}>
+                <span className="lp-event-feature-ico"><Icon size={18} /></span>
+                <strong>{title}</strong>
+                <span>{text}</span>
               </motion.div>
-            </div>
+            ))}
+          </motion.div>
+
+          <div className="lp-event-cta">
+            <button onClick={openRegister} className="lp-btn lp-primary lp-btn-lg">
+              Gruppe kostenlos starten <ArrowRight size={17} />
+            </button>
           </div>
         </div>
       </section>
