@@ -2517,3 +2517,28 @@ html[data-theme="dark"] .nem-mobile-sheet {
     transition: none;
   }
 }
+
+/* ────────────────────────────────────────────────────────────
+   Handy: Editor an den sichtbaren Bereich (visualViewport) heften.
+   Werte setzt NoteEditorModal (--nem-vv-top / --nem-vv-h). Keine dvh-
+   Hoehen mehr im Vollbild-Editor: die haben mit Safaris Tastatur-Scroll
+   eine Endlosschleife ausgeloest (kompletter Freeze ab ~1 Bildschirm Text).
+   ──────────────────────────────────────────────────────────── */
+@media (max-width: 720px) {
+  .nem-overlay {
+    inset: auto;
+    top: var(--nem-vv-top, 0px);
+    left: 0;
+    right: 0;
+    height: var(--nem-vv-h, 100%);
+    overflow: hidden;
+  }
+  .nem-sheet {
+    height: 100%;
+    min-height: 0;
+    max-height: 100%;
+  }
+  .nem-editor {
+    min-height: 220px;
+  }
+}
