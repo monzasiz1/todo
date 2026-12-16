@@ -7,11 +7,12 @@ import ManualTaskForm from '../components/ManualTaskForm';
 import DashboardFilter from '../components/DashboardFilter';
 import TaskCard from '../components/TaskCard';
 import FocusTimer from '../components/FocusTimer';
-import { CheckCircle2, Circle, Clock, ChevronDown, CalendarDays, AlertTriangle, Target, Plus, X, ChevronsDown, Flame, Zap, TrendingUp, CheckCheck, Coffee, Sunset, Moon, Cake } from 'lucide-react';
+import { CheckCircle2, Circle, Clock, ChevronDown, CalendarDays, AlertTriangle, Target, Plus, X, ChevronsDown, Flame, Zap, TrendingUp, CheckCheck, Coffee, Sunset, Moon, Cake, Repeat } from 'lucide-react';
 import { isToday, isTomorrow, isThisWeek, isPast, parseISO, format, startOfDay, compareAsc } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { usePlan } from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
+import { isRecurringTask } from '../lib/taskSeries';
 
 function getSeriesKey(task) {
   // Use user_id + normalized title + recurrence_rule as key.
@@ -142,6 +143,7 @@ function groupTasksByDate(tasks) {
   const noDate = [];
   const pastEvents = [];
   const birthdays = [];
+  const recurring = [];
 
   for (const task of tasks) {
     if (task.completed) continue;
@@ -162,6 +164,11 @@ function groupTasksByDate(tasks) {
     const todayInRange = isMultiDay && d <= now && dEnd >= todayStart;
 
     const isBirthday = isBirthdayTask(task);
+    // Wiederkehrende (ausser Geburtstage, die haben eine eigene Section)
+    // werden ganz unten gesammelt. In den Datums-Sections bleiben sie nur,
+    // wenn sie dringend sind (Ueberfaellig / Heute / Morgen).
+    const isRecurring = !isBirthday && isRecurringTask(task);
+    if (isRecurring) recurring.push(task);
     const isThisWeekDate = isToday(d) || isTomorrow(d) || isThisWeek(d, { weekStartsOn: 1 });
 
     // Geburtstage zusaetzlich in eigene Section, wenn sie Heute oder in
@@ -175,7 +182,7 @@ function groupTasksByDate(tasks) {
     } else if (isPast(dEnd) && !isToday(dEnd)) {
       // Beendete Termine archivieren – nicht als überfällig markieren
       if (isEventEnded(task, nowTs)) {
-        pastEvents.push(task);
+        if (!isRecurring) pastEvents.push(task);
       } else if (!isBirthday) {
         // Geburtstage sollen nicht in "Überfällig" landen.
         overdue.push(task);
@@ -184,6 +191,8 @@ function groupTasksByDate(tasks) {
       today.push(task);
     } else if (isTomorrow(d)) {
       tomorrow.push(task);
+    } else if (isRecurring) {
+      // nur in "Wiederkehrend"
     } else if (isThisWeek(d, { weekStartsOn: 1 })) {
       thisWeek.push(task);
     } else {
@@ -218,6 +227,7 @@ function groupTasksByDate(tasks) {
     { key: 'birthdays', label: 'Geburtstage', icon: Cake, color: '#FF2D92', tasks: sortByDate(birthdays) },
     { key: 'nodate', label: 'Ohne Datum', icon: Circle, color: '#8E8E93', tasks: sortGroup(noDate) },
     { key: 'past_events', label: 'Vergangene Termine', icon: CalendarDays, color: '#8E8E93', tasks: sortGroup(pastEvents) },
+    { key: 'recurring', label: 'Wiederkehrend', icon: Repeat, color: '#30B0C7', tasks: sortByDate(recurring) },
   ].filter((g) => g.tasks.length > 0);
 }
 
@@ -764,6 +774,65 @@ export default function Dashboard() {
     if (t.priority) priorityCounts[t.priority] = (priorityCounts[t.priority] || 0) + 1;
   }
 
+  // "Wiederkehrend" steht ganz unten (nach "Erledigt"), die uebrigen Sections oben.
+  const mainGroups = groups.filter((g) => g.key !== 'recurring');
+  const recurringGroup = groups.find((g) => g.key === 'recurring');
+  const renderSection = (group) => {
+    const Icon = group.icon;
+    const collapsed = collapsedSections[group.key];
+    const visibleCount = groupVisibleCounts[group.key] || INITIAL_GROUP_VISIBLE;
+    const visibleTasks = group.tasks.slice(0, visibleCount);
+    const hasMore = visibleTasks.length < group.tasks.length;
+    const isExpanded = !hasMore && group.tasks.length > INITIAL_GROUP_VISIBLE;
+    return (
+      <div key={group.key} className="dash-section" data-section={group.key}>
+        <button
+          className="dash-section-header"
+          onClick={() => toggleSection(group.key)}
+        >
+          <div className="dash-section-left">
+            <div className="dash-section-icon" style={{ background: `${group.color}15`, color: group.color }}>
+              <Icon size={16} />
+            </div>
+            <span className="dash-section-title">{group.label}</span>
+            <span className="dash-section-count">{group.tasks.length}</span>
+          </div>
+          <ChevronDown
+            size={16}
+            className={`dash-section-chevron ${collapsed ? '' : 'open'}`}
+          />
+        </button>
+        <AnimatePresence initial={false}>
+          {!collapsed && (
+            <motion.div
+              className="dash-section-list"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.24, ease: 'easeInOut' }}
+            >
+              {visibleTasks.map((task, i) => (
+                <TaskCard key={task.id} task={task} index={i} showDashboardDateTile disableLayout />
+              ))}
+              {group.tasks.length > INITIAL_GROUP_VISIBLE && (
+                <button className={`dash-section-expander ${isExpanded ? 'expanded' : ''}`} onClick={() => toggleExpandedInSection(group.key, group.tasks.length)}>
+                  <span className="dash-section-expander-line" aria-hidden />
+                  <span className="dash-section-expander-copy">
+                    <ChevronsDown size={14} className="dash-section-expander-icon" />
+                    {isExpanded
+                      ? 'Weniger anzeigen'
+                      : `${group.tasks.length - visibleTasks.length} weitere anzeigen`}
+                  </span>
+                  <span className="dash-section-expander-line" aria-hidden />
+                </button>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  };
+
   return (
     <div className="dashboard-page">
       {/* Header */}
@@ -950,62 +1019,8 @@ export default function Dashboard() {
       {/* Date-Grouped Task Sections */}
       {loading && tasks.length === 0 ? (
         <DashboardLoadingState />
-      ) : groups.length > 0 ? (
-        groups.map((group) => {
-          const Icon = group.icon;
-          const collapsed = collapsedSections[group.key];
-          const visibleCount = groupVisibleCounts[group.key] || INITIAL_GROUP_VISIBLE;
-          const visibleTasks = group.tasks.slice(0, visibleCount);
-          const hasMore = visibleTasks.length < group.tasks.length;
-          const isExpanded = !hasMore && group.tasks.length > INITIAL_GROUP_VISIBLE;
-          return (
-            <div key={group.key} className="dash-section" data-section={group.key}>
-              <button
-                className="dash-section-header"
-                onClick={() => toggleSection(group.key)}
-              >
-                <div className="dash-section-left">
-                  <div className="dash-section-icon" style={{ background: `${group.color}15`, color: group.color }}>
-                    <Icon size={16} />
-                  </div>
-                  <span className="dash-section-title">{group.label}</span>
-                  <span className="dash-section-count">{group.tasks.length}</span>
-                </div>
-                <ChevronDown
-                  size={16}
-                  className={`dash-section-chevron ${collapsed ? '' : 'open'}`}
-                />
-              </button>
-              <AnimatePresence initial={false}>
-                {!collapsed && (
-                  <motion.div
-                    className="dash-section-list"
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.24, ease: 'easeInOut' }}
-                  >
-                    {visibleTasks.map((task, i) => (
-                      <TaskCard key={task.id} task={task} index={i} showDashboardDateTile disableLayout />
-                    ))}
-                    {group.tasks.length > INITIAL_GROUP_VISIBLE && (
-                      <button className={`dash-section-expander ${isExpanded ? 'expanded' : ''}`} onClick={() => toggleExpandedInSection(group.key, group.tasks.length)}>
-                        <span className="dash-section-expander-line" aria-hidden />
-                        <span className="dash-section-expander-copy">
-                          <ChevronsDown size={14} className="dash-section-expander-icon" />
-                          {isExpanded
-                            ? 'Weniger anzeigen'
-                            : `${group.tasks.length - visibleTasks.length} weitere anzeigen`}
-                        </span>
-                        <span className="dash-section-expander-line" aria-hidden />
-                      </button>
-                    )}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          );
-        })
+      ) : mainGroups.length > 0 ? (
+        mainGroups.map(renderSection)
       ) : (
         <div className="empty-state">
           <div className="empty-state-icon">
@@ -1052,6 +1067,9 @@ export default function Dashboard() {
           </AnimatePresence>
         </div>
       )}
+
+      {/* Wiederkehrende Eintraege gesammelt (eine Karte pro Serie) */}
+      {recurringGroup && renderSection(recurringGroup)}
     </div>
   );
 }

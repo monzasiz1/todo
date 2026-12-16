@@ -760,7 +760,7 @@ async function getRecurrenceExceptionKeys(pool, parentIds) {
   return new Set(result.rows.map((row) => `${row.recurrence_parent_id}:${toIsoDateStr(row.occurrence_date)}`));
 }
 
-async function notifyRecurringOccurrenceDeleted(pool, parentId, ownerId) {
+async function collectTaskAudience(pool, taskId, ownerId) {
   const recipients = await pool.query(
     `SELECT DISTINCT user_id FROM (
        SELECT $2::int AS user_id
@@ -780,14 +780,23 @@ async function notifyRecurringOccurrenceDeleted(pool, parentId, ownerId) {
         WHERE gt.task_id = $1
      ) visible_users
      WHERE user_id IS NOT NULL`,
-    [parentId, ownerId]
+    [taskId, ownerId]
   );
-  await Promise.all((recipients.rows || []).map(async ({ user_id: recipientId }) => {
+  return (recipients.rows || []).map((row) => row.user_id);
+}
+
+async function broadcastTaskAudience(recipientIds, change) {
+  await Promise.all((recipientIds || []).map(async (recipientId) => {
     await cacheManager.invalidateByEvent(String(recipientId), 'task_deleted').catch(() => {});
-    await realtimeBroadcast(`rt-tasks-${recipientId}`, 'task_changed', { change: 'recurrence_occurrence_deleted' }).catch((err) => {
-      console.error('[tasks] recurrence delete broadcast failed:', err.message);
+    await realtimeBroadcast(`rt-tasks-${recipientId}`, 'task_changed', { change }).catch((err) => {
+      console.error('[tasks] delete broadcast failed:', err.message);
     });
   }));
+}
+
+async function notifyRecurringOccurrenceDeleted(pool, parentId, ownerId) {
+  const recipientIds = await collectTaskAudience(pool, parentId, ownerId);
+  await broadcastTaskAudience(recipientIds, 'recurrence_occurrence_deleted');
 }
 
 async function getDismissalsEnabled(pool) {
@@ -1770,6 +1779,85 @@ module.exports = async function handler(req, res) {
     try {
       const rawId = segments[0];
       const mode = String(req.query?.mode || '').toLowerCase();
+
+      // ── Ganze Serie ──────────────────────────────────────────────────────
+      // ?mode=series         → komplette Serie fuer alle loeschen (Vorlage +
+      //                        alle materialisierten Vorkommen). Erlaubt fuer
+      //                        Ersteller oder Gruppen-Admin.
+      // ?mode=series_dismiss → komplette Serie nur aus dem eigenen Kalender
+      //                        entfernen (fuer alle erlaubt).
+      // Funktioniert egal welches Vorkommen geoeffnet ist: virtuell (v_<id>_<datum>),
+      // materialisiert (recurrence_parent_id) oder die Vorlage selbst.
+      if (mode === 'series' || mode === 'series_dismiss') {
+        let seriesId = null;
+        const virtualSeries = parseVirtualId(rawId);
+        if (virtualSeries) {
+          seriesId = Number(virtualSeries.parentId);
+        } else {
+          const rowId = Number(rawId);
+          if (!Number.isSafeInteger(rowId) || rowId <= 0) {
+            return res.status(400).json({ error: 'Ungültige ID' });
+          }
+          const rowResult = await pool.query(
+            'SELECT id, recurrence_parent_id, recurrence_rule FROM tasks WHERE id = $1 LIMIT 1',
+            [rowId]
+          );
+          const row = rowResult.rows[0];
+          if (!row) return res.status(404).json({ error: 'Aufgabe nicht gefunden' });
+          const parentOfRow = Number(row.recurrence_parent_id);
+          if (Number.isSafeInteger(parentOfRow) && parentOfRow > 0) seriesId = parentOfRow;
+          else if (row.recurrence_rule) seriesId = Number(row.id);
+        }
+        if (!Number.isSafeInteger(seriesId) || seriesId <= 0) {
+          return res.status(400).json({ error: 'Dieser Eintrag gehört zu keiner Serie' });
+        }
+
+        const seriesResult = await pool.query(
+          'SELECT id, user_id FROM tasks WHERE id = $1 LIMIT 1',
+          [seriesId]
+        );
+        const series = seriesResult.rows[0];
+        if (!series) return res.status(404).json({ error: 'Serie nicht gefunden' });
+
+        if (mode === 'series_dismiss') {
+          await pool.query(
+            `INSERT INTO task_dismissals (user_id, task_id)
+             SELECT $1, t.id FROM tasks t WHERE t.id = $2 OR t.recurrence_parent_id = $2
+             ON CONFLICT (user_id, task_id) DO NOTHING`,
+            [user.id, seriesId]
+          );
+          await cacheManager.invalidateByEvent(String(user.id), 'task_deleted');
+          return res.json({ success: true, action: 'series_dismiss', series_id: seriesId });
+        }
+
+        const isSeriesOwner = Number(series.user_id) === Number(user.id);
+        let isSeriesGroupAdmin = false;
+        if (!isSeriesOwner) {
+          const adminCheck = await pool.query(
+            `SELECT 1 FROM group_tasks gt
+               JOIN group_members gm ON gm.group_id = gt.group_id
+              WHERE gt.task_id = $1 AND gm.user_id = $2 AND gm.role IN ('owner','admin')
+              LIMIT 1`,
+            [seriesId, user.id]
+          );
+          isSeriesGroupAdmin = adminCheck.rowCount > 0;
+        }
+        if (!isSeriesOwner && !isSeriesGroupAdmin) {
+          return res.status(403).json({ error: 'Nur der Ersteller oder ein Gruppen-Admin kann die ganze Serie löschen' });
+        }
+        const seriesEditCheck = await canEditGroupTask(pool, seriesId, user.id);
+        if (!seriesEditCheck.allowed) {
+          return res.status(403).json({ error: seriesEditCheck.message || 'Keine Berechtigung' });
+        }
+
+        // Empfaenger VOR dem Loeschen sammeln (Gruppen-/Freigabe-Zeilen
+        // verschwinden per Cascade mit der Vorlage).
+        const audience = await collectTaskAudience(pool, seriesId, series.user_id).catch(() => [Number(user.id)]);
+        await pool.query('DELETE FROM tasks WHERE id = $1 OR recurrence_parent_id = $1', [seriesId]);
+        await broadcastTaskAudience(audience, 'recurrence_series_deleted');
+        await cacheManager.invalidateByEvent(String(user.id), 'task_deleted');
+        return res.json({ success: true, action: 'series', series_id: seriesId });
+      }
 
       // ── Virtuelle Recurring-Instanz ──────────────────────────────────────
       // Bei dismiss: materialisieren, dann dismissal-Eintrag setzen, damit die

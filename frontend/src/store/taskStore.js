@@ -2,6 +2,7 @@
 import { api } from '../utils/api';
 import { getAllQueued, removeQueued, incrementRetry } from '../utils/offlineQueue';
 import { useGroupStore } from './groupStore';
+import { getSeriesParentId, belongsToSeries } from '../lib/taskSeries';
 
 const TASK_CACHE_KEY = 'beequ_tasks_cache_v1';
 const TASK_RANGE_CACHE_KEY = 'beequ_tasks_range_cache_v3';
@@ -722,6 +723,44 @@ export const useTaskStore = create((set, get) => ({
     if (pendingTaskDeletes.has(key)) return;
 
     const mode = options.mode || null; // 'full' | 'dismiss' | null
+
+    // ───────────────────────────────────────────────────────────────
+    // GANZE SERIE: 'series' (fuer alle loeschen) bzw. 'series_dismiss'
+    // (nur aus dem eigenen Kalender). Entfernt Vorlage + alle Vorkommen
+    // sofort lokal und ruft den Server direkt auf (kein Undo-Timer, die
+    // Auswahl im Dialog ist die Bestaetigung).
+    // ───────────────────────────────────────────────────────────────
+    if (mode === 'series' || mode === 'series_dismiss') {
+      const sourceTask = options.task || deletedTask || { id };
+      const seriesId = getSeriesParentId(sourceTask);
+      const prevTasks = get().tasks;
+      const removedKeys = new Set([key]);
+      for (const t of prevTasks) {
+        if (seriesId && belongsToSeries(t, seriesId)) removedKeys.add(String(t.id));
+      }
+      removedKeys.forEach((k) => pendingDeleteIds.add(k));
+      set((s) => ({ tasks: s.tasks.filter((t) => !removedKeys.has(String(t.id))), rangeCache: {} }));
+      writeCachedTaskRanges({});
+      removedKeys.forEach((k) => {
+        try { useGroupStore.getState().removeTaskLocally(k); } catch { /* groupStore optional */ }
+      });
+      try {
+        await api.deleteTask(id, { mode });
+      } catch (err) {
+        removedKeys.forEach((k) => pendingDeleteIds.delete(k));
+        set({ tasks: prevTasks, rangeCache: {} });
+        writeCachedTaskRanges({});
+        emitTasksChanged();
+        get().addToast(err.message || 'Serie konnte nicht entfernt werden', 'error');
+        return;
+      }
+      removedKeys.forEach((k) => pendingDeleteIds.delete(k));
+      set({ rangeCache: {}, lastTasksFetchKey: '', lastTasksFetchAt: 0 });
+      writeCachedTaskRanges({});
+      emitTasksChanged();
+      get().addToast(mode === 'series' ? 'Ganze Serie gelöscht' : 'Serie aus deinem Kalender entfernt', 'info');
+      return;
+    }
 
     // Sofort als "in Löschung" markieren, damit parallele Refetches
     // (z. B. durch beequ:tasks-changed, Fokus-Refetch) die Task nicht
