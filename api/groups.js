@@ -1,5 +1,6 @@
 const { getPool } = require('./_lib/db');
 const { verifyToken, cors } = require('./_lib/auth');
+const storage = require('./_lib/storage');
 const { sendPushToUser } = require('./_lib/pushService');
 const { broadcast: rtBroadcast } = require('./_lib/realtimeBroadcast');
 const { invalidateCacheOnEvent } = require('./_lib/cache-invalidation-handler');
@@ -7,6 +8,21 @@ const { ensureModerationSchema, createReport, listBlocks, blockUser, unblockUser
 
 // Hilfsfunktion: Cache aller Mitglieder einer Gruppe invalidieren, wenn
 // Berechtigungen oder Rollen geaendert wurden. Best-effort, nie throwen.
+// Base64-Gruppenbild in den Storage legen und nur die URL speichern. Sonst
+// wird das Bild bei jeder Aufgaben-Abfrage pro Gruppen-Aufgabe aus der DB
+// uebertragen (Supabase-Egress). Klappt der Upload nicht, bleibt der
+// Data-URI wie bisher erhalten, damit das Bild nicht verloren geht.
+async function storeGroupImage(groupId, imageUrl) {
+  if (typeof imageUrl !== 'string' || !imageUrl.startsWith('data:image/')) return imageUrl;
+  if (!storage.isConfigured()) return imageUrl;
+  try {
+    return await storage.uploadGroupImageFromDataUri(groupId, imageUrl);
+  } catch (e) {
+    console.error(`[groups] Gruppenbild ${groupId} konnte nicht in den Storage:`, e?.message || e);
+    return imageUrl;
+  }
+}
+
 async function invalidateGroupMembersCache(pool, groupId) {
   try {
     const r = await pool.query(
@@ -471,6 +487,12 @@ module.exports = async function handler(req, res) {
         [name.trim(), description || '', color || '#007AFF', icon || 'users', image_url || null, inviteCode, user.id, is_public === true]
       );
       const group = result.rows[0];
+      // Die Gruppen-ID gibt es erst nach dem INSERT, daher Bild danach verlagern.
+      const storedImageUrl = await storeGroupImage(group.id, group.image_url);
+      if (storedImageUrl !== group.image_url) {
+        await pool.query('UPDATE groups SET image_url = $2 WHERE id = $1', [group.id, storedImageUrl]);
+        group.image_url = storedImageUrl;
+      }
 
       // Add creator as owner
       await pool.query(
@@ -848,12 +870,13 @@ module.exports = async function handler(req, res) {
         return res.status(403).json({ error: 'Nur Admins können die Gruppe bearbeiten' });
       }
       const { name, description, color, icon, image_url, is_public } = req.body;
+      const storedImageUrl = await storeGroupImage(groupId, image_url);
       const result = await pool.query(
         `UPDATE groups SET name = COALESCE($1, name), description = COALESCE($2, description),
          color = COALESCE($3, color), icon = COALESCE($4, icon), image_url = $5,
          is_public = COALESCE($7, is_public), updated_at = NOW()
          WHERE id = $6 RETURNING *`,
-        [name, description, color, icon, image_url || null, groupId, is_public !== undefined ? is_public : null]
+        [name, description, color, icon, storedImageUrl || null, groupId, is_public !== undefined ? is_public : null]
       );
       return res.json({ group: result.rows[0] });
     } catch (err) {

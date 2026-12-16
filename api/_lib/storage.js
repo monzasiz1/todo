@@ -120,6 +120,26 @@ async function uploadAvatarFromDataUri(userId, dataUri) {
   return publicUrl({ bucket: 'avatars', path, bust: Date.now() });
 }
 
+// Gruppenbild (Base64 aus dem Client) in den oeffentlichen Bucket legen.
+// Liegt es als Data-URI in groups.image_url, wird es bei JEDER Aufgaben-
+// Abfrage pro Gruppen-Aufgabe mit aus der DB uebertragen (Egress).
+async function uploadGroupImageFromDataUri(groupId, dataUri) {
+  const { buffer, mime, ext } = parseDataUri(dataUri);
+  const ALLOWED = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+  if (!ALLOWED.has(mime)) throw new Error('Bildformat nicht unterstuetzt');
+  if (buffer.length > 2 * 1024 * 1024) throw new Error('Bild zu gross (max. 2 MB)');
+
+  const path = `groups/${groupId}/image.${ext}`;
+  await uploadToBucket({
+    bucket: 'avatars',
+    path,
+    buffer,
+    contentType: mime,
+    cacheControl: CACHE_ONE_YEAR,
+  });
+  return publicUrl({ bucket: 'avatars', path, bust: Date.now() });
+}
+
 async function deleteAvatar(userId) {
   for (const ext of ['jpg', 'png', 'webp', 'gif']) {
     try { await deleteFromBucket({ bucket: 'avatars', path: `users/${userId}/avatar.${ext}` }); } catch { /* ignore */ }
@@ -134,5 +154,6 @@ module.exports = {
   publicUrl,
   createSignedUrl,
   uploadAvatarFromDataUri,
+  uploadGroupImageFromDataUri,
   deleteAvatar,
 };
