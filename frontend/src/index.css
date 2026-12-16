@@ -37330,28 +37330,43 @@ html[data-theme="dark"] .dashboard-page .dash-section.dash-section[data-section=
   gap: 8px;
 }
 
-/* Handy/Tablet: Karten wieder mit Rundung und seitlichem Abstand statt
-   randlos (der Abschnitt hat keinen eigenen Rahmen mehr). */
+/* Handy: Karten wie früher über die volle Breite (randlos, ohne Rundung);
+   nur die Abschnitts-Überschrift bekommt den normalen Seitenabstand. */
 @media (max-width: 768px) {
   .dashboard-page > .dash-section.dash-section {
-    padding-left: 16px;
-    padding-right: 16px;
     margin-bottom: 12px;
   }
   .dashboard-page .dash-section.dash-section .dash-section-header {
-    padding: 10px 10px;
+    padding: 10px 16px;
   }
-  .dashboard-page .dash-section.dash-section .dash-section-list .task-card {
-    border-radius: var(--radius-md);
-    border-left-style: solid;
-    border-right-style: solid;
-    border-left-width: 1px;
-    border-right-width: 1px;
+  .dashboard-page .dash-section.dash-section .dash-section-header:hover,
+  .dashboard-page .dash-section.dash-section .dash-section-header:has(.dash-section-chevron.open) {
+    background: transparent;
+    box-shadow: none;
   }
-  /* Farbe mit gleicher Spezifitaet wie die alte Randlos-Regel (spaeter = gewinnt);
-     das Dark-Theme (border-color, hoehere Spezifitaet) faerbt weiterhin alle Seiten. */
-  .dashboard-page .dash-section-list .task-card {
-    border-left-color: var(--border);
-    border-right-color: var(--border);
+}
+
+/* Desktop: Home genauso breit wie die Gruppenseiten */
+@media (min-width: 1025px) {
+  .app-content-shell:has(.dashboard-page) {
+    max-width: min(100%, 1760px);
+  }
+}
+
+/* Gruppen-Detail: Einträge-Liste auf dem Handy genauso breit wie im Home
+   (gleiche Randlos-Darstellung wie .dashboard-page .dash-section-list). */
+@media (max-width: 768px) {
+  .group-tab-content > .group-task-list.group-task-list {
+    width: auto;
+    margin-left: -16px;
+    margin-right: -16px;
+  }
+  .group-tab-content > .group-task-list .task-card,
+  .group-tab-content > .group-task-list .task-card-swipe-wrap {
+    border-radius: 0;
+  }
+  .group-tab-content > .group-task-list .task-card {
+    border-left: none;
+    border-right: none;
   }
 }
