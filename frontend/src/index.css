@@ -36775,3 +36775,17 @@ html[data-theme="dark"] .day-create-modal.day-create-fullscreen .manual-task-for
       linear-gradient(165deg, #1b2238 0%, #141a2c 55%, #10152a 100%) !important;
   }
 }
+
+/* Aufgaben-Detail: "Erledigt von …" bei geteilten/Gruppen-Aufgaben */
+.task-detail-completed-by {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.task-detail-completed-by strong {
+  color: var(--success, #34C759);
+  font-weight: 700;
+}
