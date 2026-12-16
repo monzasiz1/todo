@@ -37766,178 +37766,262 @@ html[data-theme="dark"] .task-edit-modal .task-edit-footer.task-edit-footer {
 }
 
 /* ===========================================================================
- * FOKUS HEUTE – Redesign (Kopfzeile, Timer-Schnellstart, Hinweis-Karten)
- * Ueberschreibt die aelteren Regeln oben; Farben ueber App-Variablen, damit
- * Hell- und Dunkelmodus passen.
+ * FOKUS HEUTE – Design v2 ("ruhiges Panel")
+ * Eine klare Flaeche statt vieler Boxen: Kopfzeile mit Kennzahlen-Leiste,
+ * heller Timer im Leerlauf (Aurora erst, wenn er laeuft) und Hinweise als
+ * schlichte Liste mit Trennlinien. Selektoren mit "section." bzw. html-
+ * Praefix, damit sie theme-dark.css (wird nach index.css geladen) schlagen.
+ * Keine isolation/z-index-Tricks an .smart-insights: das Start-Fenster des
+ * Timers wird darin gerendert und muss ueber der Suchleiste liegen.
  * ===========================================================================*/
-/* Sanfter Indigo/Cyan-Schimmer oben links/rechts. Bewusst als Hintergrund
- * statt ::before mit isolation/z-index: sonst entsteht ein eigener Stacking-
- * Context, und das Start-Fenster des Timers (wird in dieser Sektion
- * gerendert) liegt UNTER der Suchleiste. */
-.smart-insights {
-  background-image:
-    radial-gradient(90% 160px at 0% 0%, rgba(99, 102, 241, 0.10), transparent 65%),
-    radial-gradient(60% 140px at 100% 0%, rgba(34, 211, 238, 0.07), transparent 60%),
-    linear-gradient(180deg, #ffffff 0%, #fbfcff 100%);
+section.smart-insights {
+  --fh-accent: #6366f1;
+  --fh-accent-2: #22d3ee;
+  --fh-line: rgba(15, 23, 42, 0.07);
+  --fh-soft: #f5f6fb;
+  padding: 18px;
+  border-radius: 22px;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 30px rgba(15, 23, 42, 0.05);
 }
-html[data-theme="dark"] .smart-insights {
-  background-image:
-    radial-gradient(90% 160px at 0% 0%, rgba(99, 102, 241, 0.14), transparent 65%),
-    radial-gradient(60% 140px at 100% 0%, rgba(34, 211, 238, 0.08), transparent 60%);
+html[data-theme="dark"] section.smart-insights {
+  --fh-accent: #818cf8;
+  --fh-line: rgba(255, 255, 255, 0.07);
+  --fh-soft: rgba(255, 255, 255, 0.04);
+  background: var(--surface, #131A29);
+  border-color: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 12px 32px rgba(0, 0, 0, 0.35);
 }
-/* Kopfzeile */
-.smart-insights-head { margin-bottom: 14px; }
-.smart-insights-title {
-  gap: 10px;
-  font-size: 16px;
+
+/* ── Kopfzeile ─────────────────────────────────────────────────────────── */
+section.smart-insights .smart-insights-head {
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+section.smart-insights .smart-insights-title {
+  gap: 12px;
+  font-size: 18px;
   font-weight: 800;
-  letter-spacing: -0.2px;
+  letter-spacing: -0.4px;
+  color: var(--text, #1C1C1E);
 }
-.smart-insights-title-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
+section.smart-insights .smart-insights-title-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: #fff;
-  background: linear-gradient(135deg, #6366f1 0%, #22d3ee 100%);
-  box-shadow: 0 6px 16px rgba(99, 102, 241, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  color: var(--fh-accent);
+  background: color-mix(in srgb, var(--fh-accent) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fh-accent) 22%, transparent);
 }
-.smart-insights-title-text {
+section.smart-insights .smart-insights-title-text {
   display: flex;
   flex-direction: column;
-  line-height: 1.15;
+  line-height: 1.1;
 }
-.smart-insights-title-text small {
-  margin-top: 2px;
-  font-size: 11.5px;
+section.smart-insights .smart-insights-title-text small {
+  margin-top: 4px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0;
-  color: var(--text-tertiary, #8a94a6);
+  color: var(--text-secondary, #8E8E93);
 }
-.smart-insights-meta,
-html[data-theme="dark"] .smart-insights-meta {
+
+/* Kennzahlen als eine zusammenhaengende Leiste */
+section.smart-insights .smart-insights-meta-wrap {
   display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  padding: 6px 11px;
-  font-size: 11.5px;
-  font-weight: 500;
+  flex-wrap: nowrap;
+  gap: 0;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--fh-soft);
+  box-shadow: inset 0 0 0 1px var(--fh-line);
 }
-.smart-insights-meta b {
-  font-size: 13px;
+section.smart-insights .smart-insights-meta,
+html[data-theme="dark"] section.smart-insights .smart-insights-meta {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 64px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-secondary, #8E8E93);
+  position: relative;
+}
+section.smart-insights .smart-insights-meta + .smart-insights-meta::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 1px;
+  background: var(--fh-line);
+}
+section.smart-insights .smart-insights-meta b {
+  font-size: 17px;
   font-weight: 800;
-  color: var(--text, #111827);
+  line-height: 1.1;
+  letter-spacing: -0.3px;
+  color: var(--text, #1C1C1E);
   font-variant-numeric: tabular-nums;
 }
-.smart-insights-meta.is-alert,
-html[data-theme="dark"] .smart-insights-meta.is-alert {
+section.smart-insights .smart-insights-meta.is-alert,
+html[data-theme="dark"] section.smart-insights .smart-insights-meta.is-alert {
   background: rgba(255, 69, 58, 0.10);
-  border-color: rgba(255, 69, 58, 0.30);
   color: #ff453a;
 }
-.smart-insights-meta.is-alert b { color: #ff453a; }
-.smart-insights-meta.is-good b { color: #30d158; }
+section.smart-insights .smart-insights-meta.is-alert::before,
+section.smart-insights .smart-insights-meta.is-alert + .smart-insights-meta::before { display: none; }
+section.smart-insights .smart-insights-meta.is-alert b { color: #ff453a; }
+section.smart-insights .smart-insights-meta.is-good b { color: #30d158; }
 
-/* Fokus-Timer-Karte */
-.smart-insights > .focus-timer-card { margin-top: 0; }
+/* ── Fokus-Timer: im Leerlauf hell und ruhig ───────────────────────────── */
+.smart-insights > .focus-timer-card { margin: 0 0 14px; }
 .focus-timer-card:focus-visible {
-  outline: 2px solid #67e8f9;
+  outline: 2px solid var(--fh-accent-2, #22d3ee);
   outline-offset: 3px;
 }
 .focus-timer-eyebrow {
   font-style: normal;
   font-size: 10.5px;
   font-weight: 700;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: #67e8f9;
-  text-shadow: 0 0 10px rgba(34, 211, 238, 0.45);
 }
-.focus-timer-card.is-paused .focus-timer-eyebrow { color: #c4b5fd; text-shadow: none; }
+.focus-timer-card.is-paused .focus-timer-eyebrow { color: #c4b5fd; }
 .focus-timer-body span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.focus-timer-card.is-idle .focus-timer-ring-label {
-  /* Ruhiges "Atmen" im Leerlauf, damit die Karte lebendig wirkt */
-  animation: focus-idle-breathe 3.6s ease-in-out infinite;
+
+section.smart-insights .focus-timer-card.is-idle {
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 1px solid var(--fh-line);
+  background:
+    radial-gradient(120% 140% at 0% 50%, color-mix(in srgb, var(--fh-accent) 9%, transparent), transparent 60%),
+    var(--fh-soft);
+  color: var(--text, #1C1C1E);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
-@keyframes focus-idle-breathe {
-  0%, 100% { transform: scale(1);    opacity: 0.85; }
-  50%      { transform: scale(1.08); opacity: 1; }
+section.smart-insights .focus-timer-card.is-idle::before,
+section.smart-insights .focus-timer-card.is-idle::after { display: none; }
+section.smart-insights .focus-timer-card.is-idle:hover {
+  transform: none;
+  border-color: color-mix(in srgb, var(--fh-accent) 35%, transparent);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--fh-accent) 12%, transparent);
+}
+section.smart-insights .focus-timer-card.is-idle .focus-timer-ring-wrap {
+  width: 48px;
+  height: 48px;
+  flex-basis: 48px;
+}
+section.smart-insights .focus-timer-card.is-idle .focus-timer-ring circle:first-child {
+  stroke: color-mix(in srgb, var(--fh-accent) 22%, transparent);
+}
+section.smart-insights .focus-timer-card.is-idle .focus-timer-ring-label {
+  text-shadow: none;
+}
+section.smart-insights .focus-timer-card.is-idle .focus-timer-ring-label svg {
+  color: var(--fh-accent);
+  width: 20px;
+  height: 20px;
+}
+section.smart-insights .focus-timer-card.is-idle .focus-timer-eyebrow { color: var(--fh-accent); }
+section.smart-insights .focus-timer-card.is-idle .focus-timer-body strong {
+  color: var(--text, #1C1C1E);
+  font-size: 15px;
+  text-shadow: none;
+}
+section.smart-insights .focus-timer-card.is-idle .focus-timer-body span {
+  color: var(--text-secondary, #8E8E93);
+  font-size: 12.5px;
 }
 
+/* Schnellstart als Segment-Leiste */
 .focus-timer-quick {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 2px;
   flex-shrink: 0;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(127, 127, 160, 0.10);
 }
 .focus-timer-quick-btn {
   display: inline-flex;
   align-items: baseline;
   gap: 2px;
-  height: 36px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(167, 200, 255, 0.26);
-  background: rgba(255, 255, 255, 0.07);
-  color: #e0f2fe;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text, #1C1C1E);
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  line-height: 34px;
+  line-height: 32px;
   cursor: pointer;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.15s ease;
 }
 .focus-timer-quick-btn span {
   font-size: 11px;
   font-weight: 600;
-  opacity: 0.7;
+  opacity: 0.6;
 }
-.focus-timer-quick-btn:hover {
-  transform: translateY(-1px);
-  background: rgba(56, 189, 248, 0.18);
-  border-color: rgba(56, 189, 248, 0.55);
-}
+.focus-timer-quick-btn:hover { background: rgba(127, 127, 160, 0.14); }
 .focus-timer-quick-btn:active { transform: scale(0.95); }
 .focus-timer-quick-btn:focus-visible {
-  outline: 2px solid #67e8f9;
-  outline-offset: 2px;
+  outline: 2px solid #22d3ee;
+  outline-offset: 1px;
 }
 .focus-timer-quick-btn.is-primary {
-  border-color: transparent;
   color: #fff;
   background: linear-gradient(135deg, #6366f1 0%, #22d3ee 100%);
-  box-shadow: 0 6px 18px rgba(34, 211, 238, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.30);
 }
-.focus-timer-quick-btn.is-primary:hover {
-  background: linear-gradient(135deg, #6366f1 0%, #22d3ee 100%);
-  filter: brightness(1.08);
-  box-shadow: 0 10px 24px rgba(34, 211, 238, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.3);
-}
+.focus-timer-quick-btn.is-primary:hover { filter: brightness(1.07); }
 .focus-timer-quick-btn.is-primary span { opacity: 0.85; }
 
 @media (min-width: 601px) {
-  .focus-timer-card {
-    padding: 18px 20px;
-    gap: 18px;
-  }
-  .focus-timer-ring-wrap { width: 64px; height: 64px; flex-basis: 64px; }
-  .focus-timer-body strong { font-size: 15.5px; }
-  .focus-timer-body span { font-size: 12.5px; }
+  .focus-timer-card { gap: 16px; }
 }
-
+@media (max-width: 768px) {
+  /* Kein Edge-to-Edge-Band mehr: Timer sitzt als Karte im Panel */
+  .smart-insights > .focus-timer-card {
+    margin-left: 0;
+    margin-right: 0;
+    width: 100%;
+    border-radius: 16px;
+    border-left-width: 1px;
+    border-right-width: 1px;
+    border-left-style: solid;
+    border-right-style: solid;
+  }
+}
 @media (max-width: 600px) {
-  .focus-timer-quick { gap: 6px; }
+  section.smart-insights .focus-timer-card.is-idle { padding: 12px; gap: 12px; }
+  section.smart-insights .focus-timer-card.is-idle .focus-timer-ring-wrap {
+    width: 42px; height: 42px; flex-basis: 42px;
+  }
   .focus-timer-quick-btn {
-    height: 32px;
+    height: 30px;
     padding: 0 10px;
     font-size: 13px;
     line-height: 30px;
@@ -37949,73 +38033,80 @@ html[data-theme="dark"] .smart-insights-meta.is-alert {
   .focus-timer-quick-btn:not(.is-primary) { display: none; }
 }
 
-/* Hinweis-Karten */
-.smart-insights-list { gap: 10px; }
-@media (min-width: 1024px) {
-  .smart-insights-list > .smart-insight-item:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
+/* ── Hinweise: schlichte Liste mit Trennlinien ────────────────────────── */
+section.smart-insights .smart-insights-list {
+  gap: 0;
+  column-gap: 24px;
 }
-.smart-insight-item {
+section.smart-insights .smart-insight-item,
+html[data-theme="dark"] section.smart-insights .smart-insight-item {
   position: relative;
-  overflow: hidden;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px 12px 16px;
-  border-radius: 14px;
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  min-height: 0;
+  padding: 12px 2px;
+  border: 0;
+  border-top: 1px solid var(--fh-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--text, #1C1C1E);
 }
-.smart-insight-item::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 12px;
-  bottom: 12px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--insight-color, #6366f1);
+section.smart-insights .smart-insight-item::before,
+section.smart-insights .smart-insight-item::after { content: none; }
+section.smart-insights .smart-insight-item--alert,
+html[data-theme="dark"] section.smart-insights .smart-insight-item--alert {
+  background: transparent;
 }
-.smart-insight-item::after {
-  /* Sanfter Farbschimmer der Kategorie */
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(70% 120% at 0% 50%, var(--insight-color, #6366f1), transparent 70%);
-  opacity: 0.06;
-  pointer-events: none;
-}
-.smart-insight-item > * { position: relative; z-index: 1; }
-.smart-insight-item:hover {
-  transform: translateY(-1px);
-  border-color: color-mix(in srgb, var(--insight-color, #6366f1) 35%, transparent);
-  box-shadow: 0 8px 20px rgba(12, 23, 42, 0.08);
-}
-html[data-theme="dark"] .smart-insight-item:hover { box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35); }
-.smart-insight-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
+section.smart-insights .smart-insight-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
   align-self: center;
 }
-.smart-insight-label {
+section.smart-insights .smart-insight-label,
+html[data-theme="dark"] section.smart-insights .smart-insight-label {
+  margin-bottom: 2px;
   font-size: 10.5px;
+  font-weight: 700;
   letter-spacing: 0.08em;
   opacity: 1;
-  margin-bottom: 3px;
 }
-.smart-insight-item p {
+section.smart-insights .smart-insight-item p {
   font-size: 13.5px;
   font-weight: 500;
   line-height: 1.45;
+  color: var(--text-secondary, #6b7280);
 }
-.smart-insight-progress {
-  height: 5px;
+html[data-theme="dark"] section.smart-insights .smart-insight-item p {
+  color: rgba(245, 247, 251, 0.78);
+}
+section.smart-insights .smart-insight-progress {
+  height: 4px;
   margin-top: 8px;
+  max-width: 320px;
+}
+section.smart-insights .smart-insight-badge { font-size: 11.5px; }
+
+@media (min-width: 1024px) {
+  section.smart-insights { padding: 20px 22px; }
+  section.smart-insights .smart-insight-item { padding: 14px 2px; }
+}
+
+@media (max-width: 768px) {
+  .dashboard-page > section.smart-insights { padding: 16px; }
+  section.smart-insights .smart-insights-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  section.smart-insights .smart-insights-meta-wrap { display: flex; }
+  section.smart-insights .smart-insights-meta { flex: 1; min-width: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .focus-timer-card.is-idle .focus-timer-ring-label { animation: none; }
-  .smart-insight-item,
   .focus-timer-quick-btn { transition: none; }
 }
 
