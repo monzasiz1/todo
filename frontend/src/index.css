@@ -37361,11 +37361,8 @@ html[data-theme="dark"] .dashboard-page .dash-section.dash-section[data-section=
     margin-left: -16px;
     margin-right: -16px;
   }
-  .group-tab-content > .group-task-list .task-card,
-  .group-tab-content > .group-task-list .task-card-swipe-wrap {
-    border-radius: 0;
-  }
   .group-tab-content > .group-task-list .task-card {
+    border-radius: 0;
     border-left: none;
     border-right: none;
   }
