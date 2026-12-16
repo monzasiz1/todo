@@ -98,7 +98,10 @@ export function predictRecurringForRange(knownTasks, start, end) {
   const startStr = String(start || '').slice(0, 10);
   const endStr = String(end || '').slice(0, 10);
   if (!startStr || !endStr) return [];
-  const skip = loadExcluded();
+  // Lokal geloeschte Vorkommen + die, die der Server auslaesst (auch auf
+  // anderen Geraeten geloeschte/ausgeblendete) — sonst taucht ein Termin
+  // erst auf und verschwindet mit der Server-Antwort wieder.
+  const skip = new Set(loadExcluded());
 
   // Pro Serie: Vorlage bevorzugen (richtiger Anker), sonst fruehestes Vorkommen.
   const reps = new Map();
@@ -107,6 +110,9 @@ export function predictRecurringForRange(knownTasks, start, end) {
     if (!t?.date || !t.recurrence_rule) continue;
     const sid = getSeriesParentId(t);
     if (!sid) continue;
+    if (Array.isArray(t.recurrence_skip_dates)) {
+      for (const d of t.recurrence_skip_dates) skip.add(`${sid}:${String(d).slice(0, 10)}`);
+    }
     existing.add(`${sid}:${String(t.date).slice(0, 10)}`);
     const isTemplate = String(t.id) === String(sid);
     const cur = reps.get(sid);

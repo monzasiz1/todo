@@ -508,7 +508,28 @@ function mergeWithVirtual(concreteTasks, templates, rangeStart, rangeEnd, dismis
     }
   }
 
-  return [...uniqueConcreteTasks, ...virtual].sort((a, b) => {
+  // Tage, die der Server je Serie auslaesst (geloescht/ausgeblendet), an jede
+  // Zeile der Serie haengen. Der Kalender rechnet Vorkommen fuer noch nicht
+  // geladene Zeitraeume lokal voraus; ohne diese Liste zeigte er dort auch
+  // geloeschte Termine an, die mit der Server-Antwort wieder verschwanden.
+  const skipDatesBySeries = new Map();
+  for (const key of excludedKeys) {
+    const sep = String(key).lastIndexOf(':');
+    if (sep <= 0) continue;
+    const seriesId = String(key).slice(0, sep);
+    const day = String(key).slice(sep + 1);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
+    if (!skipDatesBySeries.has(seriesId)) skipDatesBySeries.set(seriesId, []);
+    skipDatesBySeries.get(seriesId).push(day);
+  }
+  const withSkipDates = (row) => {
+    if (!row || !skipDatesBySeries.size) return row;
+    const seriesId = row.recurrence_parent_id || (row.recurrence_rule ? row.id : null);
+    const days = seriesId != null ? skipDatesBySeries.get(String(seriesId)) : null;
+    return days ? { ...row, recurrence_skip_dates: days } : row;
+  };
+
+  return [...uniqueConcreteTasks, ...virtual].map(withSkipDates).sort((a, b) => {
     const da = toIsoDateStr(a && a.date ? a.date : '') || '';
     const db = toIsoDateStr(b && b.date ? b.date : '') || '';
     return da < db ? -1 : da > db ? 1 : 0;
