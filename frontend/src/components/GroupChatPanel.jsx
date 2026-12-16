@@ -15,6 +15,7 @@ import { useStatusStore } from '../store/statusStore';
 import { useNotificationStore } from '../store/notificationStore';
 import { api } from '../utils/api';
 import AvatarBadge from './AvatarBadge';
+import SafeImg from './SafeImg';
 import ModerationSheet from './ModerationSheet';
 import { useModerationStore } from '../store/moderationStore';
 
@@ -1279,16 +1280,18 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
                           <div className="gchat-msg-avatar">
                             {showSender ? (
                               <div className="gchat-avatar-wrap">
-                                {msg.sender_avatar ? (
-                                  <img src={msg.sender_avatar} alt={msg.sender_name} />
-                                ) : (
+                                <SafeImg
+                                    src={msg.sender_avatar}
+                                    alt={msg.sender_name}
+                                    fallback={(
                                   <div
                                     className="gchat-avatar-initials"
                                     style={{ background: msg.sender_color || '#007AFF' }}
                                   >
                                     <BeeAvatar />
                                   </div>
-                                )}
+                                    )}
+                                  />
                                 {onlineUserIds.has(Number(msg.user_id)) && (
                                   <span className="gchat-online-dot" title="Online" />
                                 )}
@@ -1417,9 +1420,7 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
                                       <ThumbsUp size={11} />
                                       <span className="gchat-rsvp-stack">
                                         {msg.rsvp_yes_users.slice(0, 5).map((u, i) => (
-                                          u.avatar_url
-                                            ? <img key={i} className="gchat-rsvp-avatar gchat-rsvp-avatar--img" src={u.avatar_url} alt={u.name} style={{ zIndex: 5 - i }} />
-                                            : <span key={i} className="gchat-rsvp-avatar" style={{ background: u.avatar_color || '#4C7BD9', zIndex: 5 - i }}><BeeAvatar /></span>
+                                          <SafeImg key={i} className="gchat-rsvp-avatar gchat-rsvp-avatar--img" src={u.avatar_url} alt={u.name} style={{ zIndex: 5 - i }} fallback={<span key={i} className="gchat-rsvp-avatar" style={{ background: u.avatar_color || '#4C7BD9', zIndex: 5 - i }}><BeeAvatar /></span>} />
                                         ))}
                                         {msg.rsvp_yes_users.length > 5 && (
                                           <span className="gchat-rsvp-avatar gchat-rsvp-avatar--more">+{msg.rsvp_yes_users.length - 5}</span>
@@ -1436,9 +1437,7 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
                                       <ThumbsDown size={11} />
                                       <span className="gchat-rsvp-stack">
                                         {msg.rsvp_no_users.slice(0, 5).map((u, i) => (
-                                          u.avatar_url
-                                            ? <img key={i} className="gchat-rsvp-avatar gchat-rsvp-avatar--img gchat-rsvp-avatar--no" src={u.avatar_url} alt={u.name} style={{ zIndex: 5 - i }} />
-                                            : <span key={i} className="gchat-rsvp-avatar gchat-rsvp-avatar--no" style={{ background: u.avatar_color || '#8e8e93', zIndex: 5 - i }}><BeeAvatar /></span>
+                                          <SafeImg key={i} className="gchat-rsvp-avatar gchat-rsvp-avatar--img gchat-rsvp-avatar--no" src={u.avatar_url} alt={u.name} style={{ zIndex: 5 - i }} fallback={<span key={i} className="gchat-rsvp-avatar gchat-rsvp-avatar--no" style={{ background: u.avatar_color || '#8e8e93', zIndex: 5 - i }}><BeeAvatar /></span>} />
                                         ))}
                                         {msg.rsvp_no_users.length > 5 && (
                                           <span className="gchat-rsvp-avatar gchat-rsvp-avatar--more gchat-rsvp-avatar--no">+{msg.rsvp_no_users.length - 5}</span>
@@ -1462,9 +1461,7 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
                                         <div className="gchat-rsvp-popup-list">
                                           {users.map((u, i) => (
                                             <div key={u.user_id || u.id || u.name || i} className="gchat-rsvp-popup-row">
-                                              {u.avatar_url
-                                                ? <img className="gchat-rsvp-popup-avatar gchat-rsvp-popup-avatar--img" src={u.avatar_url} alt={u.name} />
-                                                : <span className="gchat-rsvp-popup-avatar" style={{ background: u.avatar_color || (isYes ? '#4C7BD9' : '#8e8e93') }}><BeeAvatar /></span>
+                                              {<SafeImg className="gchat-rsvp-popup-avatar gchat-rsvp-popup-avatar--img" src={u.avatar_url} alt={u.name} fallback={<span className="gchat-rsvp-popup-avatar" style={{ background: u.avatar_color || (isYes ? '#4C7BD9' : '#8e8e93') }}><BeeAvatar /></span>} />
                                               }
                                               <span className="gchat-rsvp-popup-name">{u.name}</span>
                                             </div>
