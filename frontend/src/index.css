@@ -37734,3 +37734,13 @@ html[data-theme="dark"] .task-edit-modal .task-edit-footer.task-edit-footer {
     box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.35) !important;
   }
 }
+
+/* Termin/Aufgabe erstellen (Vollbild-Formular am Handy): beim Runterziehen
+   oben abgerundet wie Details und Bearbeiten, statt eckiger Kante */
+@media (max-width: 1024px) {
+  html .day-create-modal.day-create-fullscreen.day-create-form-view.is-pulling {
+    border-radius: 28px 28px 0 0 !important;
+    overflow: hidden;
+    box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.35) !important;
+  }
+}
