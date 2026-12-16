@@ -428,29 +428,34 @@ export const useNotesStore = create((set, get) => ({
   },
 
   removeConnection: async (connectionOrPair) => {
-    try {
-      // Akzeptiert: { id } | { note_id_1, note_id_2 } | Connection-Objekt
-      if (connectionOrPair?.id) {
-        await api.removeNoteConnectionById?.(connectionOrPair.id);
-      } else if (connectionOrPair?.note_id_1 && connectionOrPair?.note_id_2) {
-        await api.removeNoteConnection?.(connectionOrPair.note_id_1, connectionOrPair.note_id_2);
-      } else {
-        return false;
-      }
+    const matches = (c) => {
+      if (connectionOrPair?.id) return String(c.id) === String(connectionOrPair.id);
+      const a = String(connectionOrPair?.note_id_1);
+      const b = String(connectionOrPair?.note_id_2);
+      const ca = String(c.note_id_1);
+      const cb = String(c.note_id_2);
+      return (ca === a && cb === b) || (ca === b && cb === a);
+    };
+    if (!connectionOrPair?.id && !(connectionOrPair?.note_id_1 && connectionOrPair?.note_id_2)) {
+      return false;
+    }
 
-      set((s) => ({
-        connections: s.connections.filter((c) => {
-          if (connectionOrPair?.id) return String(c.id) !== String(connectionOrPair.id);
-          const a = String(connectionOrPair.note_id_1);
-          const b = String(connectionOrPair.note_id_2);
-          const ca = String(c.note_id_1);
-          const cb = String(c.note_id_2);
-          return !((ca === a && cb === b) || (ca === b && cb === a));
-        }),
-      }));
+    // Optimistisch sofort entfernen; bei Fehler wiederherstellen.
+    const previous = get().connections;
+    set((s) => ({ connections: s.connections.filter((c) => !matches(c)) }));
+
+    try {
+      const data = connectionOrPair?.id
+        ? await api.removeNoteConnectionById?.(connectionOrPair.id)
+        : await api.removeNoteConnection?.(connectionOrPair.note_id_1, connectionOrPair.note_id_2);
+      // Server hat nichts gelöscht (z. B. schon weg oder keine Rechte):
+      // Stand vom Server holen, damit die Linie nicht später "zurückkommt".
+      if (data && data.removed === false) {
+        get().fetchConnections?.();
+      }
       return true;
     } catch (err) {
-      set({ error: err.message });
+      set({ connections: previous, error: err.message });
       throw err;
     }
   },

@@ -1631,6 +1631,43 @@ export default function NotesPage() {
       .filter(Boolean);
   }, [connections, notesById, gridPositions, draggingPos]);
 
+  const selectedConnection = useMemo(() => (
+    selectedConnectionId == null
+      ? null
+      : renderableConnections.find((c) => String(c.id) === String(selectedConnectionId)) || null
+  ), [renderableConnections, selectedConnectionId]);
+
+  // Ausgewählte Verbindung abwählen, sobald irgendwo anders hingeklickt/getippt
+  // wird (Notiz, Board, Toolbar …). Escape wählt ab, Entf/Rücktaste löscht.
+  useEffect(() => {
+    if (selectedConnectionId == null) return undefined;
+    const onDown = (e) => {
+      const t = e.target;
+      if (t && t.closest && t.closest('.connection-hitbox, .connection-delete-btn')) return;
+      setSelectedConnectionId(null);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        setSelectedConnectionId(null);
+        return;
+      }
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        const tag = (e.target && e.target.tagName) || '';
+        if (/INPUT|TEXTAREA|SELECT/.test(tag) || e.target?.isContentEditable) return;
+        if (selectedConnection) {
+          e.preventDefault();
+          handleRemoveConnection(selectedConnection);
+        }
+      }
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [selectedConnectionId, selectedConnection, handleRemoveConnection]);
+
   // ── "fit all" button ──────────────────────────────────────────────────────
   const handleFitAll = useCallback(() => {
     const vp = viewportRef.current;
@@ -2238,6 +2275,7 @@ export default function NotesPage() {
                     {/* Unsichtbare breite Hitbox für Touch/Klick */}
                     <path
                       className="connection-hitbox"
+                      role="button"
                       d={c.d}
                       onClick={onLineClick}
                       onPointerDown={(e) => e.stopPropagation()}
@@ -2254,22 +2292,6 @@ export default function NotesPage() {
                       onClick={onLineClick}
                       onPointerDown={(e) => e.stopPropagation()}
                     />
-                    {/* Lösch-Button erscheint nur bei Selektion */}
-                    {isSel && (
-                      <g
-                        className="connection-delete-btn"
-                        transform={`translate(${c.cx} ${c.cy})`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleRemoveConnection(c);
-                        }}
-                        onPointerDown={(e) => e.stopPropagation()}
-                      >
-                        <circle r="14" />
-                        <line x1="-5" y1="-5" x2="5" y2="5" />
-                        <line x1="-5" y1="5" x2="5" y2="-5" />
-                      </g>
-                    )}
                   </g>
                 );
               })}
@@ -2300,6 +2322,35 @@ export default function NotesPage() {
               hasUnreadMention={!!unreadByNoteId.get(String(note.id))?.hasMention}
             />
           ))}
+
+          {/* Lösch-Button der ausgewählten Verbindung: eigene Ebene ÜBER den
+              Notes, damit er nicht verdeckt wird, wenn die Linienmitte unter
+              einer Notiz liegt. */}
+          {selectedConnection && (
+            <svg
+              className="notes-connections-layer notes-connections-overlay"
+              width={BOARD_W}
+              height={BOARD_H}
+              viewBox={`0 0 ${BOARD_W} ${BOARD_H}`}
+            >
+              <g
+                className="connection-delete-btn"
+                role="button"
+                aria-label="Verbindung löschen"
+                transform={`translate(${selectedConnection.cx} ${selectedConnection.cy})`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleRemoveConnection(selectedConnection);
+                }}
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                <circle className="connection-delete-hit" r="24" />
+                <circle r="15" />
+                <line x1="-5" y1="-5" x2="5" y2="5" />
+                <line x1="-5" y1="5" x2="5" y2="-5" />
+              </g>
+            </svg>
+          )}
 
           {notes.length > 0
             && matchedNoteIds != null

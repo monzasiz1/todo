@@ -132,15 +132,27 @@ module.exports = async function handler(req, res) {
       const idFromQuery = toPositiveInt(req.query?.id);
 
       if (idFromQuery) {
+        // Gleiche Rechte wie beim Anlegen: Zugriff (eigen oder geteilt) auf
+        // beide Notes. Vorher durfte nur der Besitzer einer der Notes löschen,
+        // bei geteilten Notes kam die Linie nach dem Neuladen zurück.
+        const found = await pool.query(
+          `SELECT * FROM note_connections WHERE id = $1 LIMIT 1`,
+          [idFromQuery]
+        );
+        const conn = found.rows[0];
+        if (!conn) {
+          return res.status(200).json({ removed: false, connection: null });
+        }
+        const [hasA, hasB] = await Promise.all([
+          userOwnsOrSharesNote(pool, conn.note_id_1, userId),
+          userOwnsOrSharesNote(pool, conn.note_id_2, userId),
+        ]);
+        if (!hasA || !hasB) {
+          return res.status(403).json({ error: 'Keine Berechtigung' });
+        }
         const removed = await pool.query(
-          `DELETE FROM note_connections nc
-            USING notes n1, notes n2
-            WHERE nc.id = $1
-              AND n1.id = nc.note_id_1
-              AND n2.id = nc.note_id_2
-              AND (n1.user_id::text = $2 OR n2.user_id::text = $2)
-           RETURNING nc.*`,
-          [idFromQuery, userIdText]
+          `DELETE FROM note_connections WHERE id = $1 RETURNING *`,
+          [idFromQuery]
         );
         return res.status(200).json({
           removed: removed.rows.length > 0,
