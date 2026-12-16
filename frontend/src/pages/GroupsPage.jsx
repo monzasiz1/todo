@@ -1303,64 +1303,70 @@ function GroupDetail({ groupId, onBack }) {
 
   return (
     <motion.div className="group-detail-shell" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
-      {/* Header */}
-      <div className="group-detail-header">
-        <button className="group-back-btn" onClick={onBack}><ArrowLeft size={20} /></button>
-        <AvatarBadge
-          className="group-detail-avatar"
-          name={currentGroup.name}
-          color={currentGroup.color || '#007AFF'}
-          avatarUrl={currentGroup.image_url} group
-          size={54}
-        />
-        <div className="group-detail-info">
-          <h2>{currentGroup.name}</h2>
-          {currentGroup.description && <p>{currentGroup.description}</p>}
-          <div className="group-detail-role-row">
-            {(() => {
-              const RoleIcon = ROLE_CONFIG[myRole]?.icon || Users;
-              return (
-                <span className={`group-role-chip role-${myRole}`}>
-                  <RoleIcon size={12} strokeWidth={2.4} />
-                  {ROLE_CONFIG[myRole]?.label || 'Mitglied'}
-                </span>
-              );
-            })()}
-            <span className="group-detail-role-hint">Collaboration Space</span>
+      {/* Header — Gruppen-Hero mit Kennzahlen & Einladungscode */}
+      <div className="group-detail-header" style={{ '--g-color': currentGroup.color || '#007AFF' }}>
+        <div className="group-detail-head-row">
+          <button className="group-back-btn" onClick={onBack} aria-label="Zurück"><ArrowLeft size={20} /></button>
+          <AvatarBadge
+            className="group-detail-avatar"
+            name={currentGroup.name}
+            color={currentGroup.color || '#007AFF'}
+            avatarUrl={currentGroup.image_url} group
+            size={54}
+          />
+          <div className="group-detail-info">
+            <h2>{currentGroup.name}</h2>
+            {currentGroup.description && <p>{currentGroup.description}</p>}
+            <div className="group-detail-role-row">
+              {(() => {
+                const RoleIcon = ROLE_CONFIG[myRole]?.icon || Users;
+                return (
+                  <span className={`group-role-chip role-${myRole}`}>
+                    <RoleIcon size={12} strokeWidth={2.4} />
+                    {ROLE_CONFIG[myRole]?.label || 'Mitglied'}
+                  </span>
+                );
+              })()}
+              {/* Einladungscode — nur für Admins/Owner sichtbar, Tippen kopiert */}
+              {isAdmin && currentGroup.invite_code && (
+                <button
+                  type="button"
+                  className={`group-invite-chip${copied ? ' is-copied' : ''}`}
+                  onClick={copyCode}
+                  title="Einladungscode kopieren"
+                >
+                  <span className="group-invite-chip-label">Code</span>
+                  <code>{currentGroup.invite_code}</code>
+                  {copied ? <Check size={13} /> : <Copy size={13} />}
+                </button>
+              )}
+            </div>
           </div>
         </div>
-      </div>
 
-      <div className="group-quick-stats" aria-label="Gruppenübersicht">
-        <article className="group-quick-stat">
-          <span>Mitglieder</span>
-          <strong>{members.length}</strong>
-        </article>
-        <article className="group-quick-stat">
-          <span>Aktive Aufgaben</span>
-          <strong>{activeTasks.length}</strong>
-        </article>
-        <article className="group-quick-stat">
-          <span>Abgeschlossen</span>
-          <strong>{completionRate}%</strong>
-        </article>
-        <article className="group-quick-stat">
-          <span>Admins</span>
-          <strong>{adminCount}</strong>
-        </article>
-      </div>
-
-      {/* Invite Code — nur für Admins/Owner sichtbar */}
-      {isAdmin && (
-        <div className="group-invite-row">
-          <span className="group-invite-label">Einladungscode:</span>
-          <code className="group-invite-code">{currentGroup.invite_code}</code>
-          <button className="group-invite-copy" onClick={copyCode}>
-            {copied ? <Check size={14} /> : <Copy size={14} />}
-            {copied ? 'Kopiert!' : 'Kopieren'}
-          </button>
+        <div className="group-quick-stats" aria-label="Gruppenübersicht">
+          <article className="group-quick-stat">
+            <Users size={15} aria-hidden />
+            <strong>{members.length}</strong>
+            <span>Mitglieder</span>
+          </article>
+          <article className="group-quick-stat">
+            <ListTodo size={15} aria-hidden />
+            <strong>{activeTasks.length}</strong>
+            <span>Offen</span>
+          </article>
+          <article className="group-quick-stat">
+            <CalendarCheck size={15} aria-hidden />
+            <strong>{completionRate}%</strong>
+            <span>Erledigt</span>
+          </article>
+          <article className="group-quick-stat">
+            <Shield size={15} aria-hidden />
+            <strong>{adminCount}</strong>
+            <span>Admins</span>
+          </article>
         </div>
-      )}
+      </div>
 
       {/* Tabs */}
       <div className="group-tabs">
@@ -1395,36 +1401,38 @@ function GroupDetail({ groupId, onBack }) {
               <h3 className="group-tab-heading">Team-Planung</h3>
               <p>Aufgaben und Termine zentral planen, Vergangenes optional einblendbar.</p>
             </div>
-            {categoryOptions.length > 0 && (
-              <select
-                className="task-edit-input"
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                style={{ maxWidth: 220 }}
+            <div className="group-tab-controls">
+              {categoryOptions.length > 0 && (
+                <select
+                  className="task-edit-input group-tab-select"
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  aria-label="Kategorie filtern"
+                >
+                  <option value="all">Alle Kategorien</option>
+                  {categoryOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+              )}
+              <button
+                className={`group-add-task-btn group-tab-ghost${showDismissed ? ' active' : ''}`}
+                onClick={() => setShowDismissed((v) => !v)}
+                title="Aus dem Kalender entfernte Aufgaben anzeigen"
+                aria-pressed={showDismissed}
               >
-                <option value="all">Alle Kategorien</option>
-                {categoryOptions.map((opt) => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-            )}
-            <button
-              className={`group-add-task-btn${showDismissed ? ' active' : ''}`}
-              onClick={() => setShowDismissed((v) => !v)}
-              title="Aus dem Kalender entfernte Aufgaben anzeigen"
-              style={{ background: showDismissed ? 'var(--bg-tertiary)' : undefined }}
-            >
-              <EyeOff size={16} /> Entfernte
-            </button>
-            <button
-              className="group-add-task-btn"
-              onClick={() => can('create_tasks') ? setShowAddTask(true) : addToast('Einträge erstellen ist für deine Rolle gesperrt')}
-              disabled={!can('create_tasks')}
-              title={can('create_tasks') ? 'Eintrag hinzufügen' : 'Für deine Rolle gesperrt'}
-              style={!can('create_tasks') ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-            >
-              {can('create_tasks') ? <Plus size={16} /> : <Shield size={14} />} Eintrag hinzufügen
-            </button>
+                <EyeOff size={16} /> <span className="group-tab-btn-label">Entfernte</span>
+              </button>
+              <button
+                className="group-add-task-btn is-primary"
+                onClick={() => can('create_tasks') ? setShowAddTask(true) : addToast('Einträge erstellen ist für deine Rolle gesperrt')}
+                disabled={!can('create_tasks')}
+                title={can('create_tasks') ? 'Eintrag hinzufügen' : 'Für deine Rolle gesperrt'}
+                style={!can('create_tasks') ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+              >
+                {can('create_tasks') ? <Plus size={16} /> : <Shield size={14} />} <span>Eintrag<span className="group-tab-btn-label"> hinzufügen</span></span>
+              </button>
+            </div>
           </div>
 
           {/* ── Letzte Einträge: kompakter Activity-Feed der zuletzt
