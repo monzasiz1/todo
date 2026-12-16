@@ -2822,29 +2822,55 @@ module.exports = async function handler(req, res) {
           [groupInfo.id, firstTask.id, user.id, groupCategoryInfo?.id || null, subgroupInfo?.id || null]
         );
 
-        // Immediate team notification for other members (log + push best-effort)
-        const memberRows = await pool.query(
-          `SELECT gm.user_id
-           FROM group_members gm
-           WHERE gm.group_id = $1 AND gm.user_id != $2`,
-          [groupInfo.id, user.id]
-        );
+        // Gruppe als "zuletzt aktiv" markieren (wie der alte Gruppen-Endpunkt).
+        await pool.query('UPDATE groups SET updated_at = NOW() WHERE id = $1', [groupInfo.id]).catch(() => {});
 
-        for (const member of memberRows.rows) {
-          await sendPushToUser(
-            member.user_id,
-            {
-              title: `Neue Gruppenaufgabe: ${groupInfo.name}`,
-              body: `${title} wurde erstellt`,
-              tag: `team-created-${firstTask.id}`,
-              url: '/groups',
-            },
-            'team_task_created',
-            firstTask.id,
-            groupInfo.id,
-            // Folgt dem „Gruppen-Benachrichtigungen"-Schalter (team_task).
-            'team_task'
-          ).catch(() => null);
+        // Immediate team notification for other members (log + push best-effort).
+        // Untergruppen-Eintraege nur an Personen, die sie auch sehen duerfen
+        // (Untergruppen-Mitglieder sowie Owner/Admins) - sonst verraet der Push den Titel.
+        try {
+          const memberRows = subgroupInfo?.id
+            ? await pool.query(
+              `SELECT gm.user_id
+               FROM group_members gm
+               WHERE gm.group_id = $1 AND gm.user_id != $2
+                 AND (
+                   gm.role IN ('owner','admin')
+                   OR EXISTS (
+                     SELECT 1 FROM group_subgroup_members gsm
+                     WHERE gsm.subgroup_id = $3 AND gsm.user_id = gm.user_id
+                   )
+                 )`,
+              [groupInfo.id, user.id, subgroupInfo.id]
+            )
+            : await pool.query(
+              `SELECT gm.user_id
+               FROM group_members gm
+               WHERE gm.group_id = $1 AND gm.user_id != $2`,
+              [groupInfo.id, user.id]
+            );
+
+          // Parallel statt seriell: bei grossen Gruppen sonst lange Wartezeit/Timeout
+          // nach bereits gespeichertem Eintrag (-> Duplikate durch erneutes Absenden).
+          await Promise.allSettled(memberRows.rows.map((member) =>
+            sendPushToUser(
+              member.user_id,
+              {
+                title: `Neue Gruppenaufgabe: ${groupInfo.name}`,
+                body: `${title} wurde erstellt`,
+                tag: `team-created-${firstTask.id}`,
+                url: '/groups',
+              },
+              'team_task_created',
+              firstTask.id,
+              groupInfo.id,
+              // Folgt dem „Gruppen-Benachrichtigungen"-Schalter (team_task).
+              'team_task'
+            ).catch(() => null)
+          ));
+        } catch (pushErr) {
+          // Push ist best-effort: der Eintrag ist bereits gespeichert.
+          console.warn('[tasks] Gruppen-Push fehlgeschlagen:', pushErr?.message || pushErr);
         }
       }
 

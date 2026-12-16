@@ -8,6 +8,7 @@ import { api } from '../utils/api';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import TaskCard from '../components/TaskCard';
+import ManualTaskForm from '../components/ManualTaskForm';
 import {
   Users, UserPlus, Globe, Plus, Hash, Copy, Check, ChevronRight, ChevronDown, Crown,
   Shield, UserMinus, Settings, Trash2, LogOut, X,
@@ -1032,7 +1033,7 @@ const DASHBOARD_REFRESH_PARAMS = [
 function GroupDetail({ groupId, onBack }) {
   const {
     currentGroup, members, groupTasks, myRole, subgroups, loading,
-    fetchGroup, addGroupTask, changeMemberRole, removeMember, deleteGroup, updateGroup,
+    fetchGroup, changeMemberRole, removeMember, deleteGroup, updateGroup,
     updateGroupPermissions,
   } = useGroupStore();
   const { user } = useAuthStore();
@@ -1641,19 +1642,62 @@ function GroupDetail({ groupId, onBack }) {
             </div>
           )}
 
-          {showAddTask && (
-            <AddGroupTask
-              groupId={groupId}
-              subgroups={subgroups}
-              members={members}
-              onClose={() => setShowAddTask(false)}
-              onAdd={async (task) => {
-                await addGroupTask(groupId, task);
-                addToast(`${task.type === 'event' ? 'Termin' : 'Aufgabe'} zur Gruppe hinzugefügt`);
-                setShowAddTask(false);
-                fetchTasks(...DASHBOARD_REFRESH_PARAMS);
-              }}
-            />
+          {createPortal(
+            <AnimatePresence>
+              {showAddTask && (
+                <motion.div
+                  key="group-entry-modal"
+                  className="modal-overlay"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.18 }}
+                  onClick={() => setShowAddTask(false)}
+                  style={{ zIndex: 1000 }}
+                >
+                  <motion.div
+                    className="manual-task-modal-wrap group-entry-modal"
+                    initial={{ opacity: 0, scale: 0.95, y: 24 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.95, y: 16 }}
+                    transition={{ type: 'spring', damping: 28, stiffness: 340 }}
+                    onClick={(e) => e.stopPropagation()}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={`Neuer Eintrag in ${currentGroup.name}`}
+                  >
+                    <div className="manual-task-modal-header">
+                      <div className="group-entry-modal-title">
+                        <AvatarBadge
+                          name={currentGroup.name}
+                          color={currentGroup.color || '#007AFF'}
+                          avatarUrl={currentGroup.image_url} group
+                          size={30}
+                        />
+                        <div>
+                          <h3>Aufgabe / Termin erstellen</h3>
+                          <span>für die Gruppe <strong>{currentGroup.name}</strong></span>
+                        </div>
+                      </div>
+                      <button className="manual-task-modal-close" onClick={() => setShowAddTask(false)} aria-label="Schließen"><X size={20} /></button>
+                    </div>
+                    <div className="manual-task-modal-body">
+                      <ManualTaskForm
+                        embedded
+                        fixedGroupId={groupId}
+                        submitLabel="Zur Gruppe hinzufügen"
+                        onTaskCreated={() => {
+                          setShowAddTask(false);
+                          fetchGroup(groupId);
+                        }}
+                        onCancel={() => setShowAddTask(false)}
+                      />
+                    </div>
+                  </motion.div>
+                </motion.div>
+              )}
+            </AnimatePresence>,
+            document.body,
           )}
         </div>
       )}
@@ -2011,205 +2055,6 @@ function GroupDetail({ groupId, onBack }) {
           />
         </Suspense>
       )}
-    </motion.div>
-  );
-}
-
-// ============================================
-// Add Task to Group (Quick Form)
-// ============================================
-function AddGroupTask({ groupId, onClose, onAdd, subgroups = [], members = [] }) {
-  const [type, setType] = useState('task');
-  const [title, setTitle] = useState('');
-  const [date, setDate] = useState('');
-  const [time, setTime] = useState('');
-  const [timeEnd, setTimeEnd] = useState('');
-  const [priority, setPriority] = useState('medium');
-  const [groupCategories, setGroupCategories] = useState([]);
-  const [groupCategoryId, setGroupCategoryId] = useState('');
-  const [enableGroupRsvp, setEnableGroupRsvp] = useState(false);
-  const [subgroupId, setSubgroupId] = useState('');
-  const [saving, setSaving] = useState(false);
-
-  const loadGroupCategories = async () => {
-    try {
-      const data = await api.getGroupCategories(groupId);
-      setGroupCategories(Array.isArray(data?.categories) ? data.categories : []);
-    } catch {
-      setGroupCategories([]);
-    }
-  };
-
-  useEffect(() => {
-    loadGroupCategories();
-  }, [groupId]);
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!title.trim()) return;
-    setSaving(true);
-    try {
-      await onAdd({
-        type,
-        title: title.trim(),
-        date: date || null,
-        time: time || null,
-        time_end: type === 'event' ? (timeEnd || null) : null,
-        priority,
-        group_category_id: groupCategoryId || null,
-        enable_group_rsvp: enableGroupRsvp === true,
-        subgroup_id: subgroupId || null,
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <motion.div
-      className="group-add-overlay"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      onClick={onClose}
-    >
-      <motion.form
-        className="group-add-form"
-        initial={{ opacity: 0, y: 40 }}
-        animate={{ opacity: 1, y: 0 }}
-        onClick={(e) => e.stopPropagation()}
-        onSubmit={handleSubmit}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-          <h4 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>
-            Neuer Gruppeneintrag
-          </h4>
-          <button type="button" onClick={onClose} style={{ background: 'var(--hover)', border: 'none', borderRadius: 10, width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-secondary)' }}><X size={18} /></button>
-        </div>
-
-        <div className="task-type-toggle">
-          <button
-            type="button"
-            className={`task-type-btn ${type === 'task' ? 'active' : ''}`}
-            onClick={() => setType('task')}
-          >
-            <ListTodo size={16} /> Aufgabe
-          </button>
-          <button
-            type="button"
-            className={`task-type-btn event ${type === 'event' ? 'active' : ''}`}
-            onClick={() => setType('event')}
-          >
-            <CalendarCheck size={16} /> Termin
-          </button>
-        </div>
-
-        <input
-          type="text"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder={type === 'event' ? 'Wie heißt der Termin?' : 'Was muss erledigt werden?'}
-        />
-
-        <div style={{ display: 'flex', gap: 10 }}>
-          <div style={{ flex: 1 }}>
-            <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 4, marginBottom: 4 }}><Calendar size={12} /> Datum</label>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          </div>
-          <div style={{ flex: 1 }}>
-            <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 4, marginBottom: 4 }}><Clock size={12} /> Uhrzeit</label>
-            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
-          </div>
-          {type === 'event' && (
-            <div style={{ flex: 1 }}>
-              <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 4, marginBottom: 4 }}><Clock size={12} /> Endzeit</label>
-              <input type="time" value={timeEnd} onChange={(e) => setTimeEnd(e.target.value)} />
-            </div>
-          )}
-        </div>
-
-        <div>
-          <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 4, marginBottom: 6 }}><Flag size={12} /> Priorität</label>
-          <div className="group-priority-pills">
-            {[
-              { v: 'low', l: 'Niedrig', c: 'var(--success)' },
-              { v: 'medium', l: 'Mittel', c: 'var(--primary)' },
-              { v: 'high', l: 'Hoch', c: 'var(--warning)' },
-              { v: 'urgent', l: 'Dringend', c: 'var(--danger)' },
-            ].map((p) => (
-              <button
-                key={p.v}
-                type="button"
-                className={`group-priority-pill ${priority === p.v ? 'selected' : ''}`}
-                style={priority === p.v ? { background: p.c, color: '#fff', borderColor: p.c } : {}}
-                onClick={() => setPriority(p.v)}
-              >{p.l}</button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6, display: 'block' }}>Gruppenkategorie</label>
-          <select value={groupCategoryId} onChange={(e) => setGroupCategoryId(e.target.value)} className="task-edit-input">
-            <option value="">Keine Gruppenkategorie</option>
-            {groupCategories.map((cat) => (
-              <option key={cat.id} value={cat.id}>{cat.name}</option>
-            ))}
-          </select>
-          <p className="group-cat-manage-hint">Kategorien im Tab Einstellungen verwalten.</p>
-        </div>
-
-        {subgroups.length > 0 && (
-          <div>
-            <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
-              <Users size={12} /> Sichtbar für
-            </label>
-            <select value={subgroupId} onChange={(e) => setSubgroupId(e.target.value)} className="task-edit-input">
-              <option value="">Alle Mitglieder</option>
-              {subgroups.map((sg) => {
-                const sgMembers = Array.isArray(sg.members) ? sg.members : [];
-                return (
-                  <option key={sg.id} value={sg.id}>
-                    {sg.name} ({sgMembers.length} {sgMembers.length === 1 ? 'Person' : 'Personen'})
-                  </option>
-                );
-              })}
-            </select>
-            {subgroupId && (() => {
-              const sg = subgroups.find((s) => String(s.id) === String(subgroupId));
-              const sgMembers = Array.isArray(sg?.members) ? sg.members : [];
-              return sgMembers.length > 0 ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-                  {sgMembers.map((m) => (
-                    <AvatarBadge key={m.user_id} name={m.name} color={m.avatar_color || '#007AFF'} avatarUrl={m.avatar_url} size={28} title={m.name} />
-                  ))}
-                  <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-                    Nur diese {sgMembers.length} {sgMembers.length === 1 ? 'Person' : 'Personen'} sehen diesen Eintrag
-                  </span>
-                </div>
-              ) : null;
-            })()}
-          </div>
-        )}
-
-        <div className="task-edit-field" style={{ marginBottom: 0 }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none' }}>
-            <ThumbsUp size={14} style={{ color: '#1f8a47' }} />
-            <span style={{ flex: 1 }}>Abstimmung (Zu-/Absage) aktivieren</span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={enableGroupRsvp}
-              className={`manual-task-allday-btn${enableGroupRsvp ? ' on' : ''}`}
-              onClick={() => setEnableGroupRsvp((v) => !v)}
-            />
-          </label>
-        </div>
-
-        <button type="submit" className="group-submit-btn" disabled={!title.trim() || saving}>
-          {saving ? 'Hinzufügen...' : `${type === 'event' ? 'Termin' : 'Aufgabe'} zur Gruppe hinzufügen`}
-        </button>
-      </motion.form>
     </motion.div>
   );
 }
