@@ -198,7 +198,13 @@ module.exports = async function handler(req, res) {
         [taskId, user.id, safeName, file_type, fileSize, file_data]
       );
 
-      return res.status(201).json({ attachment: rows[0] });
+      // Wie in der Liste: signierte Download-URL direkt mitliefern, sonst
+      // laedt das Vorschaubild des frisch hochgeladenen Anhangs ohne Token (401).
+      const att = rows[0];
+      const token = signDownloadToken({ userId: user.id, taskId, attachmentId: att.id });
+      return res.status(201).json({
+        attachment: { ...att, download_url: `/api/attachments/${taskId}/${att.id}?token=${token}` },
+      });
     } catch (err) {
       console.error('Attachment upload error:', err);
       return res.status(500).json({ error: 'Fehler beim Hochladen' });
