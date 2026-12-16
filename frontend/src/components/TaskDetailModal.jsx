@@ -778,145 +778,138 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
     }
   };
 
-  const renderVoteSection = () => (
-    <div className={`task-detail-section task-detail-votes-section${voteNeedsAction ? ' vote-needs-action' : ''}`}>
-      <div className="task-detail-description-header">
-        <ThumbsUp size={16} /><span>Abstimmung</span>
-      </div>
-      <div className="task-detail-vote-surface">
-        {voteNeedsAction && (
-          <div className="task-detail-vote-cta">Bitte stimme jetzt ab, damit die Gruppe direkt planen kann.</div>
+  const renderVoteSection = () => {
+    const pending = votePendingCount ?? taskVotes.unanswered_users.length;
+    const voted = voteYesCount + voteNoCount;
+    const total = voted + pending;
+    const pct = (n) => (total > 0 ? `${(n / total) * 100}%` : '0%');
+    const myVote = taskVotes.my_vote;
+    const voteGroups = [
+      { key: 'yes', label: 'Zugesagt', users: taskVotes.yes_users, count: voteYesCount, Icon: ThumbsUp, fallback: '#34C759' },
+      { key: 'no', label: 'Abgesagt', users: taskVotes.no_users, count: voteNoCount, Icon: ThumbsDown, fallback: '#FF453A' },
+      { key: 'pending', label: 'Offen', users: taskVotes.unanswered_users, count: pending, Icon: Clock, fallback: '#8e8e93' },
+    ];
+    const openGroup = voteGroups.find((g) => g.key === votesOpen && g.users.length > 0);
+
+    return (
+      <div className={`task-detail-section task-detail-votes-section rsvp-card${voteNeedsAction ? ' vote-needs-action' : ''}${myVote ? ` has-vote-${myVote}` : ''}`}>
+        <div className="rsvp-head">
+          <span className="rsvp-head-ic" aria-hidden><ThumbsUp size={15} /></span>
+          <div className="rsvp-head-text">
+            <strong>Abstimmung</strong>
+            <span>
+              {total > 0
+                ? `${voted} von ${total} ${total === 1 ? 'hat' : 'haben'} abgestimmt`
+                : 'Noch keine Stimmen'}
+            </span>
+          </div>
+          {myVote && (
+            <span className={`rsvp-my-badge is-${myVote}`}>
+              {myVote === 'yes' ? <CheckCircle2 size={12} /> : <X size={12} />}
+              {myVote === 'yes' ? 'Du bist dabei' : 'Du sagst ab'}
+            </span>
+          )}
+        </div>
+
+        {total > 0 && (
+          <div
+            className="rsvp-bar"
+            role="img"
+            aria-label={`${voteYesCount} Zusagen, ${voteNoCount} Absagen, ${pending} offen`}
+          >
+            <span className="rsvp-bar-yes" style={{ width: pct(voteYesCount) }} />
+            <span className="rsvp-bar-no" style={{ width: pct(voteNoCount) }} />
+          </div>
         )}
 
-        <div className={`task-detail-vote-actions${voteNeedsAction ? ' is-unvoted' : ''}`}>
+        {voteNeedsAction && (
+          <p className="rsvp-cta">Bist du dabei? Stimme ab, damit die Gruppe planen kann.</p>
+        )}
+
+        <div className="rsvp-choices" role="group" aria-label="Deine Stimme">
           <button
             type="button"
-            className={`task-detail-vote-btn yes ${taskVotes.my_vote === 'yes' ? 'active' : ''}`}
+            className={`rsvp-choice is-yes${myVote === 'yes' ? ' is-active' : ''}`}
             onClick={() => handleVote('yes')}
             disabled={voting}
+            aria-pressed={myVote === 'yes'}
           >
-            <ThumbsUp size={14} />
-            <span>Zusagen</span>
-            <span className="task-detail-vote-btn-count">{voteYesCount}</span>
+            <span className="rsvp-choice-ic"><ThumbsUp size={16} /></span>
+            <span className="rsvp-choice-label">Bin dabei</span>
           </button>
           <button
             type="button"
-            className={`task-detail-vote-btn no ${taskVotes.my_vote === 'no' ? 'active' : ''}`}
+            className={`rsvp-choice is-no${myVote === 'no' ? ' is-active' : ''}`}
             onClick={() => handleVote('no')}
             disabled={voting}
+            aria-pressed={myVote === 'no'}
           >
-            <ThumbsDown size={14} />
-            <span>Absagen</span>
-            <span className="task-detail-vote-btn-count">{voteNoCount}</span>
+            <span className="rsvp-choice-ic"><ThumbsDown size={16} /></span>
+            <span className="rsvp-choice-label">Kann nicht</span>
           </button>
-          {votePendingCount !== null && (
-            <button
-              type="button"
-              className={`task-detail-vote-btn pending ${votesOpen === 'pending' ? 'active' : ''}`}
-              onClick={() => setVotesOpen(votesOpen === 'pending' ? null : 'pending')}
-              disabled={voting}
-              title="Unbeantwortete anzeigen"
-            >
-              <Users size={13} />
-              <span>Unbeantwortet</span>
-              <span className="task-detail-vote-btn-count">{votePendingCount}</span>
-            </button>
-          )}
         </div>
 
-        <div className="task-detail-vote-attendees">
-          {taskVotes.yes_users.length > 0 && (
-            <button
-              type="button"
-              className="task-detail-vote-stack-btn task-detail-vote-stack-btn--yes"
-              onClick={() => setVotesOpen(votesOpen === 'yes' ? null : 'yes')}
-              title={`Zusagen (${taskVotes.yes_users.length})`}
-            >
-              <ThumbsUp size={12} />
-              <span className="task-detail-vote-stack">
-                {taskVotes.yes_users.slice(0, 5).map((u, i) => (
-                  <span key={`yes_${i}`} className="task-detail-vote-avatar-wrap" style={{ zIndex: 6 - i }}>
-                    <AvatarBadge name={u.name} color={u.avatar_color || '#4C7BD9'} avatarUrl={u.avatar_url} size={22} />
-                  </span>
-                ))}
-                {taskVotes.yes_users.length > 5 && (
-                  <span className="task-detail-vote-avatar-wrap task-detail-vote-avatar-wrap--more">+{taskVotes.yes_users.length - 5}</span>
-                )}
-              </span>
-              <span className="task-detail-vote-count">{taskVotes.yes_users.length}</span>
-            </button>
-          )}
-          {taskVotes.no_users.length > 0 && (
-            <button
-              type="button"
-              className="task-detail-vote-stack-btn task-detail-vote-stack-btn--no"
-              onClick={() => setVotesOpen(votesOpen === 'no' ? null : 'no')}
-              title={`Absagen (${taskVotes.no_users.length})`}
-            >
-              <ThumbsDown size={12} />
-              <span className="task-detail-vote-stack">
-                {taskVotes.no_users.slice(0, 5).map((u, i) => (
-                  <span key={`no_${i}`} className="task-detail-vote-avatar-wrap" style={{ zIndex: 6 - i }}>
-                    <AvatarBadge name={u.name} color={u.avatar_color || '#8e8e93'} avatarUrl={u.avatar_url} size={22} />
-                  </span>
-                ))}
-                {taskVotes.no_users.length > 5 && (
-                  <span className="task-detail-vote-avatar-wrap task-detail-vote-avatar-wrap--more">+{taskVotes.no_users.length - 5}</span>
-                )}
-              </span>
-              <span className="task-detail-vote-count">{taskVotes.no_users.length}</span>
-            </button>
-          )}
-          {taskVotes.unanswered_users.length > 0 && (
-            <button
-              type="button"
-              className="task-detail-vote-stack-btn task-detail-vote-stack-btn--pending"
-              onClick={() => setVotesOpen(votesOpen === 'pending' ? null : 'pending')}
-              title={`Unbeantwortet (${taskVotes.unanswered_users.length})`}
-            >
-              <Users size={12} />
-              <span className="task-detail-vote-stack">
-                {taskVotes.unanswered_users.slice(0, 5).map((u, i) => (
-                  <span key={`pending_${i}`} className="task-detail-vote-avatar-wrap" style={{ zIndex: 6 - i }}>
-                    <AvatarBadge name={u.name} color={u.avatar_color || '#8e8e93'} avatarUrl={u.avatar_url} size={22} />
-                  </span>
-                ))}
-                {taskVotes.unanswered_users.length > 5 && (
-                  <span className="task-detail-vote-avatar-wrap task-detail-vote-avatar-wrap--more">+{taskVotes.unanswered_users.length - 5}</span>
-                )}
-              </span>
-              <span className="task-detail-vote-count">{taskVotes.unanswered_users.length}</span>
-            </button>
-          )}
-
-          {votesOpen && (() => {
-            const isYes = votesOpen === 'yes';
-            const isNo = votesOpen === 'no';
-            const users = isYes
-              ? taskVotes.yes_users
-              : (isNo ? taskVotes.no_users : taskVotes.unanswered_users);
+        <div className="rsvp-groups">
+          {voteGroups.map((g) => {
+            const GIcon = g.Icon;
+            const isOpen = votesOpen === g.key;
             return (
-              <div className={`task-detail-vote-popup ${isYes ? 'task-detail-vote-popup--yes' : (isNo ? 'task-detail-vote-popup--no' : 'task-detail-vote-popup--pending')}`}>
-                <div className="task-detail-vote-popup-head">
-                  {isYes ? <ThumbsUp size={12} /> : (isNo ? <ThumbsDown size={12} /> : <Users size={12} />)}
-                  <span>{isYes ? 'Zusagen' : (isNo ? 'Absagen' : 'Unbeantwortet')} ({users.length})</span>
-                  <button type="button" className="task-detail-vote-popup-close" onClick={() => setVotesOpen(null)}><X size={12} /></button>
-                </div>
-                <div className="task-detail-vote-popup-list">
-                  {users.map((u, i) => (
-                    <div key={`${isYes ? 'py' : (isNo ? 'pn' : 'pp')}_${i}`} className="task-detail-vote-popup-row">
-                      <AvatarBadge name={u.name} color={u.avatar_color || (isYes ? '#4C7BD9' : '#8e8e93')} avatarUrl={u.avatar_url} size={24} />
-                      <span className="task-detail-vote-popup-name">{u.name}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <button
+                key={g.key}
+                type="button"
+                className={`rsvp-group is-${g.key}${isOpen ? ' is-open' : ''}`}
+                onClick={() => setVotesOpen(isOpen ? null : g.key)}
+                disabled={g.users.length === 0}
+                aria-expanded={isOpen}
+                title={g.users.length ? `${g.label} anzeigen` : undefined}
+              >
+                <span className="rsvp-group-label"><GIcon size={11} /> {g.label}</span>
+                <span className="rsvp-group-row">
+                  {g.users.length > 0 ? (
+                    <span className="rsvp-stack">
+                      {g.users.slice(0, 3).map((u, i) => (
+                        <span key={`${g.key}_${i}`} className="rsvp-stack-item" style={{ zIndex: 4 - i }}>
+                          <AvatarBadge name={u.name} color={u.avatar_color || g.fallback} avatarUrl={u.avatar_url} size={22} />
+                        </span>
+                      ))}
+                      {g.users.length > 3 && (
+                        <span className="rsvp-stack-item rsvp-stack-more">+{g.users.length - 3}</span>
+                      )}
+                    </span>
+                  ) : (
+                    <span className="rsvp-group-empty">–</span>
+                  )}
+                  <strong className="rsvp-group-count">{g.count}</strong>
+                </span>
+              </button>
             );
-          })()}
+          })}
         </div>
+
+        <AnimatePresence initial={false}>
+          {openGroup && (
+            <motion.div
+              key={openGroup.key}
+              className={`rsvp-list is-${openGroup.key}`}
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
+            >
+              <div className="rsvp-list-inner">
+                {openGroup.users.map((u, i) => (
+                  <div key={`${openGroup.key}_row_${i}`} className="rsvp-list-row">
+                    <AvatarBadge name={u.name} color={u.avatar_color || openGroup.fallback} avatarUrl={u.avatar_url} size={26} />
+                    <span className="rsvp-list-name">{u.name}</span>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
-    </div>
-  );
+    );
+  };
 
   const content = (
     <motion.div
