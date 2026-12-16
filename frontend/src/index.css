@@ -37724,3 +37724,13 @@ html[data-theme="dark"] .task-edit-modal .task-edit-footer.task-edit-footer {
   .rsvp-groups { grid-template-columns: 1fr; }
   .rsvp-group { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 }
+
+/* Aufgabe bearbeiten: beim Runterziehen oben abgerundet wie die Aufgaben-/
+   Termin-Details (statt eckiger Vollbild-Kante) */
+@media (max-width: 1024px) {
+  html .task-edit-overlay .task-edit-modal.task-edit-modal.is-pulling {
+    border-radius: 28px 28px 0 0 !important;
+    overflow: hidden;
+    box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.35) !important;
+  }
+}

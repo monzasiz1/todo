@@ -546,7 +546,7 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
       onClick={onClose}
     >
       <motion.div
-        className={`task-edit-modal${isMobile ? ' is-mobile-fullscreen' : ''}`}
+        className={`task-edit-modal${isMobile ? ' is-mobile-fullscreen' : ''}${isMobile && pullOffset > 0 ? ' is-pulling' : ''}`}
         initial={isMobile ? { y: '100%' } : { opacity: 0, y: 60, scale: 0.95 }}
         animate={isMobile ? { y: pullOffset } : { opacity: 1, y: 0, scale: 1 }}
         exit={isMobile ? { y: '100%' } : { opacity: 0, y: 40, scale: 0.95 }}
