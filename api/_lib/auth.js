@@ -31,4 +31,38 @@ function cors(res) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
 }
 
-module.exports = { verifyToken, generateToken, cors };
+// Wird von api/teams.js (OAuth-State) gebraucht.
+function getJwtSecret() {
+  return JWT_SECRET;
+}
+
+// Kurzlebiges Token (15 Min) ausschliesslich fuer Datei-Downloads
+// (api/attachments.js). Bindet User-, Task- und Attachment-ID, damit es
+// nicht fuer andere Endpoints oder andere Dateien wiederverwendbar ist.
+function signDownloadToken({ userId, taskId, attachmentId }) {
+  return jwt.sign(
+    { sub: userId, t: taskId, a: attachmentId },
+    JWT_SECRET,
+    { expiresIn: '15m', audience: 'download' }
+  );
+}
+
+function verifyDownloadToken(token, { taskId, attachmentId }) {
+  try {
+    const claims = jwt.verify(token, JWT_SECRET, { audience: 'download' });
+    if (Number(claims.t) !== Number(taskId)) return null;
+    if (Number(claims.a) !== Number(attachmentId)) return null;
+    return { id: claims.sub };
+  } catch {
+    return null;
+  }
+}
+
+module.exports = {
+  verifyToken,
+  generateToken,
+  cors,
+  getJwtSecret,
+  signDownloadToken,
+  verifyDownloadToken,
+};
