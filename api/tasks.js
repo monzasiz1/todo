@@ -578,7 +578,7 @@ function normalizeTaskRows(rows) {
 
 function buildDashboardCacheKey(userId, completedFilter, limit, horizonDays, completedLookbackDays) {
   const completedScope = completedFilter === null ? 'all' : String(completedFilter);
-  return `dashboard:v3:user:${userId}:${completedScope}:${limit}:h${horizonDays}:c${completedLookbackDays}`;
+  return `dashboard:v4:user:${userId}:${completedScope}:${limit}:h${horizonDays}:c${completedLookbackDays}`;
 }
 
 function buildDashboardOrderByClause() {

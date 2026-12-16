@@ -196,6 +196,10 @@ export function handleChecklistBackspace(root) {
 export function applyMarkdownShortcut(root) {
   const s = selectionIn(root);
   if (!s || !s.sel.isCollapsed) return false;
+  // Schneller Ausstieg: Kuerzel sind max. 3 Zeichen lang. Steht der Caret
+  // weiter hinten in seinem Textknoten, kann es keins sein — so muss bei
+  // langen Notizen nicht bei jedem Leerzeichen der Text davor gebaut werden.
+  if (s.range.startContainer.nodeType === 3 && s.range.startOffset > 3) return false;
   const block = closestEl(s.range.startContainer, root, (n) => BLOCK_RE.test(n.tagName));
   // Nur in normalen Absaetzen (oder direkt im Editor), nicht in Listen/Checks.
   if (block && !/^(P|DIV)$/.test(block.tagName)) return false;

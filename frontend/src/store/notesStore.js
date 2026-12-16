@@ -22,12 +22,29 @@ function readNotesCache() {
   }
 }
 
-function writeNotesCache(notes) {
+// Zwischenspeicher gebuendelt schreiben: JSON.stringify aller Notizen bei
+// JEDEM Auto-Save blockiert bei langen Notizen den Handy-Hauptthread.
+let notesCacheTimer = null;
+let notesCachePending = null;
+function flushNotesCache() {
+  notesCacheTimer = null;
+  const pending = notesCachePending;
+  notesCachePending = null;
+  if (!pending) return;
   try {
-    localStorage.setItem(getNotesCacheKey(), JSON.stringify(Array.isArray(notes) ? notes : []));
+    localStorage.setItem(pending.key, JSON.stringify(pending.notes));
   } catch {
     // ignore quota/security errors
   }
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushNotesCache);
+  document.addEventListener?.('visibilitychange', () => { if (document.visibilityState === 'hidden') flushNotesCache(); });
+}
+function writeNotesCache(notes) {
+  notesCachePending = { key: getNotesCacheKey(), notes: Array.isArray(notes) ? notes : [] };
+  if (notesCacheTimer) clearTimeout(notesCacheTimer);
+  notesCacheTimer = setTimeout(flushNotesCache, 1500);
 }
 
 export const useNotesStore = create((set, get) => ({
@@ -483,6 +500,8 @@ export const useNotesStore = create((set, get) => ({
 
   // Clear cache
   clearCache: () => {
+    if (notesCacheTimer) { clearTimeout(notesCacheTimer); notesCacheTimer = null; }
+    notesCachePending = null;
     localStorage.removeItem(getNotesCacheKey());
     set({ notes: [], lastFetchAt: 0, notesLoaded: false });
   },

@@ -952,8 +952,13 @@ function StickyNoteImpl({ note, onUpdate, onDelete, onComplete, onPositionChange
 // Memoisierter Export: nur re-rendern, wenn sich relevante Props ändern.
 // Pan/Zoom des Boards ändern KEINE dieser Props mehr -> keine Note re-rendert
 // während man das Canvas verschiebt/zoomt.
+// Waehrend eine Notiz im Editor offen ist, wird ihre Karte im Hintergrund
+// NICHT bei jedem Auto-Save neu gerendert (lange Notizen = teures HTML-
+// Rendering, das auf dem Handy das Tippen blockiert). Nach dem Schliessen
+// zeigt sie wieder den aktuellen Stand.
 const StickyNote = memo(StickyNoteImpl, (prev, next) => (
-  prev.note === next.note &&
+  (prev.note === next.note || (prev.isBeingEdited && next.isBeingEdited)) &&
+  prev.isBeingEdited === next.isBeingEdited &&
   prev.isSelected === next.isSelected &&
   prev.tasks === next.tasks &&
   prev.onUpdate === next.onUpdate &&
@@ -2379,6 +2384,7 @@ export default function NotesPage() {
               dragDisabled={isGrid}
               onDragLive={handleDragLive}
               onOpenEditor={openEditorClearUnread}
+              isBeingEdited={editorNoteId != null && String(editorNoteId) === String(note.id)}
               isDimmed={matchedNoteIds != null && !matchedNoteIds.has(note.id)}
               noteTags={tagsByNoteId.get(note.id) || []}
               onTagClick={toggleTag}
