@@ -252,6 +252,68 @@ export function applyMarkdownShortcut(root) {
   return true;
 }
 
+// (4) iOS-Safari: Text, der direkt im Editor (ohne Absatz) steht, bringt
+// WebKit bei laengeren Zeilen dazu, die ganze Seite einzufrieren. Text, der
+// vom Server kommt, steckt immer in <p> -> damit laeuft es. Deshalb Text
+// immer in einem Absatz halten.
+const INLINE_ROOT_RE = /^(#text|A|B|STRONG|I|EM|U|S|DEL|STRIKE|CODE|SPAN|BR|MARK|SUB|SUP|SMALL)$/;
+
+function isRootEmpty(root) {
+  for (const n of root.childNodes) {
+    if (n.nodeType === 3 && n.nodeValue.replace(/[\s\u200B\uFEFF]/g, '')) return false;
+    if (n.nodeType === 1 && n.nodeName !== 'BR') return false;
+  }
+  return true;
+}
+
+// Erste Eingabe in einen leeren Editor: selbst in ein <p> schreiben.
+export function insertIntoEmptyEditor(root, text) {
+  if (!isRootEmpty(root)) return false;
+  const p = document.createElement('p');
+  const t = document.createTextNode(text);
+  p.appendChild(t);
+  root.replaceChildren(p);
+  const sel = window.getSelection();
+  const r = document.createRange();
+  r.setStart(t, t.length);
+  r.collapse(true);
+  sel.removeAllRanges();
+  sel.addRange(r);
+  return true;
+}
+
+// Lose Inline-Inhalte direkt im Editor in <p> packen; Caret bleibt erhalten.
+export function wrapRootInline(root) {
+  let hasLoose = false;
+  for (const n of root.childNodes) {
+    if (n.nodeType === 3 ? n.nodeValue.replace(/[\s\u200B\uFEFF]/g, '') : (n.nodeType === 1 && n.nodeName !== 'BR' && INLINE_ROOT_RE.test(n.nodeName))) { hasLoose = true; break; }
+  }
+  if (!hasLoose) return false;
+  const sel = window.getSelection();
+  const saved = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+  const keep = saved && root.contains(saved.startContainer) && saved.startContainer !== root
+    ? { node: saved.startContainer, offset: saved.startOffset } : null;
+  let p = null;
+  for (const n of Array.from(root.childNodes)) {
+    const inline = n.nodeType === 3 || (n.nodeType === 1 && INLINE_ROOT_RE.test(n.nodeName));
+    if (!inline) { p = null; continue; }
+    if (n.nodeName === 'BR' && p) { n.remove(); p = null; continue; }
+    if (!p) { p = document.createElement('p'); root.insertBefore(p, n); }
+    p.appendChild(n);
+  }
+  root.querySelectorAll(':scope > p').forEach((el) => {
+    if (!el.childNodes.length) el.appendChild(document.createElement('br'));
+  });
+  if (keep && keep.node.isConnected) {
+    const r = document.createRange();
+    r.setStart(keep.node, Math.min(keep.offset, keep.node.nodeType === 3 ? keep.node.length : keep.node.childNodes.length));
+    r.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(r);
+  }
+  return true;
+}
+
 // Bindet alles an den Editor. onChange wird nach jeder eigenen DOM-Aenderung
 // aufgerufen (State-Sync/Speichern). Gibt eine Aufraeumfunktion zurueck.
 export function attachEditorKeys(root, { onChange, isComposing, isReadOnly } = {}) {
@@ -259,6 +321,15 @@ export function attachEditorKeys(root, { onChange, isComposing, isReadOnly } = {
     if (isReadOnly?.()) return;
     if (e.isComposing || isComposing?.()) return;
     const type = e.inputType || '';
+
+    // (4) Erste Eingabe / lose Texte immer in einen Absatz.
+    if ((type === 'insertText' || type === 'insertReplacementText') && e.data && root.contains(window.getSelection()?.anchorNode || null)
+      && insertIntoEmptyEditor(root, e.data)) {
+      e.preventDefault();
+      onChange?.();
+      return;
+    }
+    if (type.startsWith('insert')) wrapRootInline(root);
 
     // (1) Auswahl mit Chips am Rand: selbst ausfuehren, sonst passiert nichts.
     if ((type.startsWith('delete') || type === 'insertText' || type === 'insertReplacementText'
@@ -294,6 +365,9 @@ export function attachEditorKeys(root, { onChange, isComposing, isReadOnly } = {
   // Ausschneiden: Chips am Rand ebenfalls komplett mitnehmen.
   const onCut = () => { expandSelectionOverAtoms(root); };
 
+  try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch { /* egal */ }
+  // Bestehende Notizen mit losem Text beim Oeffnen einmal reparieren.
+  wrapRootInline(root);
   root.addEventListener('beforeinput', onBeforeInput);
   root.addEventListener('cut', onCut);
   return () => {
