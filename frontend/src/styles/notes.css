@@ -3604,3 +3604,13 @@ html[data-theme="dark"] .notes-board .linked-task-item .task-date {
 /* "...mehr"-Knopf ist durch die Vorschau ueberfluessig (Klick oeffnet Editor) */
 .notes-board .sticky-note .expand-text-btn,
 .notes-board .sticky-note .collapse-text-btn { display: none; }
+
+/* Aktionsleiste: unsichtbar = nicht klickbar. Auf Touch-Geraeten bleibt
+   :hover nach einem Tipp "kleben" -> dort nur fuer die ausgewaehlte Notiz. */
+.notes-board .sticky-note:not(:hover):not(.selected) .note-actions { pointer-events: none; }
+@media (hover: none) {
+  .notes-board .sticky-note:not(.selected) .note-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
