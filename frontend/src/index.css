@@ -37653,6 +37653,52 @@ html[data-theme="dark"] .dashboard-page .dash-section.dash-section[data-section=
 }
 
 /* ════════════════════════════════════════════════════════════════════
+   AUFGABE BEARBEITEN — gleicher Hintergrund wie "Aufgabe / Termin erstellen"
+   (Blau-Verlauf im Dark Mode, Desktop + Handy) und Overlay wie beim
+   Erstellen-Sheet, damit das Runterziehen gleich wirkt
+   ════════════════════════════════════════════════════════════════════ */
+html[data-theme="dark"] .task-edit-overlay .task-edit-modal.task-edit-modal {
+  background:
+    radial-gradient(120% 60% at 0% 0%, rgba(0, 122, 255, 0.12), transparent 60%),
+    radial-gradient(100% 50% at 100% 100%, rgba(124, 92, 255, 0.10), transparent 60%),
+    linear-gradient(165deg, #1b2238 0%, #141a2c 55%, #10152a 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+html[data-theme="dark"] .task-edit-modal .task-edit-body,
+html[data-theme="dark"] .task-edit-modal .manual-task-form-panel.manual-task-form-panel {
+  background: transparent;
+}
+html[data-theme="dark"] .task-edit-modal .task-edit-footer.task-edit-footer {
+  background: rgba(20, 26, 44, 0.82);
+  backdrop-filter: blur(18px) saturate(1.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  border-top-color: rgba(255, 255, 255, 0.07);
+}
+@media (min-width: 1025px) {
+  html[data-theme="dark"] .task-edit-modal .task-edit-header.task-edit-header {
+    background: rgba(27, 34, 56, 0.82);
+    backdrop-filter: blur(18px) saturate(1.6);
+    -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  }
+}
+@media (max-width: 1024px) {
+  .task-edit-overlay.task-edit-overlay {
+    background: rgba(0, 0, 0, 0.5) !important;
+    touch-action: none;
+    overscroll-behavior: none;
+  }
+  .task-edit-overlay .task-edit-modal.task-edit-modal {
+    touch-action: pan-y;
+    overscroll-behavior: contain;
+  }
+  html[data-theme="dark"] .task-edit-overlay .task-edit-modal.task-edit-modal {
+    border: none;
+    box-shadow: none;
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════
    ABSTIMMUNG — Desktop-Seitenleiste: kein zusätzlicher Seiten-Innenabstand
    für die Kinder der Karte + schmale Breiten sauber umbrechen
    ════════════════════════════════════════════════════════════════════ */
