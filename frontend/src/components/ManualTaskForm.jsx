@@ -81,7 +81,10 @@ function InlineCatCreate({ onSave, onCancel }) {
   );
 }
 
-export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embedded = false, onCancel, defaultType = 'task' }) {
+export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embedded = false, onCancel, defaultType = 'task', fixedGroupId = null, submitLabel = null }) {
+  // fixedGroupId: Eintrag wird fest dieser Gruppe zugewiesen (Gruppen-Detailseite).
+  // Die Gruppenauswahl wird dann ausgeblendet; Kategorien/Untergruppen der Gruppe bleiben waehlbar.
+  const lockedGroupId = fixedGroupId != null && fixedGroupId !== '' ? String(fixedGroupId) : '';
   const createTask = useTaskStore((s) => s.createTask);
   const categories = useTaskStore((s) => s.categories);
   const fetchCategories = useTaskStore((s) => s.fetchCategories);
@@ -105,7 +108,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
   const canRecurring = canPlan('recurringTasks');
   const [showRecurUpgrade, setShowRecurUpgrade] = useState(false);
   const [groups, setGroups] = useState([]);
-  const [groupId, setGroupId] = useState('');
+  const [groupId, setGroupId] = useState(lockedGroupId);
   const [groupCategories, setGroupCategories] = useState([]);
   const [groupCategoryId, setGroupCategoryId] = useState('');
   const [subgroups, setSubgroups] = useState([]);
@@ -151,7 +154,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
   }, [groupId, categoryId]);
 
   const resetForm = () => {
-    setTaskType('task');
+    setTaskType(defaultType === 'event' ? 'event' : 'task');
     setTitle('');
     setDescription('');
     setLocation('');
@@ -165,11 +168,15 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
     setReminderAt('');
     setRecurrenceRule('');
     setRecurrenceEnd('');
-    setGroupId('');
+    setGroupId(lockedGroupId);
     setGroupCategoryId('');
-    setGroupCategories([]);
     setSubgroupId('');
-    setSubgroups([]);
+    // Bei fester Gruppe aendert sich groupId nicht -> der Lade-Effekt laeuft nicht
+    // erneut; die geladenen Listen deshalb behalten.
+    if (!lockedGroupId) {
+      setGroupCategories([]);
+      setSubgroups([]);
+    }
     setEnableGroupRsvp(false);
     setVisibility('private');
     setPermissions([]);
@@ -603,6 +610,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
               <UpgradeModal feature="recurringTasks" onClose={() => setShowRecurUpgrade(false)} />
             )}
 
+            {!lockedGroupId && (
             <div className="task-edit-field" style={{ marginBottom: 0 }}>
               <label><UsersRound size={14} /> Gruppe</label>
               <div className="manual-task-stack">
@@ -640,6 +648,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
                 )}
               </div>
             </div>
+            )}
 
             {groupId && (
               <div className="task-edit-field" style={{ marginBottom: 0 }}>
@@ -662,7 +671,12 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
                           const data = await api.getGroupCategories(groupId);
                           setGroupCategories(Array.isArray(data?.categories) ? data.categories : []);
                         }
-                      } catch {}
+                      } catch (err) {
+                        useTaskStore.getState().addToast?.(
+                          err?.message || 'Kategorie konnte nicht angelegt werden (fehlende Berechtigung?)',
+                          'error'
+                        );
+                      }
                       setShowNewGroupCat(false);
                     }}
                   />
@@ -905,7 +919,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
                 disabled={!title.trim() || saving}
               >
                 <Save size={16} />
-                {saving ? 'Erstellen...' : 'Erstellen'}
+                {saving ? 'Erstellen...' : (submitLabel || 'Erstellen')}
               </button>
             </div>
           </motion.form>

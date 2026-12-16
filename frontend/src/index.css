@@ -37236,3 +37236,66 @@ html[data-theme="dark"] .day-create-modal.day-create-fullscreen .manual-task-for
   /* Abstand Suche → Gruppenliste war 36px */
   .bq-groups.bq-groups { margin-bottom: 14px; }
 }
+
+/* ════════════════════════════════════════════════════════════════════
+   GRUPPEN — Kanten am Hero, mehr Breite, Gruppen-Eintrag-Modal
+   ════════════════════════════════════════════════════════════════════ */
+
+/* Hero: Verlauf nicht in den halbtransparenten Rand wiederholen lassen —
+   das erzeugte helle/dunkle 1px-Kanten an den oberen Rundungen. */
+.group-detail-shell > .group-detail-header.group-detail-header {
+  background-origin: border-box;
+  background-repeat: no-repeat;
+  overflow: hidden;
+}
+
+/* Äußere Karte um die Detailseite auf allen Größen entfernen: der Hero ist
+   die einzige abgerundete Fläche (keine verschachtelten Radien/Farbflecken)
+   und der Inhalt bekommt die volle Breite. */
+.group-detail-shell.group-detail-shell,
+html[data-theme="dark"] .group-detail-shell.group-detail-shell {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Mehr Breite: Gruppenseiten dürfen breiter als das 1400px-Standardraster werden */
+@media (min-width: 1025px) {
+  .app-content-shell:has(.bq-groups),
+  .app-content-shell:has(.bq-groups-list),
+  .app-content-shell:has(.group-detail-shell) {
+    max-width: min(100%, 1760px);
+  }
+}
+
+/* Gruppen-Eintrag-Modal (ManualTaskForm mit fester Gruppe) */
+.group-entry-modal .group-entry-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.group-entry-modal .group-entry-modal-title > div:last-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.group-entry-modal .group-entry-modal-title span {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.group-entry-modal .group-entry-modal-title strong {
+  color: var(--text);
+  font-weight: 700;
+}
+@media (max-width: 640px) {
+  .group-entry-modal .group-entry-modal-title h3 { font-size: 17px; }
+}
+@media (max-width: 640px) {
+  .group-entry-modal .manual-task-modal-header { padding: 14px 16px; }
+}
