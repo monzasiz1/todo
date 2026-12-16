@@ -633,7 +633,7 @@ function getTaskVoteContext(task) {
   };
 }
 
-async function enrichTaskVoteStats(pool, tasks) {
+async function enrichTaskVoteStats(pool, tasks, userId = null) {
   if (!Array.isArray(tasks) || tasks.length === 0) return tasks;
 
   const eligible = tasks.filter((t) => t && t.group_id && t.enable_group_rsvp === true);
@@ -691,6 +691,25 @@ async function enrichTaskVoteStats(pool, tasks) {
     [baseTaskIds]
   );
 
+  // Eigene Stimme gleich mitliefern, damit die Abstimmung im Detail sofort
+  // (ohne Nachladen) den richtigen Zustand zeigt.
+  const myVoteByKey = new Map();
+  if (userId != null) {
+    try {
+      const myVotesRes = await pool.query(
+        `SELECT task_id, occurrence_date, status FROM task_votes
+          WHERE task_id = ANY($1::int[]) AND user_id = $2`,
+        [baseTaskIds, userId]
+      );
+      for (const row of myVotesRes.rows || []) {
+        const myKey = getVoteKey(Number(row.task_id), row.occurrence_date ? toIsoDateStr(row.occurrence_date) : null);
+        myVoteByKey.set(myKey, row.status === 'yes' || row.status === 'no' ? row.status : null);
+      }
+    } catch (myVoteErr) {
+      console.warn('[tasks] my vote lookup failed:', myVoteErr.message);
+    }
+  }
+
   const voteByKey = new Map();
   for (const row of voteStatsRes.rows || []) {
     const key = getVoteKey(Number(row.task_id), row.occurrence_date ? toIsoDateStr(row.occurrence_date) : null);
@@ -723,6 +742,7 @@ async function enrichTaskVoteStats(pool, tasks) {
       vote_no_count: stat.no,
       vote_unanswered_count: unanswered,
       vote_member_count: memberCount,
+      vote_my_status: userId != null ? (myVoteByKey.get(key) || null) : undefined,
     };
   });
 }
@@ -2588,7 +2608,7 @@ module.exports = async function handler(req, res) {
           mergedTasks = normalizeTaskRows(result.rows || []);
         }
 
-        const enrichedTasks = await enrichTaskVoteStats(pool, mergedTasks);
+        const enrichedTasks = await enrichTaskVoteStats(pool, mergedTasks, user.id);
 
         // 🚀 CACHE: Store result for 30 seconds
         const response = { tasks: enrichedTasks, lite: true };
@@ -2751,7 +2771,7 @@ module.exports = async function handler(req, res) {
       }
 
       const normalized = normalizeTaskRows(result.rows);
-      const enriched = await enrichTaskVoteStats(pool, normalized);
+      const enriched = await enrichTaskVoteStats(pool, normalized, user.id);
       return res.json({ tasks: enriched });
     } catch (err) {
       console.error('Tasks list error:', err);

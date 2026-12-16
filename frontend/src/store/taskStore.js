@@ -3,6 +3,7 @@ import { api } from '../utils/api';
 import { getAllQueued, removeQueued, incrementRetry } from '../utils/offlineQueue';
 import { useGroupStore } from './groupStore';
 import { getSeriesParentId, belongsToSeries } from '../lib/taskSeries';
+import { excludeOccurrence, excludeSeries } from '../lib/recurrenceExpand';
 
 const TASK_CACHE_KEY = 'beequ_tasks_cache_v1';
 const TASK_RANGE_CACHE_KEY = 'beequ_tasks_range_cache_v3';
@@ -723,6 +724,21 @@ export const useTaskStore = create((set, get) => ({
     if (pendingTaskDeletes.has(key)) return;
 
     const mode = options.mode || null; // 'full' | 'dismiss' | null
+
+    // Kalender-Vorschau (lokal berechnete Serien-Vorkommen) soll Geloeschtes
+    // nicht kurz wieder einblenden, bis der Server geantwortet hat.
+    try {
+      const seriesSource = options.task || deletedTask || { id };
+      const seriesOfTask = getSeriesParentId(seriesSource);
+      if (seriesOfTask) {
+        if (mode === 'series' || mode === 'series_dismiss' || key === String(seriesOfTask)) {
+          excludeSeries(seriesOfTask);
+        } else {
+          const occDate = seriesSource.date || (key.startsWith('v_') ? key.split('_').pop() : null);
+          if (occDate) excludeOccurrence(seriesOfTask, occDate);
+        }
+      }
+    } catch { /* nur Vorschau */ }
 
     // ───────────────────────────────────────────────────────────────
     // GANZE SERIE: 'series' (fuer alle loeschen) bzw. 'series_dismiss'
