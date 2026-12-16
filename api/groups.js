@@ -3,6 +3,15 @@ const { verifyToken, cors } = require('./_lib/auth');
 const storage = require('./_lib/storage');
 const { sendPushToUser } = require('./_lib/pushService');
 const { broadcast: rtBroadcast } = require('./_lib/realtimeBroadcast');
+
+// Leichter Trigger an alle, die den Chat dieser Gruppe gerade offen haben
+// (Topic 'rt-group-<id>', siehe frontend/src/lib/groupRealtime.js).
+// Broadcast umgeht RLS, daher nur die group_id - Inhalte laden die Clients
+// ueber die normale REST-API.
+function chatPing(groupId) {
+  rtBroadcast(`rt-group-${groupId}`, 'new_message', { group_id: Number(groupId) || groupId })
+    .catch((err) => console.error('chatPing failed:', err.message));
+}
 const { invalidateCacheOnEvent } = require('./_lib/cache-invalidation-handler');
 const { ensureModerationSchema, createReport, listBlocks, blockUser, unblockUser, resolveReportsForMessage } = require('./_lib/moderation');
 
@@ -1918,6 +1927,7 @@ module.exports = async function handler(req, res) {
       await pool.query('UPDATE groups SET updated_at = NOW() WHERE id = $1', [groupId]);
 
       const message = await loadMessageWithMeta(groupId, ins.rows[0].id);
+      chatPing(groupId);
 
       const groupMeta = await pool.query('SELECT name FROM groups WHERE id = $1 LIMIT 1', [groupId]);
       const groupName = groupMeta.rows[0]?.name || 'Gruppe';
@@ -1978,6 +1988,7 @@ module.exports = async function handler(req, res) {
       if (updated.rows.length === 0) return res.status(404).json({ error: 'Termin-Nachricht nicht gefunden' });
 
       const message = await loadMessageWithMeta(groupId, msgId);
+      chatPing(groupId);
       return res.json({ message });
     } catch (err) {
       console.error('Claim event error:', err);
@@ -2062,6 +2073,7 @@ module.exports = async function handler(req, res) {
          RETURNING *`,
         [groupId, user.id, question.trim(), JSON.stringify(cleanOptions)]
       );
+      chatPing(groupId);
       const sender = await pool.query('SELECT name, avatar_color, avatar_url FROM users WHERE id = $1', [user.id]);
       const s = sender.rows[0] || {};
       return res.status(201).json({
@@ -2116,6 +2128,7 @@ module.exports = async function handler(req, res) {
       for (const row of votes.rows) {
         voteData[row.option_id] = { count: parseInt(row.vote_count, 10), user_voted: row.user_voted };
       }
+      chatPing(groupId);
       return res.json({ vote_data: voteData });
     } catch (err) {
       console.error('Vote error:', err);
@@ -2162,7 +2175,7 @@ module.exports = async function handler(req, res) {
       // in ~50-150ms, deutlich schneller als postgres_changes (~500-1000ms).
       // Payload bewusst minimal (Broadcast umgeht RLS) - Clients laden Inhalt
       // ueber die normale REST-API nach.
-      rtBroadcast('rt-chat', 'new_message', {
+      rtBroadcast(`rt-group-${groupId}`, 'new_message', {
         group_id: Number(groupId) || groupId,
         message_id: msg.id,
       }).catch((err) => console.error('rtBroadcast (message) failed:', err));
@@ -2218,6 +2231,7 @@ module.exports = async function handler(req, res) {
 
       if (result.rows.length === 0) return res.status(403).json({ error: 'Nachricht nicht gefunden oder kein Zugriff' });
 
+      chatPing(groupId);
       return res.json({ message: result.rows[0] });
     } catch (err) {
       console.error('Edit message error:', err);
@@ -2253,12 +2267,9 @@ module.exports = async function handler(req, res) {
       if (String(result.rows[0].user_id) !== String(user.id)) {
         resolveReportsForMessage(pool, msgId)
           .catch((err) => console.error('resolveReportsForMessage failed:', err));
-        // Andere Clients laden den Chat neu, damit die Nachricht überall verschwindet.
-        rtBroadcast('rt-chat', 'new_message', {
-          group_id: Number(groupId) || groupId,
-          message_id: Number(msgId) || msgId,
-        }).catch(() => null);
       }
+      // Andere Clients laden den Chat neu, damit die Nachricht überall verschwindet.
+      chatPing(groupId);
 
       return res.json({ success: true });
     } catch (err) {
@@ -2289,6 +2300,7 @@ module.exports = async function handler(req, res) {
 
       if (result.rows.length === 0) return res.status(404).json({ error: 'Nachricht nicht gefunden' });
 
+      chatPing(groupId);
       return res.json({ message: result.rows[0] });
     } catch (err) {
       console.error('Pin message error:', err);

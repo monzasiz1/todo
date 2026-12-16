@@ -12,6 +12,7 @@ import { useGroupStore } from '../store/groupStore';
 import { useAuthStore } from '../store/authStore';
 import { useTaskStore } from '../store/taskStore';
 import { useStatusStore } from '../store/statusStore';
+import { joinGroupRealtime, leaveGroupRealtime } from '../lib/groupRealtime';
 import { useNotificationStore } from '../store/notificationStore';
 import { api } from '../utils/api';
 import AvatarBadge from './AvatarBadge';
@@ -293,6 +294,14 @@ export default function GroupChatPanel({ open, onClose, pageMode = false }) {
       // silently ignore poll errors
     }
   }, [selectedGroupId]);
+
+  // Realtime nur fuer die offene Gruppe (Chat-Trigger, Tippen, Online-Status).
+  const myUserId = user?.id;
+  useEffect(() => {
+    if (!isActive || !selectedGroupId || !myUserId) return undefined;
+    joinGroupRealtime(selectedGroupId, myUserId);
+    return () => leaveGroupRealtime();
+  }, [isActive, selectedGroupId, myUserId]);
 
   useEffect(() => {
     if (!isActive || !selectedGroupId) return;

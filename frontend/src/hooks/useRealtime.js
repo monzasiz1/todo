@@ -13,6 +13,7 @@ import { useEffect, useRef } from 'react';
 import { getSupabase, isSupabaseConfigured } from '../lib/supabase';
 import { api } from '../utils/api';
 import { useStatusStore } from '../store/statusStore';
+import { leaveGroupRealtime } from '../lib/groupRealtime';
 
 // Globaler "Realtime aktiv"-Marker. Komponenten koennen so z.B. ihr Polling
 // reduzieren, wenn live-Updates ankommen.
@@ -120,7 +121,7 @@ function teardownSingleton() {
   _rt.tokenCache = null;
   _rt.starting = false;
   setRealtimeActive(false);
-  try { delete window.__beequBroadcastTyping; } catch { /* ignore */ }
+  try { leaveGroupRealtime(); } catch { /* ignore */ }
   try { useStatusStore.getState().reset(); } catch { /* ignore */ }
 }
 
@@ -263,53 +264,8 @@ export function useRealtime({ userId, enabled = true } = {}) {
 
       _rt.channels.push({ channel: tasksChannel, cancel: refetchTasks.cancel });
 
-      // 2) CHAT — group_messages. Pro Postgres-Change feuern wir ein
-      //    Window-Event mit der betroffenen group_id; GroupChatPanel laedt
-      //    dann selbst neu (kein globaler Store-Refetch noetig).
-      const chatChannel = supabase
-        .channel(`rt-chat-${userId}`)
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'group_messages' },
-          (payload) => {
-            const gid = payload?.new?.group_id ?? payload?.old?.group_id;
-            try {
-              window.dispatchEvent(new CustomEvent('beequ:chat-changed', {
-                detail: { groupId: gid, eventType: payload.eventType, via: 'pg' },
-              }));
-            } catch { /* ignore */ }
-          }
-        )
-        .subscribe((status, err) => {
-          setStatus({ chatChannel: status, chatErr: err?.message });
-        });
-      _rt.channels.push({ channel: chatChannel });
-
-      // 2b) CHAT FAST-LANE — globaler Broadcast-Topic 'rt-chat'. Der Server
-      //    sendet direkt nach dem INSERT ein leichtgewichtiges
-      //    'new_message'-Event (~50-150ms statt ~500-1000ms bei
-      //    postgres_changes). Payload enthaelt nur group_id + message_id,
-      //    keine Inhalte (Broadcast umgeht RLS). GroupChatPanel filtert
-      //    selbst nach offener Gruppe und lehrt aktuelle Nachrichten ueber
-      //    die normale REST-API nach.
-      const chatBroadcastChannel = supabase
-        .channel('rt-chat')
-        .on(
-          'broadcast',
-          { event: 'new_message' },
-          (msg) => {
-            const gid = msg?.payload?.group_id;
-            try {
-              window.dispatchEvent(new CustomEvent('beequ:chat-changed', {
-                detail: { groupId: gid, eventType: 'INSERT', via: 'broadcast' },
-              }));
-            } catch { /* ignore */ }
-          }
-        )
-        .subscribe((status, err) => {
-          setStatus({ chatBroadcast: status, chatBroadcastErr: err?.message });
-        });
-      _rt.channels.push({ channel: chatBroadcastChannel });
+      // 2) CHAT, TIPPEN, ONLINE-STATUS laufen pro Gruppe ueber
+      //    lib/groupRealtime.js (nur solange der Chat offen ist).
 
       // 3) GRUPPEN — Aenderungen an groups + group_members refreshen die
       //    Gruppenliste. Hot-Pfad: neuer Member, Rolle geaendert, Gruppe
@@ -445,124 +401,6 @@ export function useRealtime({ userId, enabled = true } = {}) {
         });
       _rt.channels.push({ channel: spendingChannel, cancel: refetchSpending.cancel });
 
-      // 4) ONLINE-PRESENCE — Channel 'rt-presence'. Jeder verbundene Client
-      //    'tracked' seine user_id; alle anderen sehen joins/leaves sofort.
-      //    Kein DB-Write notwendig.
-      const presence = supabase.channel('rt-presence', {
-        config: { presence: { key: String(userId) } },
-      });
-      // Online-Liste immer aus dem vollständigen Presence-State ableiten.
-      // Früher wurde bei 'leave' der User direkt entfernt – war er auf einem
-      // zweiten Gerät/Tab noch verbunden, erschien er fälschlich offline.
-      const syncOnlineFromState = () => {
-        const state = presence.presenceState();
-        // state ist { '<userId>': [{ ...meta }, ...] } – nur Keys mit Metas zählen
-        const ids = Object.keys(state)
-          .filter((k) => Array.isArray(state[k]) && state[k].length > 0)
-          .map((k) => Number(k))
-          .filter(Boolean);
-        useStatusStore.getState().setOnlineUsers(ids);
-      };
-      const isForeground = () =>
-        typeof document === 'undefined' || document.visibilityState !== 'hidden';
-      const trackSelf = async () => {
-        try {
-          await presence.track({ user_id: userId, online_at: Date.now() });
-          setRealtimeActive(true);
-          setStatus({ presenceTracked: true });
-        } catch (e) {
-          setStatus({ presenceTracked: false, trackErr: e?.message });
-        }
-      };
-      presence
-        .on('presence', { event: 'sync' }, syncOnlineFromState)
-        .on('presence', { event: 'join' }, syncOnlineFromState)
-        .on('presence', { event: 'leave' }, syncOnlineFromState)
-        .subscribe(async (status, err) => {
-          setStatus({ presenceChannel: status, presenceErr: err?.message });
-          if (status === 'SUBSCRIBED') {
-            // Nur als online melden, wenn die App wirklich im Vordergrund ist.
-            if (isForeground()) await trackSelf();
-          } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-            // Ohne Verbindung wissen wir nicht, wer online ist – lieber keinen
-            // grünen Punkt zeigen als einen veralteten.
-            useStatusStore.getState().setOnlineUsers([]);
-          }
-        });
-
-      // App im Hintergrund (iOS: App gewechselt / Bildschirm aus) => offline
-      // melden; zurück im Vordergrund => wieder online. Ohne das blieb man
-      // auf iOS noch so lange "online", bis der Socket irgendwann abriss.
-      const onPageHide = () => {
-        try { presence.untrack(); } catch { /* ignore */ }
-      };
-      const onVisibility = () => {
-        if (!isForeground()) {
-          try { presence.untrack(); } catch { /* ignore */ }
-          // Eigene Liste ist im Hintergrund nicht aktuell -> leeren; beim
-          // Zurückkehren liefert der nächste 'sync' den echten Stand.
-          useStatusStore.getState().setOnlineUsers([]);
-        } else if (presence.state === 'joined') {
-          trackSelf();
-          syncOnlineFromState();
-        }
-        // Ist der Channel nicht 'joined', trackt der SUBSCRIBED-Callback
-        // nach dem automatischen Reconnect.
-      };
-      try {
-        document.addEventListener('visibilitychange', onVisibility);
-        window.addEventListener('pagehide', onPageHide);
-      } catch { /* ignore */ }
-
-      _rt.channels.push({
-        channel: presence,
-        cancel: () => {
-          try {
-            document.removeEventListener('visibilitychange', onVisibility);
-            window.removeEventListener('pagehide', onPageHide);
-          } catch { /* ignore */ }
-          try { presence.untrack(); } catch { /* ignore */ }
-        },
-      });
-
-      // 5) TYPING — globaler Broadcast-Channel. Jede Tipp-Aktion sendet
-      //    {groupId, userId}; alle anderen Clients markieren den User
-      //    fuer ~4s als "tippt gerade". Wir publishen nicht ueber die DB.
-      const typingChannel = supabase.channel('rt-typing');
-      typingChannel
-        .on('broadcast', { event: 'typing' }, (msg) => {
-          const { groupId, userId: senderId } = msg?.payload || {};
-          if (!groupId || !senderId) return;
-          // Nicht uns selbst markieren.
-          if (Number(senderId) === Number(userId)) return;
-          useStatusStore.getState().markTyping(groupId, senderId);
-        })
-        .subscribe((status, err) => {
-          setStatus({ typingChannel: status, typingErr: err?.message });
-        });
-      _rt.channels.push({ channel: typingChannel });
-
-      // Globaler Helper, damit UI-Code (z.B. Chat-Input) Typing senden kann
-      // ohne Supabase direkt zu importieren. Throttled auf 1x/2s, und nur
-      // wenn der Channel auch SUBSCRIBED ist (sonst spammen wir 402-Errors
-      // wenn Supabase Realtime gesperrt/pausiert ist).
-      let lastTypingSentAt = 0;
-      try {
-        window.__beequBroadcastTyping = (groupId) => {
-          try {
-            const st = (typeof window !== 'undefined' && window.__beequRealtime) || {};
-            if (st.typingChannel !== 'SUBSCRIBED') return;
-            const now = Date.now();
-            if (now - lastTypingSentAt < 2000) return;
-            lastTypingSentAt = now;
-            typingChannel.send({
-              type: 'broadcast',
-              event: 'typing',
-              payload: { groupId: String(groupId), userId },
-            });
-          } catch { /* ignore */ }
-        };
-      } catch { /* ignore */ }
     };
 
     setupAuthAndSubscribe().finally(() => { _rt.starting = false; });
