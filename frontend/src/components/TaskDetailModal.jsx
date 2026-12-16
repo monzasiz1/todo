@@ -637,6 +637,16 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
   if (!task) return null;
 
   const handleToggle = async () => {
+    // Eigenes Abhaken: "Erledigt von dir" sofort zeigen, nicht erst nach der Server-Antwort.
+    if (!task.completed && isCollabTask && !isEvent) {
+      setCompletedInfo({
+        id: currentUser?.id,
+        name: currentUser?.name || 'Du',
+        color: currentUser?.avatar_color || currentUser?.color,
+        avatar_url: currentUser?.avatar_url,
+        at: new Date().toISOString(),
+      });
+    }
     const updated = await toggleTask(task.id);
     if (updated && onUpdated) onUpdated(updated);
   };
