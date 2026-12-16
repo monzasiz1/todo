@@ -2487,3 +2487,33 @@ html[data-theme="dark"] .nem-mobile-sheet {
 }
 
 
+
+/* ────────────────────────────────────────────────────────────
+   Handy/Tablet: keine Weichzeichner (backdrop-filter) im Editor.
+   Die Werkzeugleiste klebt oben, der Text scrollt darunter durch —
+   mobile Browser muessen den Blur dann bei jedem Tastendruck neu
+   berechnen. Sobald der Text laenger als der sichtbare Bereich ueber der
+   Tastatur ist, friert das Tippen ein (am PC unkritisch). Deshalb hier
+   eine deckende Flaeche statt Glas-Effekt.
+   ──────────────────────────────────────────────────────────── */
+@media (max-width: 1024px) {
+  .nem-toolbar,
+  .nem-mobile-bar,
+  .nem-footer {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--nem-surface) !important;
+  }
+  html[data-theme="dark"] .nem-toolbar,
+  html[data-theme="dark"] .nem-mobile-bar {
+    background: #1c1c1e !important;
+  }
+  /* Fokus-Ring ohne grossen weichen Schatten: spart Neuzeichnen der
+     ganzen Editor-Flaeche bei jedem Tastendruck. */
+  .nem-editor,
+  .nem-editor:focus,
+  .nem-editor:focus-within {
+    box-shadow: none;
+    transition: none;
+  }
+}
