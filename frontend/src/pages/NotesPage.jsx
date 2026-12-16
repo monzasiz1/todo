@@ -13,83 +13,39 @@ import { looksLikeHtml, toDisplayHtml, sanitizeHtml, shortenUrlLabel } from '../
 import '../styles/notes.css';
 import BeeAvatar from '../components/BeeAvatar';
 
-// Vollen Link in die Zwischenablage kopieren (mit Fallback für ältere WebViews).
-async function copyLinkToClipboard(url) {
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(url);
-      return true;
-    }
-  } catch { /* fallback unten */ }
-  try {
-    const ta = document.createElement('textarea');
-    ta.value = url;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    const ok = document.execCommand('copy');
-    ta.remove();
-    return ok;
-  } catch {
-    return false;
-  }
+// Kurzes Datum fuer die Karten-Fusszeile: "Heute, 14:05", "Gestern", "12. Dez."
+function formatNoteDate(value) {
+  const d = new Date(value);
+  if (!Number.isFinite(d.getTime())) return '';
+  const now = new Date();
+  const startOfDay = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((startOfDay(now) - startOfDay(d)) / 86400000);
+  if (days === 0) return `Heute, ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`;
+  if (days === 1) return 'Gestern';
+  return d.toLocaleDateString('de-DE', {
+    day: 'numeric',
+    month: 'short',
+    ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}),
+  });
 }
 
-// Kompakter Link-Chip: kurzer Label öffnet den Link, Icon kopiert die volle URL.
+// Link in der Board-Uebersicht: nur Anzeige, NICHT klickbar. Ein Tipp auf die
+// Karte oeffnet wie ueberall den Editor; dort sind Links oeffen- und kopierbar.
 function LinkChip({ url }) {
-  const [copied, setCopied] = useState(false);
-  const handleCopy = async (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const ok = await copyLinkToClipboard(url);
-    if (ok) {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1300);
-    }
-  };
   return (
-    <span
-      className="note-link"
-      onClick={(e) => e.stopPropagation()}
-      onPointerDown={(e) => e.stopPropagation()}
-      onMouseDown={(e) => e.stopPropagation()}
-    >
-      <a
-        className="note-link-open"
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        title={url}
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          window.open(url, '_blank', 'noopener,noreferrer');
-        }}
-      >
-        <span className="note-link-label">{shortenUrlLabel(url)}</span>
-      </a>
-      <span
-        className={`note-link-copy${copied ? ' is-copied' : ''}`}
-        role="button"
-        tabIndex={0}
-        title={copied ? 'Kopiert!' : 'Link kopieren'}
-        aria-label="Link kopieren"
-        onClick={handleCopy}
-        onPointerDown={(e) => e.stopPropagation()}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleCopy(e); }}
-      />
+    <span className="note-link note-link--static" title={url}>
+      <span className="note-link-label">{shortenUrlLabel(url)}</span>
     </span>
   );
 }
 
 const NOTE_COLORS = [
-  { name: 'Gelb', bg: '#FFFE94', border: '#E6D35C', shadow: '#D4AC0D' },
-  { name: 'Blau', bg: '#B3D9F7', border: '#5DADE2', shadow: '#2E86AB' },
-  { name: 'Grün', bg: '#A9F5A9', border: '#58D68D', shadow: '#27AE60' },
-  { name: 'Rosa', bg: '#FFB3BA', border: '#F1948A', shadow: '#E74C3C' },
-  { name: 'Orange', bg: '#FFCC99', border: '#F39C12', shadow: '#D35400' },
-  { name: 'Lila', bg: '#E8DAEF', border: '#BB8FCE', shadow: '#8E44AD' },
+  { name: 'Gelb', bg: '#FFFE94', border: '#E6D35C', shadow: '#D4AC0D', accent: '#F5B400' },
+  { name: 'Blau', bg: '#B3D9F7', border: '#5DADE2', shadow: '#2E86AB', accent: '#3B82F6' },
+  { name: 'Grün', bg: '#A9F5A9', border: '#58D68D', shadow: '#27AE60', accent: '#22C55E' },
+  { name: 'Rosa', bg: '#FFB3BA', border: '#F1948A', shadow: '#E74C3C', accent: '#F43F5E' },
+  { name: 'Orange', bg: '#FFCC99', border: '#F39C12', shadow: '#D35400', accent: '#F97316' },
+  { name: 'Lila', bg: '#E8DAEF', border: '#BB8FCE', shadow: '#8E44AD', accent: '#8B5CF6' },
 ];
 
 // ── Mini-Markdown (Inline): **fett**, *kursiv*, __unterstrichen__, ~~strike~~, `code`, Links ─────────
@@ -500,11 +456,8 @@ function StickyNoteImpl({ note, onUpdate, onDelete, onComplete, onPositionChange
         position: 'absolute',
         left: posX,
         top: posY,
-        // Vollflächige Note-Farbe ohne Transparenz.
-        backgroundColor: noteColor.bg,
-        // Moderner Karten-Schatten (weich, abgesetzt) statt Papier-Look.
-        boxShadow: '0 10px 28px -10px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.2)',
-        borderColor: noteColor.border,
+        // Farbe der Notiz nur als Akzent; Karte, Schatten und Rahmen kommen aus notes.css.
+        '--note-accent': noteColor.accent,
         zIndex: isSelected ? 15 : isDragging ? 20 : 1,
         transform: 'translateZ(0)',
       }}
@@ -640,7 +593,7 @@ function StickyNoteImpl({ note, onUpdate, onDelete, onComplete, onPositionChange
           <div className="note-checklist-progress-bar">
             <div
               className="note-checklist-progress-fill"
-              style={{ width: `${checklistProgress.percent}%`, background: noteColor.shadow || noteColor.border }}
+              style={{ width: `${checklistProgress.percent}%` }}
             />
           </div>
           <span className="note-checklist-progress-label">
@@ -687,7 +640,7 @@ function StickyNoteImpl({ note, onUpdate, onDelete, onComplete, onPositionChange
             onClick={(e) => {
               e.stopPropagation();
               // Klicks auf interaktive Elemente (Checkbox / Link-Chip / Copy) öffnen NICHT den Editor.
-              if (e.target.closest('.note-md-checkbox') || e.target.closest('.note-link')) return;
+              if (e.target.closest('.note-md-checkbox')) return;
               // Karte ist nicht mehr inline editierbar — jeder Klick öffnet den Editor.
               onOpenEditor?.(note.id);
             }}
@@ -709,29 +662,10 @@ function StickyNoteImpl({ note, onUpdate, onDelete, onComplete, onPositionChange
                   dangerouslySetInnerHTML={{ __html: htmlForDisplay }}
                   onClickCapture={(e) => {
                     const t = e.target;
-                    // Copy-Icon eines Link-Chips: vollen Link kopieren
-                    const copyEl = t && t.closest && t.closest('.note-link-copy');
-                    if (copyEl) {
-                      e.stopPropagation();
+                    // Links sind in der Uebersicht nur Anzeige: Navigation verhindern,
+                    // der Klick laeuft weiter zur Karte und oeffnet den Editor.
+                    if (t && t.closest && t.closest('a')) {
                       e.preventDefault();
-                      const url = copyEl.getAttribute('data-url');
-                      if (url) {
-                        copyLinkToClipboard(url).then((ok) => {
-                          if (ok) {
-                            copyEl.classList.add('is-copied');
-                            setTimeout(() => copyEl.classList.remove('is-copied'), 1300);
-                          }
-                        });
-                      }
-                      return;
-                    }
-                    // Link-Chip öffnen (WebView-sicher per window.open)
-                    const openEl = t && t.closest && t.closest('.note-link-open');
-                    if (openEl) {
-                      e.stopPropagation();
-                      e.preventDefault();
-                      const href = openEl.getAttribute('href');
-                      if (href) window.open(href, '_blank', 'noopener,noreferrer');
                       return;
                     }
                     if (t && t.tagName === 'INPUT' && t.getAttribute && t.getAttribute('type') === 'checkbox') {
@@ -747,7 +681,6 @@ function StickyNoteImpl({ note, onUpdate, onDelete, onComplete, onPositionChange
                   onPointerDown={(e) => {
                     const t = e.target;
                     if (t && t.tagName === 'INPUT') e.stopPropagation();
-                    if (t && t.closest && t.closest('.note-link')) e.stopPropagation();
                   }}
                 />
               ) : (
@@ -845,6 +778,10 @@ function StickyNoteImpl({ note, onUpdate, onDelete, onComplete, onPositionChange
             </div>
           ))}
         </div>
+      )}
+
+      {(note.updated_at || note.created_at) && (
+        <div className="note-meta">{formatNoteDate(note.updated_at || note.created_at)}</div>
       )}
 
       {/* Share-Indikator: zeigt klein in der Ecke, dass die Notiz geteilt ist,
