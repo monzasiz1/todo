@@ -1749,20 +1749,25 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
     );
   }
 
-  // Desktop: classic centered overlay modal
+  // Desktop: classic centered overlay modal. Ebenfalls per Portal an <body>,
+  // sonst erbt das Fenster die Transparenz der Liste, in der die Karte steht
+  // (z. B. halbtransparente "Erledigt"-Sektion).
   return (
     <>
-      <AnimatePresence>
-        <motion.div
-          className="modal-overlay task-detail-overlay"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={onClose}
-        >
-          {content}
-        </motion.div>
-      </AnimatePresence>
+      {createPortal(
+        <AnimatePresence>
+          <motion.div
+            className="modal-overlay task-detail-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+          >
+            {content}
+          </motion.div>
+        </AnimatePresence>,
+        document.body
+      )}
       {editPortal}
       {deleteChoicePortal}
       {sharePortal}
