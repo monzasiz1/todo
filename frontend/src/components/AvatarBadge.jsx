@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import BeeAvatar from './BeeAvatar';
 
 export default function AvatarBadge({
@@ -10,6 +11,9 @@ export default function AvatarBadge({
   group = false,
 }) {
   const initial = name?.trim()?.charAt(0)?.toUpperCase() || '?';
+  // Bild-URL kaputt (geloeschte Datei, veralteter Cache) -> Biene statt Alt-Text.
+  const [broken, setBroken] = useState(false);
+  useEffect(() => { setBroken(false); }, [avatarUrl]);
 
   return (
     <span
@@ -31,8 +35,9 @@ export default function AvatarBadge({
       aria-label={name || 'Avatar'}
       title={name || 'Avatar'}
     >
-      {avatarUrl ? (
+      {avatarUrl && !broken ? (
         <img
+          onError={() => setBroken(true)}
           src={avatarUrl}
           alt={name || 'Avatar'}
           style={{ width: '100%', height: '100%', objectFit: 'cover' }}
