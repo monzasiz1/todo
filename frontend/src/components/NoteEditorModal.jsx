@@ -50,6 +50,9 @@ function parseColor(content) {
   return { color: NOTE_COLORS[0], rest: content || '' };
 }
 
+// Ab dieser HTML-Laenge gilt eine Notiz als lang (Performance-Modus am Handy).
+const LONG_NOTE_CHARS = 12000;
+
 function buildContent(rest /* , color */) {
   // Color wird ab sofort als eigenes Feld an die API geschickt; der
   // Legacy '[COLOR:Name]' Prefix wird nicht mehr in content geschrieben.
@@ -322,6 +325,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
   // Content wird ab sofort als HTML gespeichert (WYSIWYG-Editor). Bestands-
   // Notizen sind Markdown -> on-load nach HTML konvertieren.
   const [content, setContent] = useState(() => toEditorHtml(initialParsed.rest));
+  const isLongNote = (content || '').length > LONG_NOTE_CHARS;
   const [linkPopover, setLinkPopover] = useState(null); // { url, x, y } | null
   const [linkCopied, setLinkCopied] = useState(false);
   const [color, setColor] = useState(initialColor);
@@ -657,6 +661,9 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
   // unterwegs ist (Server könnte mit älterem Stand antworten / Broadcast
   // könnte zwischendurch eintreffen).
   const savingInFlightRef = useRef(false);
+  // Zuletzt an den Server geschickter Inhalt: kommt genau der zurueck,
+  // muss der Live-Sync nichts neu aufbauen (spart bei langen Notizen viel).
+  const lastSentContentRef = useRef(null);
   // Verzoegertes Uebernehmen der Eingabe (siehe onEditorInput).
   const inputSyncTimerRef = useRef(null);
   const pendingInputElRef = useRef(null);
@@ -733,6 +740,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
     if (composingRef.current) return;
     if (savingInFlightRef.current) return;
     if (Date.now() - userTypingRef.current < 1500) return;
+    if (lastSentContentRef.current != null && (note?.content || '') === lastSentContentRef.current) return;
     const parsed = parseColor(note?.content || '');
     const nextHtml = toEditorHtml(parsed.rest);
     const nextTitle = note?.title || '';
@@ -772,6 +780,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
     setSaveState('saving');
     saveTimerRef.current = setTimeout(async () => {
       savingInFlightRef.current = true;
+      lastSentContentRef.current = builtContent;
       try {
         await onUpdate?.(note.id, {
           title: trimmedTitle,
@@ -811,6 +820,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
     const key = `${note?.id}|${title}|${builtContent}|${colorName}|${importance}`;
     if (key === initialKeyRef.current) return;
     if (key === lastSavedKeyRef.current) return; // nichts neues seit dem letzten Save
+    lastSentContentRef.current = builtContent;
     onUpdate?.(note.id, {
       title: (title || '').trim(),
       content: builtContent,
@@ -1420,7 +1430,10 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
                 className="nem-editor"
                 contentEditable={!readOnly}
                 suppressContentEditableWarning
-                spellCheck
+                // Lange Notizen: iOS-Autokorrektur/Rechtschreibpruefung durchsucht
+                // bei jedem Tastendruck den ganzen Text und friert die App ein.
+                spellCheck={!isLongNote}
+                autoCorrect={isLongNote ? 'off' : 'on'}
                 data-placeholder="Schreib los…"
                 onInput={onEditorInput}
                 onKeyDown={onEditorKeyDown}

@@ -13,14 +13,29 @@ export default function TaskDetailPage() {
 
   useEffect(() => {
     const numId = Number(taskId);
-    const cached = tasks.find((t) => t.id === numId || String(t.id) === String(taskId));
+    const matches = (t) => t && (t.id === numId || String(t.id) === String(taskId));
+    // Erst Home-Liste, dann gecachte Kalender-Ausschnitte: so ist die Aufgabe
+    // (inkl. Ort) sofort da, auch wenn sie aus dem Kalender geoeffnet wurde.
+    let cached = tasks.find(matches);
+    if (!cached) {
+      const ranges = useTaskStore.getState().rangeCache || {};
+      for (const entry of Object.values(ranges)) {
+        cached = (entry?.tasks || []).find(matches);
+        if (cached) break;
+      }
+    }
     if (cached) {
       // Cache sofort anzeigen, aber im Hintergrund frische Daten holen
       // (is_group_member kann im Cache veraltet/undefined sein)
       setTask(cached);
       setLoading(false);
       api.getTask(taskId)
-        .then((data) => { setTask(data.task || data); })
+        .then((data) => {
+          const fresh = data?.task || data;
+          // Felder aus dem Cache (z. B. Ort, Abstimmung) nicht durch eine
+          // schmalere Antwort verlieren.
+          if (fresh && typeof fresh === 'object') setTask((prev) => ({ ...(prev || {}), ...fresh }));
+        })
         .catch(() => {});
       return;
     }
