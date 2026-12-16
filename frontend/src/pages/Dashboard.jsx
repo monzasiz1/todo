@@ -926,13 +926,18 @@ export default function Dashboard() {
       <section className="smart-insights" aria-label="Smart Insights">
         <div className="smart-insights-head">
           <div className="smart-insights-title">
-            <Target size={14} />
-            Fokus heute
+            <span className="smart-insights-title-icon" aria-hidden="true">
+              <Target size={16} strokeWidth={2.4} />
+            </span>
+            <span className="smart-insights-title-text">
+              Fokus heute
+              <small>{new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}</small>
+            </span>
           </div>
           <div className="smart-insights-meta-wrap">
-            <span className="smart-insights-meta">Heute: {todayTasks.length}</span>
-            <span className="smart-insights-meta">Überfällig: {overdueCount}</span>
-            <span className="smart-insights-meta">Woche: {weekCompletionRate}%</span>
+            <span className="smart-insights-meta"><b>{todayTasks.length}</b> Heute</span>
+            <span className={`smart-insights-meta${overdueCount > 0 ? ' is-alert' : ''}`}><b>{overdueCount}</b> Überfällig</span>
+            <span className={`smart-insights-meta${weekCompletionRate >= 70 ? ' is-good' : ''}`}><b>{weekCompletionRate}%</b> Woche</span>
           </div>
         </div>
         <FocusTimer />
@@ -940,9 +945,13 @@ export default function Dashboard() {
           {insights.map((item) => {
             const Icon = item.icon;
             return (
-              <article key={item.key} className={`smart-insight-item${item.badge ? ' smart-insight-item--alert' : ''}`}>
-                <div className="smart-insight-icon" style={{ background: `${item.color}18`, color: item.color }}>
-                  <Icon size={14} />
+              <article
+                key={item.key}
+                className={`smart-insight-item${item.badge ? ' smart-insight-item--alert' : ''}`}
+                style={{ '--insight-color': item.color }}
+              >
+                <div className="smart-insight-icon" style={{ background: `${item.color}1f`, color: item.color }}>
+                  <Icon size={16} strokeWidth={2.2} />
                 </div>
                 <div className="smart-insight-body">
                   {item.label && <span className="smart-insight-label" style={{ color: item.color }}>{item.label}</span>}
