@@ -36914,3 +36914,45 @@ html[data-theme="dark"] .day-create-modal.day-create-fullscreen .manual-task-for
     justify-content: center;
   }
 }
+
+/* =====================================================================
+   AUFGABEN-DETAIL (Handy/Tablet): weicher, moderner oberer Rand
+   - kein harter Prioritaets-Streifen mehr, stattdessen farbiger Griff
+     (Prioritaetsfarbe) + sanfter Farbschein
+   - beim Runterwischen: abgerundete Ecken, Schatten, Hintergrund dunkelt
+     ab und hellt mit zunehmendem Ziehen auf
+   ===================================================================== */
+.task-detail-modal.is-mobile-fullscreen .task-detail-priority-bar {
+  display: none;
+}
+.task-detail-modal.is-mobile-fullscreen::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: calc(env(safe-area-inset-top, 0px) + 64px);
+  background: radial-gradient(70% 100% at 50% 0%,
+    color-mix(in srgb, var(--prio-color, #007AFF) 18%, transparent), transparent 75%);
+  pointer-events: none;
+  z-index: 0;
+}
+@media (max-width: 1024px) {
+  .task-detail-modal.is-mobile-fullscreen .task-detail-header .modal-pull-handle {
+    width: 42px;
+    height: 5px;
+    top: calc(env(safe-area-inset-top, 0px) + 7px);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--prio-color, #8E8E93) 75%, rgba(255, 255, 255, 0.35));
+    box-shadow: 0 0 10px color-mix(in srgb, var(--prio-color, #8E8E93) 45%, transparent);
+  }
+}
+.task-detail-modal.is-mobile-fullscreen.is-pulling {
+  border-radius: 28px 28px 0 0 !important;
+  box-shadow:
+    0 -10px 40px rgba(0, 0, 0, 0.35),
+    0 0 0 100vmax rgba(0, 0, 0, calc(0.45 * (1 - var(--pull, 0)))) !important;
+}
+.task-detail-modal.is-mobile-fullscreen.is-pulling .task-detail-header .modal-pull-handle {
+  opacity: 1;
+  width: 52px;
+  transition: width 0.15s ease;
+}
