@@ -37,6 +37,19 @@ export default function TaskAttachments({ taskId, canEdit = true, compact = fals
   const { can: canPlan } = usePlan();
   const canAttachments = canPlan('attachments');
   const [showUpgrade, setShowUpgrade] = useState(false);
+  // Vorschaubilder, die nicht laden (z. B. abgelaufenes Download-Token):
+  // einmal die Liste mit frischen URLs neu holen, danach Icon statt kaputtem Bild.
+  const [brokenThumbs, setBrokenThumbs] = useState(() => new Set());
+  const thumbRetried = useRef(new Set());
+
+  const handleThumbError = (attId) => {
+    if (!thumbRetried.current.has(attId)) {
+      thumbRetried.current.add(attId);
+      loadAttachments();
+      return;
+    }
+    setBrokenThumbs((prev) => new Set(prev).add(attId));
+  };
 
   useEffect(() => {
     if (taskId) loadAttachments();
@@ -125,7 +138,7 @@ export default function TaskAttachments({ taskId, canEdit = true, compact = fals
       <AnimatePresence>
         {attachments.map((att) => {
           const Icon = getFileIcon(att.file_type);
-          const isImage = att.file_type.startsWith('image/');
+          const isImage = att.file_type.startsWith('image/') && !brokenThumbs.has(att.id);
           return (
             <motion.div
               key={att.id}
@@ -141,6 +154,7 @@ export default function TaskAttachments({ taskId, canEdit = true, compact = fals
                     alt={att.file_name}
                     className="task-attachment-thumb"
                     loading="lazy"
+                    onError={() => handleThumbError(att.id)}
                   />
                 ) : (
                   <Icon size={18} />
