@@ -848,6 +848,43 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
   useEffect(() => { flushSaveRef.current = flushSave; }, [flushSave]);
   useEffect(() => () => { flushSaveRef.current?.(); }, []);
 
+  // iPhone/Safari: Editor an den sichtbaren Bereich ueber der Tastatur
+  // heften (visualViewport), wie im Gruppen-Chat. Sonst verschiebt Safari
+  // beim Tippen unterhalb der Tastatur die ganze Seite, die dvh-Hoehen des
+  // Vollbild-Editors aendern sich, der Text springt, Safari verschiebt
+  // erneut ... -> die App friert komplett ein, sobald der Text den Bereich
+  // ueber der Tastatur fuellt. So scrollt nur noch der Editor-Inhalt.
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const vv = window.visualViewport;
+    if (!vv) return undefined;
+    const root = document.documentElement;
+    let raf = 0;
+    let last = '';
+    const apply = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const top = Math.max(0, Math.round(vv.offsetTop));
+        const height = Math.max(0, Math.round(Math.min(vv.height, window.innerHeight - top)));
+        const key = `${top}|${height}`;
+        if (key === last) return; // nichts geaendert -> kein Layout anstossen
+        last = key;
+        root.style.setProperty('--nem-vv-top', `${top}px`);
+        root.style.setProperty('--nem-vv-h', `${height}px`);
+      });
+    };
+    apply();
+    vv.addEventListener('resize', apply);
+    vv.addEventListener('scroll', apply);
+    return () => {
+      cancelAnimationFrame(raf);
+      vv.removeEventListener('resize', apply);
+      vv.removeEventListener('scroll', apply);
+      root.style.removeProperty('--nem-vv-top');
+      root.style.removeProperty('--nem-vv-h');
+    };
+  }, []);
+
   // Body-Klasse setzen: BottomNav ausblenden + Body-Scroll sperren ohne
   // Layout-Shift (Vermeidet, dass sich der notes-board-header verschiebt).
   // Zusätzlich iOS-Scroll-Lock via position:fixed + scrollY-Restore, damit
