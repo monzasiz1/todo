@@ -2,10 +2,10 @@ import { useEffect, useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useScroll, useTransform } from 'framer-motion';
 import {
-  ArrowRight, ArrowUp, BarChart2, Bell, CalendarDays,
-  Check, CheckCircle2, Clock, FileText, Flag,
-  Layers3, LayoutDashboard, ListTodo, Paperclip, Repeat,
-  Sparkles, Tag, UsersRound, User, Zap, Download,
+  ArrowRight, BarChart2, Bell, CalendarDays,
+  Check, CheckCircle2, FileText, MapPin, ThumbsUp,
+  LayoutDashboard, Paperclip, Repeat,
+  Sparkles, UsersRound, User, Download,
   Leaf, Timer, MessageSquare, FolderKanban, MoveDiagonal, Smartphone, TrendingUp,
 } from 'lucide-react';
 import { PLANS } from '../lib/plans';
@@ -14,7 +14,7 @@ import PeekingBuddies from '../components/PeekingBuddies';
 
 /* ─────────────── data (preserved verbatim) ─────────────── */
 
-const planAccents = { free: '#8E8E93', pro: '#007AFF', team: '#5856D6' };
+const planAccents = { free: '#8E8E93', pro: '#007AFF', team: '#4DA3FF' };
 const orderedPlans = ['free', 'pro', 'team'].map((id) => PLANS[id]);
 
 // Identisch zu FEATURE_ROWS auf PricingPage – Landing muss 1:1 das anzeigen
@@ -57,7 +57,7 @@ function getPlanRows(plan) {
 // Feature-Copy — unverändert übernommen aus dem alten bentoFeatures.
 const featureCopy = [
   { icon: Sparkles,    color: '#007AFF', tint: 'rgba(0,122,255,0.16)',   title: 'KI-Texteingabe',         desc: 'Schreibe einen Satz wie „Sprint-Review Freitag 10 Uhr, hohe Prio" — BeeQu erkennt Titel, Datum, Uhrzeit, Kategorie und Priorität automatisch und legt die Aufgabe an.', plan: 'Alle Pläne' },
-  { icon: CalendarDays,color: '#5856D6', tint: 'rgba(88,86,214,0.16)',   title: 'Ultra-Kalender',         desc: 'Wochen- und Monatsansicht mit Drag & Drop direkt im Raster, Mehrtages-Events und Gruppen-Kalender als zuschaltbare Ebenen.',                                              plan: 'Alle Pläne' },
+  { icon: CalendarDays,color: '#7CC0FF', tint: 'rgba(124,192,255,0.16)',   title: 'Ultra-Kalender',         desc: 'Wochen- und Monatsansicht mit Drag & Drop direkt im Raster, Mehrtages-Events und Gruppen-Kalender als zuschaltbare Ebenen.',                                              plan: 'Alle Pläne' },
   { icon: MessageSquare,color:'#34C759', tint: 'rgba(52,199,89,0.16)',   title: 'Team-Chat mit Events',  desc: 'Echtzeit-Gruppenchat: Termine aus Text-Nachrichten werden automatisch als Event-Karten erkannt, Aufgaben kannst du direkt in den Chat teilen.',                              plan: 'Team' },
   { icon: FolderKanban,color: '#FF9500', tint: 'rgba(255,149,0,0.16)',   title: 'Geteilte Gruppen-Aufgaben', desc: 'Gruppen für Familie, WG oder Team. Aufgaben teilen, gemeinsam abhaken, Fortschritt auf dem Gruppen-Board sehen.',                                                      plan: 'Alle Pläne' },
   { icon: Repeat,      color: '#FF375F', tint: 'rgba(255,55,95,0.16)',   title: 'Wiederkehrende Tasks',  desc: 'Täglich, wöchentlich, monatlich oder jährlich — einmal angelegt, BeeQu erstellt die nächste Instanz automatisch.',                                                     plan: 'Pro & Team' },
@@ -65,7 +65,7 @@ const featureCopy = [
   { icon: FileText,    color: '#00C7BE', tint: 'rgba(0,199,190,0.16)',   title: 'Notizen-Board',         desc: 'Sticky-Notes frei auf dem Board platzieren, Farben wählen, Termine verknüpfen und mit Freunden teilen (Lesen oder Bearbeiten).',                                            plan: 'Alle Pläne' },
   { icon: BarChart2,   color: '#FF9500', tint: 'rgba(255,149,0,0.16)',   title: 'Statistiken & Insights',desc: 'Tagesfortschritt, smarte Hinweise und Wochenüberblick direkt auf dem Dashboard — ohne extra Auswertungs-Seite.',                                                            plan: 'Alle Pläne' },
   { icon: Paperclip,   color: '#FF3B30', tint: 'rgba(255,59,48,0.16)',   title: 'Dateianhänge',          desc: 'Dokumente, Bilder und PDFs direkt an Aufgaben heften — mit Vorschau und Download in der Task-Detailansicht.',                                                                plan: 'Pro & Team' },
-  { icon: Bell,        color: '#5856D6', tint: 'rgba(88,86,214,0.16)',   title: 'Smarte Erinnerungen',   desc: 'Push-Benachrichtigungen genau dann, wenn es zählt — auf Web, Desktop-App (Electron) und installierter PWA.',                                                                plan: 'Alle Pläne' },
+  { icon: Bell,        color: '#7CC0FF', tint: 'rgba(124,192,255,0.16)',   title: 'Smarte Erinnerungen',   desc: 'Push-Benachrichtigungen genau dann, wenn es zählt — auf Web, Desktop-App (Electron) und installierter PWA.',                                                                plan: 'Alle Pläne' },
   { icon: MoveDiagonal,color: '#007AFF', tint: 'rgba(0,122,255,0.16)',   title: 'ICS-Import & -Export',  desc: 'Termine aus Google Calendar, Apple Kalender oder Outlook als .ics importieren und eigene Aufgaben/Termine wieder exportieren.',                                              plan: 'Pro & Team' },
   { icon: Smartphone,  color: '#34C759', tint: 'rgba(52,199,89,0.16)',   title: 'PWA — überall installierbar', desc: 'iOS, Android, macOS, Windows. Offline-fähig, Push-Benachrichtigungen, Home-Screen-Icon — kein App-Store nötig.',                                                       plan: 'Alle Pläne' },
 ];
@@ -115,7 +115,7 @@ const storyChapters = [
   },
   {
     id: 'profil', src: '/bilder/profil.png', navLabel: 'Profil',
-    icon: User, color: '#5856D6',
+    icon: User, color: '#7CC0FF',
     eyebrow: 'Profil',
     title: 'Dein BeeQu, dein Stil.',
     desc: 'Avatar & Farbe, helles oder dunkles Theme, Sicherheit und Level — alles an einem Ort.',
@@ -123,11 +123,6 @@ const storyChapters = [
   },
 ];
 
-const aiExamples = [
-  { input: '"Sprint Review Freitag 10 Uhr, hohe Priorität"', title: 'Sprint Review', date: 'Freitag', time: '10:00', cat: 'Produkt', prio: 'Hoch' },
-  { input: '"Montag Rechnung abschicken um 9 Uhr"',            title: 'Rechnung',      date: 'Montag',  time: '09:00', cat: 'Finanzen', prio: 'Mittel' },
-  { input: '"Mittwoch Workout 18:30 erinnern"',               title: 'Workout',       date: 'Mittwoch',time: '18:30', cat: 'Gesundheit', prio: 'Niedrig' },
-];
 
 const ease = [0.25, 0.46, 0.45, 0.94];
 const fadeUp = {
@@ -136,7 +131,7 @@ const fadeUp = {
 };
 
 /* ─────────────── shared honeycomb signature ─────────────── */
-function Honeycomb({ className = '', a = 'rgba(0,122,255,0.16)', b = 'rgba(88,86,214,0.14)' }) {
+function Honeycomb({ className = '', a = 'rgba(0,122,255,0.16)', b = 'rgba(58,109,240,0.14)' }) {
   return (
     <svg className={className} width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" aria-hidden focusable="false">
       <defs>
@@ -284,7 +279,6 @@ function PhoneTour({ onCta }) {
 /* ─────────────── component ─────────────── */
 
 export default function LandingPage() {
-  const [aiIdx, setAiIdx] = useState(0);
   const [pricingInterval, setPricingInterval] = useState('month'); // 'month' | 'year'
   const [mobileCtaVisible, setMobileCtaVisible] = useState(false);
   const navigate = useNavigate();
@@ -297,7 +291,6 @@ export default function LandingPage() {
   const openRegister = () => navigate('/register');
   const openLogin = () => navigate('/app/login');
 
-  const ai = aiExamples[aiIdx];
 
   // Landing ist eine eigenständige, durchgehend DUNKLE Marketing-Surface.
   // Sie folgt NICHT der App-Theme-Wahl. Wir erzwingen hier nur das dunkle
@@ -336,7 +329,7 @@ export default function LandingPage() {
           </Link>
           <div className="lp-nav-links">
             <a href="#features">Produkt</a>
-            <a href="#ai">KI-Eingabe</a>
+            <a href="#termine">Termine</a>
             <a href="#pricing">Preise</a>
             <a href="#downloads">Downloads</a>
           </div>
@@ -393,7 +386,7 @@ export default function LandingPage() {
                   { i: 'M', c: '#007AFF' },
                   { i: 'P', c: '#34C759' },
                   { i: 'L', c: '#FF9500' },
-                  { i: 'A', c: '#5856D6' },
+                  { i: 'A', c: '#2F8BFF' },
                 ].map((a) => (
                   <span key={a.i} className="lp-hero-av" style={{ background: a.c }}>{a.i}</span>
                 ))}
@@ -535,28 +528,29 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ══════════ AI SPOTLIGHT ══════════ */}
-      <section className="lp-ai" id="ai">
+      {/* ══════════ WERBEBLOCK: GRUPPEN-TERMIN (Termin-Detail) ══════════ */}
+      <section className="lp-ai lp-event" id="termine">
         <div className="lp-container">
           <div className="lp-ai-card">
-            <Honeycomb className="lp-ai-hex" a="rgba(0,122,255,0.14)" b="rgba(88,86,214,0.12)" />
-            <div className="lp-ai-grid">
-              {/* copy */}
+            <Honeycomb className="lp-ai-hex" a="rgba(0,122,255,0.12)" b="rgba(58,109,240,0.1)" />
+            <div className="lp-ai-grid lp-event-grid">
               <motion.div
                 className="lp-ai-copy"
                 initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-60px' }}
                 variants={{ visible: { transition: { staggerChildren: 0.08 } } }}
               >
-                <motion.span className="lp-kicker" variants={fadeUp}>KI-Assistent</motion.span>
-                <motion.h2 variants={fadeUp}>Aufgaben anlegen,<br /><span className="lp-hero-accent">so natürlich wie tippen.</span></motion.h2>
+                <motion.span className="lp-kicker" variants={fadeUp}>Gruppen-Termine</motion.span>
+                <motion.h2 variants={fadeUp}>Ein Termin.<br /><span className="lp-hero-accent">Alles geklärt.</span></motion.h2>
                 <motion.p variants={fadeUp}>
-                  Vergiss Formulare. Schreib einfach, was du vorhast — BeeQus KI erkennt Datum, Uhrzeit, Kategorie und Priorität und legt die fertige Aufgabe an.
+                  Geburtstagsparty, Elternabend, Team-Offsite: Wer kommt, was wird mitgebracht, wo trefft ihr euch?
+                  In BeeQu steht alles direkt im Termin — kein Hin und Her im Gruppenchat.
                 </motion.p>
                 <motion.div className="lp-ai-points" variants={fadeUp}>
                   {[
-                    { icon: CalendarDays, text: '„morgen", „nächsten Montag", „um 14 Uhr" — alles wird korrekt erkannt.' },
-                    { icon: Layers3,      text: 'Kategorien & Prioritäten werden automatisch aus dem Kontext abgeleitet.' },
-                    { icon: Zap,          text: 'Ein Satz — eine fertige Aufgabe. Kein Klick durch Formulare.' },
+                    { icon: ThumbsUp,      text: 'Abstimmung mit einem Tipp — „Bin dabei" oder „Kann nicht", alle sehen sofort den Stand.' },
+                    { icon: MessageSquare, text: 'Kommentare direkt am Termin statt verstreut in fünf Chats.' },
+                    { icon: Paperclip,     text: 'Einladung, Notizen und Dateien hängen dort, wo sie gebraucht werden.' },
+                    { icon: MapPin,        text: 'Ort, Uhrzeit und Erinnerung — mit einem Klick in der Karte geöffnet.' },
                   ].map(({ icon: Icon, text }) => (
                     <div key={text} className="lp-ai-point">
                       <span className="lp-ai-point-ico"><Icon size={16} /></span>
@@ -566,47 +560,37 @@ export default function LandingPage() {
                 </motion.div>
                 <motion.div className="lp-ai-cta" variants={fadeUp}>
                   <button onClick={openRegister} className="lp-btn lp-primary lp-btn-lg">
-                    KI kostenlos testen <ArrowRight size={17} />
+                    Gruppe kostenlos starten <ArrowRight size={17} />
                   </button>
                 </motion.div>
               </motion.div>
 
-              {/* interactive demo */}
               <motion.div
-                className="lp-ai-demo"
-                initial={{ opacity: 0, x: 28 }} whileInView={{ opacity: 1, x: 0 }}
-                viewport={{ once: true, margin: '-60px' }} transition={{ duration: 0.55, ease }}
+                className="lp-event-shot"
+                initial={{ opacity: 0, y: 30, scale: 0.97 }} whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                viewport={{ once: true, margin: '-60px' }} transition={{ duration: 0.6, ease }}
               >
-                <div className="lp-ai-ex-row" role="tablist" aria-label="Beispiel wählen">
-                  {aiExamples.map((ex, i) => (
-                    <button
-                      key={ex.input}
-                      type="button" role="tab" aria-selected={i === aiIdx}
-                      className={`lp-ai-ex${i === aiIdx ? ' active' : ''}`}
-                      onClick={() => setAiIdx(i)}
-                    >
-                      {ex.input}
-                    </button>
-                  ))}
+                <div className="lp-event-glow" aria-hidden />
+                <img
+                  src="/bilder/termin-detail.png"
+                  alt="BeeQu Termin-Ansicht: Geburtstagsparty mit Abstimmung, Kommentaren und Dateien"
+                  loading="lazy"
+                  draggable={false}
+                />
+                <div className="lp-float lp-event-badge lp-event-badge-vote">
+                  <span className="lp-float-ico lp-event-ico-green"><ThumbsUp size={14} /></span>
+                  <div>
+                    <span className="lp-float-title">9 von 12 abgestimmt</span>
+                    <span className="lp-float-sub">Live in der Gruppe</span>
+                  </div>
                 </div>
-                <div className="lp-ai-input">
-                  <span className="lp-ai-input-ico"><Sparkles size={18} /></span>
-                  <span className="lp-ai-input-text">{ai.input}</span>
-                  <span className="lp-ai-input-send"><ArrowUp size={16} /></span>
+                <div className="lp-float lp-event-badge lp-event-badge-chat">
+                  <span className="lp-float-ico"><MessageSquare size={14} /></span>
+                  <div>
+                    <span className="lp-float-title">5 neue Kommentare</span>
+                    <span className="lp-float-sub">Freundeskreis · Orga-Team</span>
+                  </div>
                 </div>
-                <motion.div
-                  key={aiIdx}
-                  className="lp-ai-result"
-                  initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}
-                >
-                  <span className="lp-tag lp-tag-title"><ListTodo /> Aufgabe</span>
-                  <span className="lp-tag lp-tag-title"><Tag /> {ai.title}</span>
-                  <span className="lp-tag lp-tag-date"><CalendarDays /> {ai.date}</span>
-                  {ai.time && <span className="lp-tag lp-tag-time"><Clock /> {ai.time}</span>}
-                  <span className="lp-tag lp-tag-cat">{ai.cat}</span>
-                  {ai.prio !== 'Mittel' && <span className="lp-tag lp-tag-prio"><Flag /> {ai.prio}</span>}
-                </motion.div>
-                <div className="lp-ai-lang">🌍 Deutsch &amp; Englisch unterstützt</div>
               </motion.div>
             </div>
           </div>
@@ -808,7 +792,7 @@ export default function LandingPage() {
       <section className="lp-final">
         <div className="lp-container">
           <div className="lp-final-card">
-            <Honeycomb className="lp-final-hex" a="rgba(0,122,255,0.16)" b="rgba(88,86,214,0.14)" />
+            <Honeycomb className="lp-final-hex" a="rgba(0,122,255,0.16)" b="rgba(58,109,240,0.14)" />
             <motion.div
               initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-60px' }}
               variants={{ visible: { transition: { staggerChildren: 0.09 } } }}
@@ -838,7 +822,7 @@ export default function LandingPage() {
           </div>
           <nav className="lp-footer-nav">
             <a href="#features">Produkt</a>
-            <a href="#ai">KI-Eingabe</a>
+            <a href="#termine">Termine</a>
             <a href="#pricing">Preise</a>
             <Link to="/datenschutz">Datenschutz</Link>
             <Link to="/agb">AGB</Link>
