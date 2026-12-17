@@ -503,7 +503,7 @@ export default function Dashboard() {
   const [groupVisibleCounts, setGroupVisibleCounts] = useState({});
   const [showTaskLimitModal, setShowTaskLimitModal] = useState(false);
   const [showManualModal, setShowManualModal] = useState(false);
-  // Neu erstellte Termine direkt im Detail oeffnen (wie beim Antippen einer Karte).
+  // Neu erstellte Termine und Aufgaben direkt im Detail oeffnen (wie beim Antippen einer Karte).
   const { detailTask: createdDetailTask, openTask: openCreatedTask, closeTask: closeCreatedTask } = useOpenTask();
   const [manualType, setManualType] = useState('task');
   const openManual = (type = 'task') => {
@@ -1014,7 +1014,7 @@ export default function Dashboard() {
                   embedded
                   onTaskCreated={(created) => {
                     setShowManualModal(false);
-                    if (created?.id && created.type === 'event') openCreatedTask(created);
+                    if (created?.id) openCreatedTask(created);
                     fetchTasks({
                       lite: 'true',
                       limit: DASHBOARD_FETCH_LIMIT,

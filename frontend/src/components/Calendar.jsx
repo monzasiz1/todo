@@ -3051,8 +3051,8 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
               onTaskCreated={(created) => {
                 onTaskCreated?.();
                 onVisibleRangeChange?.(null, null);
-                // Neu erstellten Termin direkt im Detail oeffnen.
-                if (created?.id && created.type === 'event') openTask(created);
+                // Neu erstellten Termin / neue Aufgabe direkt im Detail oeffnen.
+                if (created?.id) openTask(created);
               }}
             />
           );
