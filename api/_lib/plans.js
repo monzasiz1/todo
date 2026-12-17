@@ -11,7 +11,7 @@ const PLANS = {
     limits: { tasks: 30, categories: 2, groups: 1, groupMembers: 3, aiCalls: 5, notes: 10, budgetEntries: 20 },
     features: {
       ai: true, groups: true, teamChat: false, groupAdmin: false,
-      recurringTasks: false, calendarSync: false, attachments: false,
+      recurringTasks: false, attachments: false,
       statistics: false, prioritySupport: false, guestAccess: false,
     },
   },
@@ -20,7 +20,7 @@ const PLANS = {
     limits: { tasks: Infinity, categories: Infinity, groups: 2, groupMembers: 5, aiCalls: 200, notes: Infinity, budgetEntries: Infinity },
     features: {
       ai: true, groups: true, teamChat: false, groupAdmin: false,
-      recurringTasks: true, calendarSync: true, attachments: true,
+      recurringTasks: true, attachments: true,
       statistics: true, prioritySupport: false, guestAccess: true,
     },
   },
@@ -29,7 +29,7 @@ const PLANS = {
     limits: { tasks: Infinity, categories: Infinity, groups: Infinity, groupMembers: Infinity, aiCalls: 1000, notes: Infinity, budgetEntries: Infinity },
     features: {
       ai: true, groups: true, teamChat: true, groupAdmin: true,
-      recurringTasks: true, calendarSync: true, attachments: true,
+      recurringTasks: true, attachments: true,
       statistics: true, prioritySupport: true, guestAccess: true,
     },
   },

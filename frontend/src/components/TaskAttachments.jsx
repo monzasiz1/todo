@@ -229,10 +229,14 @@ export default function TaskAttachments({ taskId, canEdit = true, compact = fals
           </button>
         ) : (
           <button
-            className="task-attachment-upload"
+            type="button"
+            className="task-attachment-upload is-locked"
             onClick={() => setShowUpgrade(true)}
           >
-            <Lock size={14} /> Datei anhängen · Pro
+            <span className="task-attachment-lock"><Lock size={13} /></span>
+            <span className="task-attachment-locked-text">Dateien anhängen</span>
+            <span className="task-attachment-pro-badge">PRO</span>
+            <span className="task-attachment-unlock">Freischalten</span>
           </button>
         )
       )}
