@@ -4104,7 +4104,9 @@ html[data-theme="light"] .spending-split-sum.is-warn { color: #c77700; }
    in reduzierter Aufloesung gerechnet -> fleckig/verschmiert auf grossen
    Screens. Gleiche Farbwirkung jetzt mit reinen Radial-Verlaeufen:
    ohne Filter, ohne Blend - glatter und guenstiger zu rendern. */
-@media (min-width: 1025px) {
+/* Nur echte Desktops (Maus). Touch-Geraete wie ein 11"-Tablet quer (>1024px)
+   behalten die leuchtende Glas-Optik wie das Handy. */
+@media (min-width: 1025px) and (hover: hover) and (pointer: fine) {
   .spending-bg-mesh {
     inset: 0;
     filter: none;
@@ -4134,8 +4136,8 @@ html[data-theme="light"] .spending-split-sum.is-warn { color: #c77700; }
   }
 }
 
-/* Handy + Tablet: leuchtende Glas-Optik behalten, nur etwas weniger hell */
-@media (max-width: 1024px) {
+/* Handy + Tablet (auch quer): leuchtende Glas-Optik behalten, nur etwas weniger hell */
+@media (max-width: 1024px), (hover: none), (pointer: coarse) {
   .spending-bg-orb {
     opacity: 0.38;
   }
