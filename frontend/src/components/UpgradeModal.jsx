@@ -4,6 +4,7 @@ import { X, Check, Sparkles, Users, Zap } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { PLANS } from '../lib/plans';
+import { usePullToClose } from '../hooks/usePullToClose';
 import ActiveSubscriptionNotice from './ActiveSubscriptionNotice';
 import { api } from '../utils/api';
 import { reloadApp } from '../utils/reloadApp';
@@ -54,6 +55,9 @@ export default function UpgradeModal({ onClose, feature, recommendPlan = 'pro' }
   const [interval, setInterval] = useState('month'); // 'month' | 'year'
   const [applePackages, setApplePackages] = useState({});
   const [restoring, setRestoring] = useState(false);
+  // Handy/Tablet: Bottom-Sheet bis zum unteren Rand, nach unten ziehen schliesst.
+  const isSheet = typeof window !== 'undefined' && window.innerWidth <= 1024;
+  const { pullOffset, isPulling, pullHandlers } = usePullToClose({ enabled: isSheet, onClose });
   const { user } = useAuthStore();
   const refreshUser = useAuthStore((state) => state.refreshUser);
   const userId = user?.id;
@@ -187,13 +191,17 @@ export default function UpgradeModal({ onClose, feature, recommendPlan = 'pro' }
         exit={{ opacity: 0 }}
       >
         <motion.div
-          className="upgrade-modal"
+          className={`upgrade-modal${isSheet ? ' is-sheet' : ''}${isPulling ? ' is-pulling' : ''}`}
           onClick={(e) => e.stopPropagation()}
-          initial={{ opacity: 0, scale: 0.93, y: 24 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.93, y: 24 }}
-          transition={{ type: 'spring', damping: 28, stiffness: 340 }}
+          initial={isSheet ? { y: '100%' } : { opacity: 0, scale: 0.93, y: 24 }}
+          animate={isSheet ? { y: pullOffset } : { opacity: 1, scale: 1, y: 0 }}
+          exit={isSheet ? { y: '100%' } : { opacity: 0, scale: 0.93, y: 24 }}
+          transition={isSheet
+            ? { type: 'tween', duration: pullOffset > 0 ? 0 : 0.24, ease: 'easeOut' }
+            : { type: 'spring', damping: 28, stiffness: 340 }}
+          {...(isSheet ? pullHandlers : {})}
         >
+          {isSheet && <div className="modal-pull-handle upgrade-pull-handle" />}
           {/* Close */}
           <button className="upgrade-modal-close" onClick={onClose}><X size={18} /></button>
 
