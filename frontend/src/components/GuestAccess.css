@@ -264,6 +264,7 @@ html[data-theme="dark"] .gv-card, html[data-theme="dark"] .gv-section { backgrou
 .gv-footer p { margin: 0; }
 
 /* ── Aufgaben zum Termin: Karte im Stil der Abstimmung (rsvp-card) ── */
+.task-detail-modal .task-detail-section.ev-items-card,
 .ev-items-card.ev-items-card {
   display: grid;
   gap: 12px;
@@ -405,6 +406,7 @@ html[data-theme="dark"] .gv-status-guest { color: #ffb340; }
 }
 
 /* ── Gäste: Karte im Stil von Abstimmung/Aufgaben (Akzent Violett) ── */
+.task-detail-modal .task-detail-section.ev-guests-card,
 .ev-guests-card.ev-guests-card {
   display: grid;
   gap: 12px;
