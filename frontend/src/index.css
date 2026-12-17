@@ -39070,3 +39070,14 @@ html[data-theme="dark"] .calendar-page-wrap .calendar-wrapper.calendar-is-fullsc
     overflow: hidden;
   }
 }
+
+/* Vollbild Dark: Premium-Hintergrund (Farbflaechen) liegt im Kalender selbst,
+   damit er wie in der normalen Ansicht durchschimmert. Hell: App-Hintergrund. */
+html[data-theme="dark"] .calendar-page-wrap .calendar-wrapper.calendar-is-fullscreen,
+html[data-theme="dark"] .calendar-wrapper:fullscreen,
+html[data-theme="dark"] .calendar-wrapper:-webkit-full-screen {
+  background: #050813 !important;
+}
+html:not([data-theme="dark"]) .calendar-wrapper.calendar-is-fullscreen > .spending-bg {
+  display: none;
+}

@@ -34,6 +34,7 @@ import {
   differenceInCalendarDays,
 } from 'date-fns';
 import { de } from 'date-fns/locale';
+import PremiumBackground from './PremiumBackground';
 
 // â”€â”€ Desktop week-view grid constants (shared by renderer + drag handler) â”€â”€
 const WK_START = 0;    // first visible hour (midnight)
@@ -2657,6 +2658,8 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
       onTouchStart={handleSwipeTouchStart}
       onTouchEnd={handleSwipeTouchEnd}
     >
+      {/* Vollbild: App-Hintergrund (Farbflaechen) mitnehmen, sonst fehlt er - nur dieses Element ist sichtbar */}
+      {isCalendarFullscreen && <PremiumBackground />}
       <div className="calendar-header">
         {/* ── Zeile 1: Datum + Controls ── */}
         <div className="cal-header-row1">
