@@ -123,6 +123,10 @@ test('Gastzugaenge: Abnahmeszenarien 1–13 (echte DB)', { skip }, async (t) => 
   assert.equal('notes' in view.body, false, 'Notizen nicht freigegeben');
   assert.equal('files' in view.body, false, 'Dateien nicht freigegeben');
 
+  // Beigetretene Gaeste stehen in der Abstimmung unter "Offen", bis sie abstimmen
+  const beforeVote = await invoke(votesHandler, { headers: asLisa, query: { taskId: String(party.id) } });
+  assert.ok(beforeVote.body.unanswered_users.some((u) => u.name === 'Sarah' && u.is_guest === true));
+
   // 5. Gast beantwortet die Umfrage (Zusage)
   const voted = await call({ method: 'POST', path: 'me/vote', headers: guest(sarah), body: { status: 'yes' } });
   assert.equal(voted.statusCode, 200);
@@ -138,6 +142,7 @@ test('Gastzugaenge: Abnahmeszenarien 1–13 (echte DB)', { skip }, async (t) => 
   assert.equal(memberVotes.statusCode, 200);
   assert.ok(memberVotes.body.yes_users.some((u) => u.name === 'Sarah' && u.is_guest === true));
   assert.ok(memberVotes.body.no_users.some((u) => u.name === 'Lisa' && !u.is_guest));
+  assert.ok(!memberVotes.body.unanswered_users.some((u) => u.name === 'Sarah'), 'nach der Zusage nicht mehr offen');
 
   // 6. Aufgaben sind optional wie die Abstimmung: erst nach Aktivierung nutzbar
   assert.equal((await call({ method: 'POST', path: 'items', headers: asMax, body: { taskId: party.id, title: 'Vorab' } })).statusCode, 409);

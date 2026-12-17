@@ -819,7 +819,7 @@ function GuestComments({ comments, busy, onAdd, onDelete }) {
 function MarketingFooter() {
   return (
     <footer className="gv-footer">
-      <p>Dieser Termin wurde mit <strong>{APP_NAME}</strong> organisiert.</p>
+      <p>Dieses Event wurde mit <strong>{APP_NAME}</strong> organisiert.</p>
       <p className="ga-muted ga-small">Möchtest du deinen eigenen Kalender organisieren?</p>
       <Link to="/register" className="ga-btn ga-btn-small ga-btn-ghost"><Sparkles size={14} /> Eigenen Kalender erstellen</Link>
     </footer>

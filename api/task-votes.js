@@ -178,7 +178,29 @@ async function loadVotes(pool, voteTaskId, occurrenceDate, userId) {
     });
   }
 
-  const memberCount = Number(memberResult.rows?.[0]?.member_count || 0);
+  // Per Link beigetretene Gaeste stehen unter "Offen", bis sie abstimmen.
+  let openGuestCount = 0;
+  let votedGuestCount = 0;
+  if (withGuests) {
+    const guestResult = await pool.query(
+      `SELECT g.name, g.avatar_color, (v.id IS NOT NULL) AS voted
+         FROM task_guests g
+         JOIN task_guest_invites i ON i.id = g.invite_id
+         LEFT JOIN task_votes v ON v.guest_id = g.id
+        WHERE g.task_id = $1
+          AND g.expires_at > NOW() AND i.expires_at > NOW()
+          AND i.occurrence_date IS NOT DISTINCT FROM $2::date
+        ORDER BY g.created_at ASC`,
+      [voteTaskId, occurrenceDate]
+    );
+    for (const row of guestResult.rows) {
+      if (row.voted) { votedGuestCount += 1; continue; }
+      openGuestCount += 1;
+      unansweredUsers.push({ name: row.name, avatar_color: row.avatar_color, avatar_url: null, is_guest: true });
+    }
+  }
+
+  const memberCount = Number(memberResult.rows?.[0]?.member_count || 0) + openGuestCount + votedGuestCount;
   const unansweredCount = memberCount > 0 ? unansweredUsers.length : null;
 
   return {

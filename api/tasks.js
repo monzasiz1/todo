@@ -720,6 +720,35 @@ async function enrichTaskVoteStats(pool, tasks, userId = null) {
     memberCountByTaskId.set(Number(row.task_id), Number(row.member_count || 0));
   }
 
+  // Per Link beigetretene Gaeste stimmen mit ab: sie zaehlen wie Mitglieder
+  // (offen, bis sie zu- oder absagen). Abgelaufene Gaeste zaehlen nicht.
+  const ACTIVE_GUESTS_SQL = `SELECT g.id, g.task_id, i.occurrence_date
+       FROM task_guests g JOIN task_guest_invites i ON i.id = g.invite_id
+      WHERE g.expires_at > NOW() AND i.expires_at > NOW()`;
+  let guestsReady = false;
+  try {
+    guestsReady = (await hasTable(pool, 'task_guests')) && (await hasColumn(pool, 'task_votes', 'guest_id'));
+  } catch { guestsReady = false; }
+  const guestCountByKey = new Map();
+  if (guestsReady) {
+    try {
+      const guestCountRes = await pool.query(
+        `SELECT task_id, occurrence_date, COUNT(*)::int AS n
+           FROM (${ACTIVE_GUESTS_SQL}) ag
+          WHERE task_id = ANY($1::int[])
+          GROUP BY task_id, occurrence_date`,
+        [baseTaskIds]
+      );
+      for (const row of guestCountRes.rows || []) {
+        const gKey = getVoteKey(Number(row.task_id), row.occurrence_date ? toIsoDateStr(row.occurrence_date) : null);
+        guestCountByKey.set(gKey, Number(row.n || 0));
+      }
+    } catch (guestErr) {
+      console.warn('[tasks] guest vote count failed:', guestErr.message);
+      guestsReady = false;
+    }
+  }
+
   const voteStatsRes = await pool.query(
     `SELECT task_id,
             occurrence_date,
@@ -727,9 +756,9 @@ async function enrichTaskVoteStats(pool, tasks, userId = null) {
             COUNT(*) FILTER (WHERE status = 'no')::int AS no_count
      FROM task_votes
      WHERE task_id = ANY($1::int[])
-       -- Gast-Zusagen (user_id NULL) nicht mitzaehlen: "Unbeantwortet" wird
-       -- gegen die Mitgliederzahl gerechnet und wuerde sonst verfaelscht.
-       AND user_id IS NOT NULL
+       ${guestsReady
+    ? `AND (user_id IS NOT NULL OR guest_id IN (SELECT id FROM (${ACTIVE_GUESTS_SQL}) ag))`
+    : 'AND user_id IS NOT NULL'}
      GROUP BY task_id, occurrence_date`,
     [baseTaskIds]
   );
@@ -776,7 +805,8 @@ async function enrichTaskVoteStats(pool, tasks, userId = null) {
     const ctx = contextByTaskId.get(String(task.id)) || getTaskVoteContext(task);
     const key = getVoteKey(ctx.baseTaskId, ctx.occurrenceDate);
     const stat = voteByKey.get(key) || { yes: 0, no: 0 };
-    const memberCount = Number(memberCountByTaskId.get(ctx.baseTaskId) || 0);
+    const memberCount = Number(memberCountByTaskId.get(ctx.baseTaskId) || 0)
+      + Number(guestCountByKey.get(key) || 0);
     const unanswered = Math.max(0, memberCount - stat.yes - stat.no);
 
     return {
