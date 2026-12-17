@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import { format, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
+import { getPublicAppOrigin } from '../utils/api';
 import {
   Share2,
   Copy,
@@ -168,18 +169,10 @@ export default function ShareTaskSheet({ task, open, onClose }) {
   const subject = useMemo(() => (task?.title ? `Aufgabe: ${task.title}` : 'Aufgabe geteilt'), [task]);
   const shareLink = useMemo(() => {
     if (!task?.id) return '';
-    // Origin bevorzugt aus dem aktuellen Browser-Kontext. Fallback aus ENV,
-    // damit kein hardcoded Domain in der Bundle steht (z. B. wenn die App
-    // unter einem Custom-Domain laeuft).
-    const envOrigin = (typeof import.meta !== 'undefined' && import.meta?.env?.VITE_APP_URL) || '';
-    try {
-      const origin = typeof window !== 'undefined' && window.location?.origin
-        ? window.location.origin
-        : (envOrigin || 'https://beequ.app');
-      return `${origin}/app/tasks/${task.id}`;
-    } catch (_) {
-      return `${envOrigin || 'https://beequ.app'}/app/tasks/${task.id}`;
-    }
+    // Immer die oeffentliche Domain: In der iOS/Android-App ist
+    // window.location.origin capacitor://localhost bzw. https://localhost –
+    // solche Links waeren fuer Empfaenger (WhatsApp etc.) unbrauchbar.
+    return `${getPublicAppOrigin()}/app/tasks/${task.id}`;
   }, [task]);
 
   if (!task) return null;
@@ -241,7 +234,7 @@ export default function ShareTaskSheet({ task, open, onClose }) {
 
   const waText = shareLink ? `${shareText}\n\n${shareLink}` : shareText;
   const doWhatsApp = () => openExternal(`https://wa.me/?text=${encodeURIComponent(waText)}`);
-  const doTelegram = () => openExternal(`https://t.me/share/url?url=${encodeURIComponent(shareLink || 'https://beequ.app')}&text=${encodeURIComponent(shareText)}`);
+  const doTelegram = () => openExternal(`https://t.me/share/url?url=${encodeURIComponent(shareLink || 'https://www.beequ.de')}&text=${encodeURIComponent(shareText)}`);
   const doMail = () => {
     const body = shareLink ? `${shareText}\n\n${shareLink}` : shareText;
     const href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;

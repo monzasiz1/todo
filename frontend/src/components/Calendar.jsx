@@ -377,12 +377,38 @@ const CalendarSourceBadges = ({ task, size = 15 }) => {
   );
 };
 
+// Kalender-Position (Monat/Ansicht) merken: Auf dem Handy oeffnet ein Termin als
+// eigene Seite (/app/tasks/:id) – beim Zurueckkommen wird der Kalender neu
+// aufgebaut und sprang sonst immer in den aktuellen Monat zurueck.
+const CALENDAR_POS_KEY = 'beequ:calendar-pos';
+const CALENDAR_POS_TTL_MS = 30 * 60 * 1000;
+function readCalendarPos() {
+  try {
+    const raw = sessionStorage.getItem(CALENDAR_POS_KEY);
+    if (!raw) return null;
+    const pos = JSON.parse(raw);
+    if (!pos || Date.now() - Number(pos.t) > CALENDAR_POS_TTL_MS) return null;
+    const current = new Date(pos.current);
+    const selected = new Date(pos.selected);
+    if (Number.isNaN(current.getTime()) || Number.isNaN(selected.getTime())) return null;
+    return { current, selected, view: ['day', 'week', 'month'].includes(pos.view) ? pos.view : null };
+  } catch { return null; }
+}
+
 export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeChange, onTaskUpdated, onTaskCreated }) {
   // â”€â”€ Optimized state management for tablets â”€â”€
-  const [currentDate, setCurrentDate] = useState(new Date());
+  const [savedPos] = useState(readCalendarPos);
+  const [currentDate, setCurrentDate] = useState(() => savedPos?.current || new Date());
   const [nowTs, setNowTs] = useState(Date.now());
-  const [view, setView] = useState(window.innerWidth >= CALENDAR_WEEK_DEFAULT_BREAKPOINT ? 'week' : 'month');
-  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [view, setView] = useState(() => savedPos?.view || (window.innerWidth >= CALENDAR_WEEK_DEFAULT_BREAKPOINT ? 'week' : 'month'));
+  const [selectedDate, setSelectedDate] = useState(() => savedPos?.selected || new Date());
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(CALENDAR_POS_KEY, JSON.stringify({
+        current: currentDate.toISOString(), selected: selectedDate.toISOString(), view, t: Date.now(),
+      }));
+    } catch { /* privater Modus o. ae. */ }
+  }, [currentDate, selectedDate, view]);
   const { detailTask, openTask, closeTask } = useOpenTask();
   const [showDayModal, setShowDayModal] = useState(false);
   const [showMonthPicker, setShowMonthPicker] = useState(false);

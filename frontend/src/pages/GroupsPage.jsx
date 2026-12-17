@@ -1974,9 +1974,15 @@ function GroupDetail({ groupId, onBack }) {
                     {canRemoveMember && (
                       <button
                         className="group-member-action-btn remove"
-                        onClick={() => {
-                          removeMember(groupId, m.user_id);
-                          addToast('Mitglied entfernt');
+                        onClick={async () => {
+                          // Sicherheitsabfrage – ein Fehltipp darf niemanden rauswerfen.
+                          if (!window.confirm(`${m.name || 'Mitglied'} wirklich aus der Gruppe entfernen?\n\nBist du sicher? Die Person verliert sofort den Zugriff auf alle Termine und Aufgaben dieser Gruppe.`)) return;
+                          try {
+                            await removeMember(groupId, m.user_id);
+                            addToast('Mitglied entfernt');
+                          } catch (err) {
+                            addToast(err?.message || 'Mitglied konnte nicht entfernt werden', 'error');
+                          }
                         }}
                         title="Entfernen"
                       >
@@ -1994,8 +2000,10 @@ function GroupDetail({ groupId, onBack }) {
             <button
               className="group-leave-btn"
               onClick={async () => {
+                if (!window.confirm('Gruppe wirklich verlassen?\n\nDu siehst danach keine Termine und Aufgaben dieser Gruppe mehr.')) return;
                 try {
                   await removeMember(groupId, user.id);
+                  useTaskStore.getState().purgeGroupTasks?.(groupId);
                 } catch (err) {
                   addToast(err.message || 'Gruppe konnte nicht verlassen werden', 'error');
                   return;

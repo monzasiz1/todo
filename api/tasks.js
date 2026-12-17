@@ -691,7 +691,7 @@ async function enrichTaskVoteStats(pool, tasks, userId = null) {
   // angezeigt, obwohl der Task nur fuer die Untergruppe ist.
   // Ohne Gruppe stimmen Ersteller und per Freigabe eingeladene Nutzer ab.
   const memberCountsRes = await pool.query(
-    `SELECT task_id, COUNT(DISTINCT user_id)::int AS member_count FROM (
+    `SELECT DISTINCT task_id, user_id FROM (
        SELECT gt.task_id, gm.user_id
          FROM group_tasks gt
          JOIN group_members gm ON gm.group_id = gt.group_id
@@ -710,14 +710,16 @@ async function enrichTaskVoteStats(pool, tasks, userId = null) {
          FROM task_permissions tp
         WHERE tp.task_id = ANY($1::int[]) AND tp.can_view = true
           AND NOT EXISTS (SELECT 1 FROM group_tasks gx WHERE gx.task_id = tp.task_id)
-     ) voters
-     GROUP BY task_id`,
+     ) voters`,
     [baseTaskIds]
   );
 
-  const memberCountByTaskId = new Map();
+  // Stimmberechtigte je Basis-Task (wie in der Detailansicht, api/task-votes.js).
+  const votersByTaskId = new Map();
   for (const row of memberCountsRes.rows || []) {
-    memberCountByTaskId.set(Number(row.task_id), Number(row.member_count || 0));
+    const tid = Number(row.task_id);
+    if (!votersByTaskId.has(tid)) votersByTaskId.set(tid, new Set());
+    votersByTaskId.get(tid).add(String(row.user_id));
   }
 
   // Per Link beigetretene Gaeste stimmen mit ab: sie zaehlen wie Mitglieder
@@ -749,17 +751,20 @@ async function enrichTaskVoteStats(pool, tasks, userId = null) {
     }
   }
 
+  // Einzelne Stimmen statt fertiger Summen: so laesst sich "Offen" exakt wie
+  // in der Detailansicht berechnen (Stimmberechtigte OHNE Stimme), statt
+  // "Mitglieder minus Stimmen" – das wich ab, sobald z. B. jemand abgestimmt
+  // hatte, der nicht (mehr) stimmberechtigt ist.
   const voteStatsRes = await pool.query(
-    `SELECT task_id,
-            occurrence_date,
-            COUNT(*) FILTER (WHERE status = 'yes')::int AS yes_count,
-            COUNT(*) FILTER (WHERE status = 'no')::int AS no_count
-     FROM task_votes
-     WHERE task_id = ANY($1::int[])
+    `SELECT v.task_id, v.occurrence_date, v.status, v.user_id,
+            ${guestsReady ? 'v.guest_id' : 'NULL::int AS guest_id'}
+     FROM task_votes v
+     WHERE v.task_id = ANY($1::int[])
+       AND v.status IN ('yes', 'no')
        ${guestsReady
-    ? `AND (user_id IS NOT NULL OR guest_id IN (SELECT id FROM (${ACTIVE_GUESTS_SQL}) ag))`
-    : 'AND user_id IS NOT NULL'}
-     GROUP BY task_id, occurrence_date`,
+    ? `AND ((v.user_id IS NOT NULL AND EXISTS (SELECT 1 FROM users u WHERE u.id = v.user_id))
+            OR v.guest_id IN (SELECT id FROM (${ACTIVE_GUESTS_SQL}) ag))`
+    : 'AND v.user_id IS NOT NULL AND EXISTS (SELECT 1 FROM users u WHERE u.id = v.user_id)'}`,
     [baseTaskIds]
   );
 
@@ -785,10 +790,12 @@ async function enrichTaskVoteStats(pool, tasks, userId = null) {
   const voteByKey = new Map();
   for (const row of voteStatsRes.rows || []) {
     const key = getVoteKey(Number(row.task_id), row.occurrence_date ? toIsoDateStr(row.occurrence_date) : null);
-    voteByKey.set(key, {
-      yes: Number(row.yes_count || 0),
-      no: Number(row.no_count || 0),
-    });
+    if (!voteByKey.has(key)) voteByKey.set(key, { yes: 0, no: 0, guestVotes: 0, users: new Set() });
+    const stat = voteByKey.get(key);
+    if (row.status === 'yes') stat.yes += 1;
+    else stat.no += 1;
+    if (row.user_id != null) stat.users.add(String(row.user_id));
+    else stat.guestVotes += 1;
   }
 
   return tasks.map((task) => {
@@ -804,10 +811,13 @@ async function enrichTaskVoteStats(pool, tasks, userId = null) {
 
     const ctx = contextByTaskId.get(String(task.id)) || getTaskVoteContext(task);
     const key = getVoteKey(ctx.baseTaskId, ctx.occurrenceDate);
-    const stat = voteByKey.get(key) || { yes: 0, no: 0 };
-    const memberCount = Number(memberCountByTaskId.get(ctx.baseTaskId) || 0)
-      + Number(guestCountByKey.get(key) || 0);
-    const unanswered = Math.max(0, memberCount - stat.yes - stat.no);
+    const stat = voteByKey.get(key) || { yes: 0, no: 0, guestVotes: 0, users: new Set() };
+    const voters = votersByTaskId.get(ctx.baseTaskId) || new Set();
+    const guestCount = Number(guestCountByKey.get(key) || 0);
+    let unansweredMembers = 0;
+    voters.forEach((uid) => { if (!stat.users.has(uid)) unansweredMembers += 1; });
+    const unanswered = unansweredMembers + Math.max(0, guestCount - stat.guestVotes);
+    const memberCount = voters.size + guestCount;
 
     return {
       ...task,

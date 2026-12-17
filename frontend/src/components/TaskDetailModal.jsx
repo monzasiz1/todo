@@ -879,6 +879,14 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
       const fresh = normalizeTaskVotes(res);
       taskVoteCache.set(String(task.id), fresh);
       setTaskVotes(fresh);
+      // Uebersicht (Dashboard/Kalender) sofort mit denselben Zahlen versorgen.
+      useTaskStore.getState().patchTaskLocal?.(task.id, {
+        vote_yes_count: fresh.yes_count,
+        vote_no_count: fresh.no_count,
+        vote_my_status: fresh.my_vote || null,
+        ...(fresh.unanswered_count != null ? { vote_unanswered_count: fresh.unanswered_count } : {}),
+        ...(fresh.member_count != null ? { vote_member_count: fresh.member_count } : {}),
+      });
     } catch {
       setTaskVotes(seedTaskVotes(task));
       addToast('Abstimmung konnte nicht gespeichert werden');

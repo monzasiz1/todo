@@ -63,6 +63,35 @@ async function onUserJoinedGroup(userId, groupId) {
     .catch((e) => console.error('[groups] group_joined broadcast failed:', e?.message));
 }
 
+// Gegenstueck nach Entfernen/Verlassen/Aufloesen: Server-Cache des Nutzers
+// leeren und sein Geraet sofort anstossen. Der Client wirft dann alle
+// Eintraege dieser Gruppe aus Liste + Kalender-Cache, bevor er neu laedt –
+// so sind Termine der Gruppe sofort weg und nicht erst nach dem Nachladen.
+async function onUserLeftGroup(userId, groupId) {
+  try {
+    await invalidateCacheOnEvent(String(userId), 'group_change', { groupId: String(groupId) });
+  } catch { /* ignore */ }
+  const payload = { change: 'group_left', group_id: String(groupId) };
+  await Promise.all([
+    rtBroadcast(`rt-tasks-${userId}`, 'task_changed', payload),
+    rtBroadcast(`rt-groups-${userId}`, 'groups_changed', { ...payload, membership: true }),
+  ]).catch((e) => console.error('[groups] group_left broadcast failed:', e?.message));
+}
+
+// Verbleibende Mitglieder anstossen (Abstimmungszahlen, Teilnehmer aendern sich).
+async function pingGroupMembers(pool, groupId) {
+  try {
+    const r = await pool.query('SELECT user_id FROM group_members WHERE group_id = $1', [groupId]);
+    await Promise.all(r.rows.map(async (row) => {
+      try { await invalidateCacheOnEvent(String(row.user_id), 'group_change', { groupId: String(groupId) }); } catch { /* ignore */ }
+      await rtBroadcast(`rt-tasks-${row.user_id}`, 'task_changed', { change: 'group_members', group_id: String(groupId) })
+        .catch(() => null);
+    }));
+  } catch (e) {
+    console.warn('[groups] pingGroupMembers failed:', e?.message);
+  }
+}
+
 // Server-side spiegel der Plan-Limits (muss mit frontend/src/lib/plans.js sync sein)
 const PLAN_LIMITS = {
   free: { groups: 1, groupMembers: 3 },
@@ -1072,7 +1101,10 @@ module.exports = async function handler(req, res) {
       if (!membership || membership.role !== 'owner') {
         return res.status(403).json({ error: 'Nur der Ersteller kann die Gruppe löschen' });
       }
+      // Mitglieder vorher merken: alle Geraete entfernen die Gruppeneintraege sofort.
+      const formerMembers = await pool.query('SELECT user_id FROM group_members WHERE group_id = $1', [groupId]);
       await pool.query('DELETE FROM groups WHERE id = $1', [groupId]);
+      await Promise.all(formerMembers.rows.map((row) => onUserLeftGroup(row.user_id, groupId)));
       return res.json({ success: true });
     } catch (err) {
       console.error('Delete group error:', err);
@@ -1706,7 +1738,11 @@ module.exports = async function handler(req, res) {
       }
       // Owner leaving = delete group
       if (target.rows[0].role === 'owner' && isSelf) {
+        // Mitglieder VOR dem Loeschen merken, damit alle Geraete die
+        // Gruppeneintraege sofort entfernen.
+        const formerMembers = await pool.query('SELECT user_id FROM group_members WHERE group_id = $1', [groupId]);
         await pool.query('DELETE FROM groups WHERE id = $1', [groupId]);
+        await Promise.all(formerMembers.rows.map((row) => onUserLeftGroup(row.user_id, groupId)));
         return res.json({ success: true, dissolved: true });
       }
       // Members can only remove themselves
@@ -1754,6 +1790,50 @@ module.exports = async function handler(req, res) {
           [targetUserId, groupId]
         );
 
+        // 3b) Einzelfreigaben auf Gruppeneintraege entfernen – sonst bliebe
+        //     ein Termin ueber task_permissions weiter sichtbar.
+        await client.query(
+          `DELETE FROM task_permissions
+            WHERE user_id = $1
+              AND task_id IN (SELECT task_id FROM group_tasks WHERE group_id = $2)`,
+          [targetUserId, groupId]
+        );
+
+        // 3c) Zusagen zu Chat-Terminen der Gruppe entfernen.
+        await client.query(
+          'DELETE FROM group_event_rsvps WHERE group_id = $1 AND user_id = $2',
+          [groupId, targetUserId]
+        );
+
+        // 3d) Selbst angelegte Gruppeneintraege gehoeren der Gruppe: an den
+        //     Owner uebergeben. Sonst sieht (und bearbeitet) der Entfernte sie
+        //     als "eigene" Eintraege weiter. Persoenliche Kategorie und
+        //     Erinnerung des Entfernten gehen dabei nicht mit.
+        const ownerRes = await client.query(
+          `SELECT user_id FROM group_members WHERE group_id = $1 AND role = 'owner' LIMIT 1`,
+          [groupId]
+        );
+        const groupOwnerId = ownerRes.rows[0]?.user_id;
+        if (groupOwnerId != null && String(groupOwnerId) !== String(targetUserId)) {
+          // Savepoint: faellt das (z. B. aeltere DB ohne eine Spalte) aus,
+          // laeuft das Entfernen trotzdem durch.
+          await client.query('SAVEPOINT transfer_group_tasks');
+          try {
+            await client.query(
+              `UPDATE tasks
+                  SET user_id = $1, category_id = NULL, reminder_at = NULL
+                WHERE user_id = $2
+                  AND (id IN (SELECT task_id FROM group_tasks WHERE group_id = $3)
+                    OR recurrence_parent_id IN (SELECT task_id FROM group_tasks WHERE group_id = $3))`,
+              [groupOwnerId, targetUserId, groupId]
+            );
+            await client.query('RELEASE SAVEPOINT transfer_group_tasks');
+          } catch (transferErr) {
+            console.warn('[groups] transfer group tasks failed:', transferErr.message);
+            await client.query('ROLLBACK TO SAVEPOINT transfer_group_tasks');
+          }
+        }
+
         // 4) Eigentliche Mitgliedschaft entfernen. group_members trägt die
         //    Rolle + custom_role_id; beide verschwinden mit dieser Zeile.
         await client.query(
@@ -1768,6 +1848,13 @@ module.exports = async function handler(req, res) {
       } finally {
         client.release();
       }
+
+      // Geraete sofort aktualisieren: der Entfernte verliert alle
+      // Gruppeneintraege, die anderen sehen die neuen Zahlen.
+      await Promise.all([
+        onUserLeftGroup(targetUserId, groupId),
+        pingGroupMembers(pool, groupId),
+      ]);
 
       // Push-Notification an Entfernten (nur wenn nicht selbst verlassen)
       if (!isSelf) {

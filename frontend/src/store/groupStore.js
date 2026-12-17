@@ -53,6 +53,14 @@ function writeGroupCache(state) {
 const cached = readGroupCache();
 let groupsFetchPromise = null;
 
+// Termine/Aufgaben einer Gruppe sofort aus dem Task-Store werfen (dynamischer
+// Import: taskStore importiert groupStore, sonst Zirkelbezug beim Laden).
+function purgeGroupTasksLocally(groupId) {
+  import('./taskStore')
+    .then(({ useTaskStore }) => useTaskStore.getState().purgeGroupTasks?.(groupId))
+    .catch(() => {});
+}
+
 export const useGroupStore = create((set, get) => ({
   groups: cached?.groups || [],
   currentGroup: cached?.currentGroup || null,
@@ -171,6 +179,7 @@ export const useGroupStore = create((set, get) => ({
 
   deleteGroup: async (id) => {
     await api.deleteGroup(id);
+    purgeGroupTasksLocally(id);
     set((s) => ({
       groups: s.groups.filter(g => g.id !== id),
       currentGroup: null,
@@ -270,6 +279,7 @@ export const useGroupStore = create((set, get) => ({
   removeMember: async (groupId, userId) => {
     const data = await api.removeGroupMember(groupId, userId);
     if (data.dissolved) {
+      purgeGroupTasksLocally(groupId);
       set((s) => ({
         groups: s.groups.filter(g => g.id !== groupId),
         currentGroup: null,
