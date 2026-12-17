@@ -1,135 +1,232 @@
 ﻿const MISTRAL_API_URL = 'https://api.mistral.ai/v1/chat/completions';
+const { buildDateContext, addDays } = require('./aiTime');
+
+const DEFAULT_TASK_CATEGORIES = ['Arbeit', 'Persönlich', 'Gesundheit', 'Finanzen', 'Einkaufen', 'Haushalt', 'Bildung', 'Soziales'];
+const VALID_PRIORITIES = new Set(['low', 'medium', 'high', 'urgent']);
+const VALID_RECURRENCE = new Set(['daily', 'weekly', 'biweekly', 'monthly', 'yearly', 'weekdays']);
+
+function cleanDate(v) {
+  const s = String(v || '').trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  const d = new Date(`${s}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s ? null : s;
+}
+
+function cleanTime(v) {
+  const m = String(v || '').trim().match(/^(\d{1,2})(?:[:.](\d{2}))?(?::\d{2})?\s*(?:uhr|h)?$/i);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2] || 0);
+  if (h > 23 || min > 59) return null;
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
+function cleanText(v, max) {
+  if (v == null) return null;
+  const s = String(v).trim();
+  if (!s || /^(null|none|keine?|-)$/i.test(s)) return null;
+  return s.slice(0, max);
+}
+
+// Plausibilitaets-Checks nach der KI: kaputte Formate verwerfen statt
+// falsche Termine anzulegen.
+function sanitizeParsedTask(parsed, input, ctx) {
+  const out = {
+    type: parsed.type === 'event' ? 'event' : 'task',
+    title: cleanText(parsed.title, 120) || String(input).trim().slice(0, 120),
+    description: cleanText(parsed.description, 2000),
+    location: cleanText(parsed.location, 200),
+    date: cleanDate(parsed.date),
+    date_end: cleanDate(parsed.date_end),
+    time: cleanTime(parsed.time),
+    time_end: cleanTime(parsed.time_end),
+    category: cleanText(parsed.category, 60) || 'Persönlich',
+    priority: VALID_PRIORITIES.has(parsed.priority) ? parsed.priority : 'medium',
+    hasReminder: parsed.hasReminder === true || parsed.hasReminder === 'true',
+    reminder_at: null,
+    recurrence_rule: VALID_RECURRENCE.has(parsed.recurrence_rule) ? parsed.recurrence_rule : null,
+    recurrence_interval: Math.min(Math.max(parseInt(parsed.recurrence_interval, 10) || 1, 1), 52),
+    recurrence_end: cleanDate(parsed.recurrence_end),
+    share_with: Array.isArray(parsed.share_with)
+      ? parsed.share_with.map((n) => cleanText(n, 60)).filter(Boolean).slice(0, 20)
+      : null,
+    group_name: cleanText(parsed.group_name, 120),
+    all_day: parsed.all_day === true,
+    confidence: Math.min(Math.max(Number(parsed.confidence) || 0.8, 0), 1),
+  };
+  if (out.share_with && out.share_with.length === 0) out.share_with = null;
+
+  // Explizites Datum ohne Jahr, das die KI in die Vergangenheit gelegt hat
+  // (z.B. "am 3.1." im Dezember) -> naechstes Jahr.
+  const mentionsPast = /gestern|vorgestern|letzte[nmrs]?\b|vergangen|war\b/i.test(input);
+  const hasYear = /\b(19|20)\d{2}\b/.test(input);
+  if (out.date && !mentionsPast && !hasYear && out.date < ctx.addDays(ctx.today, -1)) {
+    const shift = (d) => (d ? `${Number(d.slice(0, 4)) + 1}${d.slice(4)}` : d);
+    while (out.date < ctx.addDays(ctx.today, -1)) {
+      out.date = shift(out.date);
+      out.date_end = shift(out.date_end);
+    }
+  }
+
+  if (out.date_end && (!out.date || out.date_end <= out.date)) out.date_end = null;
+  if (out.recurrence_end && out.date && out.recurrence_end < out.date) out.recurrence_end = null;
+  if (!out.recurrence_rule) { out.recurrence_end = null; out.recurrence_interval = 1; }
+
+  if (out.all_day) {
+    out.time = null;
+    out.time_end = null;
+  } else if (!out.time) {
+    out.time_end = null;
+  } else if (out.time_end && out.time_end <= out.time && !out.date_end) {
+    // Endzeit vor Startzeit am selben Tag ergibt keinen Sinn.
+    out.time_end = null;
+  }
+
+  if (out.hasReminder || parsed.reminder_at) {
+    const m = String(parsed.reminder_at || '').match(/^(\d{4}-\d{2}-\d{2})[T ](\d{1,2}[:.]\d{2})/);
+    const rDate = m ? cleanDate(m[1]) : null;
+    const rTime = m ? cleanTime(m[2]) : null;
+    if (rDate && rTime) {
+      out.hasReminder = true;
+      out.reminder_at = `${rDate}T${rTime}:00`;
+    } else if (out.hasReminder && out.date) {
+      out.reminder_at = `${out.date}T${out.time || '09:00'}:00`;
+    }
+  }
+
+  // Titel nie leer und ohne Satzzeichen am Ende.
+  out.title = out.title.replace(/[\s,.;:!-]+$/, '') || out.title;
+  out.title = out.title.charAt(0).toUpperCase() + out.title.slice(1);
+  return out;
+}
 
 async function parseTaskWithAI(input, options = {}) {
   const key = process.env.MISTRAL_API_KEY;
   if (!key) throw new Error('MISTRAL_API_KEY nicht konfiguriert');
 
-  const { groupNames = [], groupContext = null } = options;
+  const {
+    groupNames = [],
+    groupContext = null,
+    categoryNames = [],
+    knownLocations = [],
+    tz,
+  } = options;
 
-  const now = new Date();
-  const days = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
-  const currentDate = now.toISOString().split('T')[0];
-  const currentDay = days[now.getDay()];
-  const tomorrow = new Date(now.getTime() + 86400000).toISOString().split('T')[0];
-  const dayAfter = new Date(now.getTime() + 172800000).toISOString().split('T')[0];
+  const dc = buildDateContext(tz, 21);
+  const today = dc.now.date;
+  const userCategories = (categoryNames || []).filter(Boolean).slice(0, 40);
+  const categoryList = userCategories.length > 0 ? userCategories : DEFAULT_TASK_CATEGORIES;
+  const locations = (knownLocations || []).filter(Boolean).slice(0, 20);
+  const year = today.slice(0, 4);
 
-  // Compute next occurrence of each weekday
-  const nextWeekdays = {};
-  for (let i = 1; i <= 7; i++) {
-    const d = new Date(now.getTime() + i * 86400000);
-    nextWeekdays[days[d.getDay()]] = d.toISOString().split('T')[0];
-  }
+  const systemPrompt = `Du bist der Eingabe-Parser der App BeeQu. Der Nutzer tippt einen Satz (meist Deutsch, umgangssprachlich, oft mit Tippfehlern, manchmal Englisch). Du machst daraus GENAU EINE Aufgabe oder EINEN Termin als JSON.
 
-  const systemPrompt = `Du bist ein intelligenter Task-Parser. Analysiere die Eingabe und extrahiere strukturierte Daten.
-
-Aktuelles Datum: ${currentDate} (${currentDay})
-Aktuelles Jahr: ${now.getFullYear()}
-
-Nächste Wochentage ab heute:
-${Object.entries(nextWeekdays).map(([day, date]) => `- ${day} → ${date}`).join('\n')}
+═══ ZEIT-KONTEXT (verbindlich, nicht selbst rechnen) ═══
+Jetzt: ${dc.pretty}, ${dc.now.time} Uhr (Zeitzone ${dc.now.tz})
+Kalender ab heute:
+${dc.table}
+Diese Woche (Mo–So): ${dc.thisWeek[0]} bis ${dc.thisWeek[1]}
+Nächste Woche: ${dc.nextWeek[0]} bis ${dc.nextWeek[1]}
+Übernächste Woche: ${dc.weekAfterNext[0]} bis ${dc.weekAfterNext[1]}
 ${groupContext ? `
-Gruppenkontext: Diese Aufgabe kommt aus einer Gruppe namens "${groupContext.groupName}" mit ${groupContext.memberCount || '?'} Mitgliedern. Berücksichtige das beim Erstellen (z.B. passender Ort, Dauer, Kategorie).` : ''}
-Regeln:
-- WICHTIG: Unterscheide ob es sich um einen TERMIN (type: "event") oder eine AUFGABE (type: "task") handelt:
-  - TERMIN (event): Feste Zeitpunkte wie Arzttermin, Meeting, Probe, Geburtstag, Konzert, Vorlesung, Kirmes, Feiertag, Urlaub. Termine haben typischerweise ein festes Datum/Uhrzeit und können NICHT abgehakt werden.
-  - AUFGABE (task): Dinge die erledigt werden müssen wie Einkaufen, Rechnung bezahlen, Wäsche waschen, E-Mail schreiben, Hausaufgaben. Aufgaben können als erledigt markiert werden.
-  - Im Zweifel: Wenn eine Uhrzeit/Zeitraum UND ein Ort oder Treffpunkt erkennbar ist → event. Wenn eine Tätigkeit beschrieben wird die abgearbeitet werden soll → task.
-- Erkenne den Aufgabentitel (kurz und prägnant, was getan werden soll)
-- Erkenne Beschreibung/Details: Wenn der Nutzer zusätzliche Infos gibt (z.B. "Peter kommt nicht zur Probe", "Milch, Eier, Butter kaufen"), extrahiere diese als description
-- Bei Einkaufslisten oder Aufzählungen: Formatiere die Items als "• Item1\\n• Item2\\n• Item3" in der description
-- Erkenne Datumsangaben: heute, morgen, übermorgen, Wochentage (nächsten Montag etc.), konkrete Daten
-- Erkenne DATUMSBEREICHE: "vom 20. bis 24. April", "20.-24.04", "Montag bis Freitag" → setze date als Startdatum und date_end als Enddatum
-- Erkenne Uhrzeiten (18 Uhr, 14:30, nachmittags etc.)
-- Erkenne ZEITBEREICHE: "von 14 bis 16 Uhr", "9-12 Uhr", "14:00-15:30" → setze time als Startzeit und time_end als Endzeit
-- Wähle eine passende Kategorie aus: Arbeit, Persönlich, Gesundheit, Finanzen, Einkaufen, Haushalt, Bildung, Soziales
-- Bestimme die Priorität: low, medium, high, urgent
-- Erkenne ob der Termin GANZTÄGIG ist:
-  - "ganztägig", "den ganzen Tag", "ohne Uhrzeit", "all day", "Urlaub" (ohne Uhrzeit), Feiertage, mehrtägige Events ohne Uhrzeit → all_day: true, time: null, time_end: null
-  - Wenn eine Uhrzeit angegeben ist → all_day: false
-  - Wenn kein explizites Datum aber ganztägig → all_day: true
-- Erkenne ob eine Erinnerung gewünscht ist ("erinnere mich", "reminder", "erinnern", "Erinnerung", "nicht vergessen", "denk dran" etc.)
-- ERINNERUNGEN: Wenn der Nutzer eine Erinnerung wünscht, berechne "reminder_at" als vollständigen ISO-8601-Zeitstempel:
-  - "heute Reinigung erinnern um 18:58" → hasReminder: true, reminder_at: "${currentDate}T18:58:00"
-  - "morgen um 9 Uhr erinnern Arzt" → hasReminder: true, reminder_at: "${tomorrow}T09:00:00"
-  - "erinnere mich Freitag 14:30" → hasReminder: true, reminder_at: "<Freitag-Datum>T14:30:00"
-  - Wenn eine Uhrzeit im Text steht aber keine separate Erinnerungs-Zeit: Nutze die Task-Uhrzeit als Erinnerungszeit
-  - Wenn "erinnern" + Datum + Uhrzeit: Berechne reminder_at aus dem erkannten Datum+Uhrzeit
-  - Wenn "erinnern" ohne Uhrzeit aber mit Datum: Setze reminder_at auf Datum mit 09:00 Uhr
-  - Wenn "erinnern" ohne Datum und Uhrzeit: Setze reminder_at auf heute 1 Stunde vor jetzt, oder 30 Min vor Taskzeit
-  - WICHTIG: reminder_at muss IMMER im Format "YYYY-MM-DDTHH:MM:00" sein wenn hasReminder true ist
-  - WICHTIG: Wörter wie "erinnern", "erinnere", "Erinnerung", "nicht vergessen" bedeuten IMMER hasReminder: true
-- Wenn ein Wochentag genannt wird, verwende das nächste passende Datum aus der Liste oben
-- WICHTIG: Wenn ein Datum erkennbar ist, gib es IMMER im Format YYYY-MM-DD zurück, niemals null
-- WICHTIG: Trenne Titel und Beschreibung intelligent. Der Titel soll kurz sein (z.B. "Einkaufen"), Details kommen in description
-- WIEDERKEHRENDE AUFGABEN erkennen:
-  - "täglich", "jeden Tag" → recurrence_rule: "daily"
-  - "wöchentlich", "jede Woche", "jeden Montag", "jeden Dienstag" etc. → recurrence_rule: "weekly" (und setze date auf den nächsten passenden Wochentag)
-  - "alle 2 Wochen", "zweiwöchentlich" → recurrence_rule: "biweekly"
-  - "monatlich", "jeden Monat", "jeden 1." → recurrence_rule: "monthly"
-  - "jährlich", "jedes Jahr" → recurrence_rule: "yearly"
-  - "werktags", "unter der Woche", "Montag bis Freitag" → recurrence_rule: "weekdays"
-  - "alle X Tage/Wochen/Monate" → recurrence_rule: passendes + recurrence_interval: X
-  - Wenn ein Enddatum für die Wiederholung erkannt wird ("bis Ende Juni", "bis Ende Mai", "bis 31.12.") → recurrence_end: YYYY-MM-DD
-  - "Ende <Monat>" = letzter Kalendertag dieses Monats im aktuellen Jahr (oder nächstes Jahr, falls Monat schon vorbei)
-  - Wenn KEINE Wiederholung erkannt wird → recurrence_rule: null
-- Antworte NUR mit validem JSON, kein anderer Text
+Gruppenkontext: Der Eintrag entsteht in der Gruppe "${groupContext.groupName}" mit ${groupContext.memberCount || '?'} Mitgliedern. Berücksichtige das (Ort, Dauer, Kategorie).` : ''}
 
-Berechne Wochentage korrekt:
-- Heute ist ${currentDay}, ${currentDate}
-- "morgen" → ${tomorrow}
-- "übermorgen" → ${dayAfter}
+═══ 1. AUFGABE ODER TERMIN ═══
+- "event" (Termin): fester Zeitpunkt, an dem man irgendwo ist oder etwas stattfindet – Arzt, Friseur, Meeting, Call, Probe, Training, Party, Geburtstag, Konzert, Urlaub, Reise, Flug, Feier, Essen gehen, Treffen mit jemandem, Kurs, Vorlesung, Prüfung, Elternabend.
+- "task" (Aufgabe): etwas, das man erledigen und abhaken muss – kaufen, bezahlen, überweisen, anrufen, schreiben, putzen, aufräumen, waschen, abholen, bringen, kündigen, beantragen, erledigen, vorbereiten, lernen, reparieren.
+- Im Zweifel: Uhrzeit + Ort/Person → event. Tätigkeit ohne festen Ort → task. "erinnere mich ..." → task.
 
-- Erkenne ob der Nutzer die Aufgabe mit jemandem TEILEN möchte: "mit Max teilen", "für Anna", "zeig das Lisa", "teile mit Max und Anna"
-- Wenn Teilen erkannt wird: Extrahiere die Namen in "share_with" als Array
-- Erkenne auch: "nicht teilen", "nur für mich", "privat" → share_with: null
-- Der Titel soll NICHT den Teilen-Wunsch enthalten (z.B. "Einkaufen mit Max teilen" → title: "Einkaufen", share_with: ["Max"])
-${groupNames.length > 0 ? `
-- GRUPPEN-ERKENNUNG: Der User ist Mitglied folgender Gruppen: ${groupNames.join(', ')}
-- Wenn der Text einen Gruppennamen enthält (fuzzy match, z.B. "family" → "Family", "arbeit" → "Arbeit Team"), setze "group_name" auf den erkannten Gruppennamen
-- Beispiele: "mit Family morgen schwimmen gehen" → title: "Schwimmen gehen", group_name: "Family", date: morgen
-- "Team Meeting Freitag 10 Uhr" (Gruppe "Team" existiert) → title: "Meeting", group_name: "Team", date: Freitag, time: "10:00"
-- Der Gruppenname soll NICHT im Titel erscheinen
-- Wenn keine Gruppe erkannt wird: group_name: null
-` : ''}
+═══ 2. DATUM ═══
+- Nimm Daten IMMER aus der Kalender-Tabelle oben.
+- "heute", "morgen", "übermorgen" laut Tabelle. "heute Abend"/"heute Nacht" = heute.
+- Wochentag allein ("Freitag", "am Freitag", "nächsten Freitag", "kommenden Freitag") = der NÄCHSTE Freitag NACH heute laut Tabelle (nie heute selbst, außer "heute").
+- "diesen Freitag" = Freitag dieser Woche; liegt er schon zurück → nächster Freitag.
+- "Freitag nächste Woche", "nächste Woche Freitag" = Freitag im Bereich "Nächste Woche". "übernächsten Freitag" = Freitag im Bereich "Übernächste Woche".
+- "nächste Woche" ohne Tag: Aufgabe → Montag nächste Woche; mehrtägiges Event (Urlaub etc.) → Montag bis Freitag nächste Woche.
+- "Wochenende"/"am Wochenende" = kommender Samstag (bei Events mit Dauer Sa–So).
+- "in 3 Tagen" = heute + 3. "in einer Woche"/"in 2 Wochen" = heute + 7/14 Tage. "in einem Monat" = gleicher Tag nächsten Monat.
+- "Monatsende"/"Ende des Monats" = letzter Tag des aktuellen Monats. "Anfang nächsten Monats" = der 1. des nächsten Monats.
+- Konkrete Daten: "5.3.", "05.03.", "5. März", "am 5." (= 5. des aktuellen Monats, falls schon vorbei: nächster Monat). Ohne Jahresangabe: ${year}, liegt das Datum dann in der Vergangenheit → nächstes Jahr.
+- Feste Tage: Heiligabend 24.12., 1. Weihnachtstag 25.12., Silvester 31.12., Neujahr 01.01., Valentinstag 14.02.
+- DATUMSBEREICH: "vom 20. bis 24. April", "20.–24.4.", "Montag bis Mittwoch" → date = Start, date_end = Ende.
+- Kein Datum erkennbar → date: null (nicht raten). Ausnahme: Uhrzeit ohne Datum → heute; liegt die Uhrzeit heute schon mehr als 1 Stunde zurück → morgen.
 
-Beispiele:
-- "Urlaub nächste Woche" → title: "Urlaub", date: Montag-nächste-Woche, date_end: Freitag-nächste-Woche, all_day: true
-- "Feiertag morgen" → title: "Feiertag", date: morgen, all_day: true
-- "Termin ganztägig Montag" → title: "Termin", date: Montag, all_day: true
-- "Peter kommt nicht zur Probe am Mittwoch 18 Uhr" → title: "Probe", description: "Peter kommt nicht zur Probe", date: Mittwoch-Datum, time: "18:00"
-- "Einkaufen Milch Eier Butter Brot morgen" → title: "Einkaufen", description: "• Milch\\n• Eier\\n• Butter\\n• Brot", date: morgen, category: "Einkaufen"
-- "Kirmes vom 20. bis 24. April" → title: "Kirmes", date: "2026-04-20", date_end: "2026-04-24"
-- "Meeting morgen von 14 bis 16 Uhr" → title: "Meeting", date: morgen, time: "14:00", time_end: "16:00"
-- "Arzttermin Dienstag 10-11:30 Uhr Zahnarzt Dr. Mueller" → title: "Arzttermin", description: "Zahnarzt Dr. Mueller", date: Dienstag, time: "10:00", time_end: "11:30"
-- "Einkaufen mit Melanie teilen" → title: "Einkaufen", share_with: ["Melanie"], category: "Einkaufen"
-- "Projekt für Max und Anna sichtbar machen morgen" → title: "Projekt", share_with: ["Max", "Anna"], date: morgen
-- "mit Melanie teilen Geburtstagsparty am Samstag" → title: "Geburtstagsparty", share_with: ["Melanie"], date: Samstag-Datum
-- "jeden Montag Joggen 7 Uhr" → title: "Joggen", date: nächsten-Montag, time: "07:00", recurrence_rule: "weekly"
-- "täglich Medikamente nehmen" → title: "Medikamente nehmen", date: heute, recurrence_rule: "daily"
-- "alle 2 Wochen Putzen" → title: "Putzen", date: heute, recurrence_rule: "biweekly"
-- "monatlich Miete überweisen am 1." → title: "Miete überweisen", recurrence_rule: "monthly"
-- "werktags Standup 9 Uhr" → title: "Standup", date: nächster-Werktag, time: "09:00", recurrence_rule: "weekdays"
-- "jeden Mittwoch bis Ende Mai ist mittwochs Probe von 19:00 bis 21:00 Uhr" → title: "Probe", date: nächster-Mittwoch, time: "19:00", time_end: "21:00", recurrence_rule: "weekly", recurrence_end: "YYYY-05-31"
+═══ 3. UHRZEIT ═══
+- Format immer HH:MM (24 h). "18 Uhr" → 18:00, "14.30" → 14:30, "9" → 09:00.
+- "halb 3" = 2:30 → am Tag 14:30. "viertel nach 8" = 08:15, "viertel vor 9" = 08:45, "dreiviertel 9" = 08:45.
+- Ohne am/pm-Angabe: Stunden 1–6 bei Terminen → Nachmittag (13–18 Uhr), außer "früh", "morgens", "nachts". 7–11 → Vormittag, außer "abends". "8 Uhr abends" → 20:00.
+- Tageszeit ohne Zahl: "morgens"/"früh" 08:00, "vormittags" 10:00, "mittags" 12:00, "nachmittags" 15:00, "abends" 19:00, "nachts" 22:00. ACHTUNG: "Morgen" (Tag) ≠ "morgens" (Tageszeit); "morgen früh" = morgen 08:00.
+- ZEITRAUM: "von 14 bis 16 Uhr", "14–16 Uhr", "9-12" → time + time_end. "bis 18 Uhr" → time_end.
+- DAUER: "2 Stunden", "1,5 h", "für 30 Minuten", "eine Stunde lang" → time_end = time + Dauer.
+- Ganztägig (all_day: true, time/time_end null): "ganztägig", "den ganzen Tag", Urlaub/Feiertag/Geburtstag ohne Uhrzeit, mehrtägige Events ohne Uhrzeit. Mit Uhrzeit → all_day: false.
 
-JSON Format:
+═══ 4. TITEL, BESCHREIBUNG, ORT ═══
+- title: kurz und klar (2–6 Wörter), groß geschrieben, in der Sprache des Nutzers. OHNE Datum, Uhrzeit, Ort, Gruppenname, Teilen-Wunsch, "erinnere mich", Prioritätswörter.
+  "erinnere mich morgen Mama anrufen" → "Mama anrufen". "Zahnarzt morgen 10 Uhr bei Dr. Weber" → "Zahnarzt".
+- description: zusätzliche Infos, die nicht in andere Felder passen (Notizen, Namen, Gründe, Telefonnummern, Links). Aufzählungen/Einkaufslisten als "• Milch\\n• Eier\\n• Brot". Sonst null.
+- location: Ort/Adresse/Treffpunkt, wenn genannt – erkennbar an "in", "im", "bei", "beim", "am"/"an der" + Ort, "auf dem", "@", Adressen mit Straße/PLZ, Lokalnamen, Städte. Bei Online-Terminen: "Zoom", "Teams", "Google Meet", "online".
+  Nicht als Ort: Wochentage/Datum ("am Montag"), Personen ohne Ort ("mit Lisa"), Firmen-/Arztnamen nur dann, wenn sie als Ort gemeint sind ("bei Dr. Weber" → location "Praxis Dr. Weber").
+  ${locations.length > 0 ? `Bekannte Orte des Nutzers – passt einer, schreibe ihn GENAU so: ${locations.join(' | ')}` : ''}
+  Kein Ort → null.
+
+═══ 5. KATEGORIE & PRIORITÄT ═══
+- category: wähle die passendste aus dieser Liste (exakte Schreibweise): ${categoryList.join(', ')}.
+  ${userCategories.length > 0 ? 'Das sind die eigenen Kategorien des Nutzers – bevorzuge sie. Passt wirklich keine, nimm die allgemeinste.' : ''}
+- priority: "urgent" bei dringend, sofort, asap, eilig, "!!!", Frist heute; "high" bei wichtig, unbedingt, nicht vergessen, Deadline, Frist, Prüfung; "low" bei irgendwann, wenn Zeit ist, optional, unwichtig; sonst "medium".
+
+═══ 6. ERINNERUNG ═══
+- hasReminder: true bei "erinnere mich", "erinnern", "Erinnerung", "Reminder", "nicht vergessen", "denk dran", "Bescheid geben", "Wecker".
+- reminder_at (Ortszeit, Format "YYYY-MM-DDTHH:MM:00"):
+  • Eigene Erinnerungszeit genannt ("erinnere mich um 17 Uhr") → diese Zeit.
+  • "X Minuten/Stunden vorher" → Startzeit minus X. "einen Tag vorher"/"am Vortag" → Vortag gleiche Uhrzeit (ohne Uhrzeit: Vortag 18:00).
+  • Sonst Termin mit Uhrzeit → 30 Minuten vor Beginn; Aufgabe mit Uhrzeit → genau zur Uhrzeit; nur Datum → an dem Tag 09:00; gar nichts → heute in 1 Stunde (volle 5 Minuten).
+- Kein Erinnerungswunsch → hasReminder: false, reminder_at: null.
+
+═══ 7. WIEDERHOLUNG ═══
+- "täglich"/"jeden Tag" → daily. "jeden Montag"/"wöchentlich"/"jede Woche"/"montags" (als Gewohnheit) → weekly + date = nächster passender Tag. "alle 2 Wochen"/"zweiwöchentlich" → biweekly. "monatlich"/"jeden Monat"/"jeden 1." → monthly. "jährlich"/"jedes Jahr" → yearly. "werktags"/"unter der Woche"/"Mo–Fr" → weekdays.
+- "alle X Tage/Wochen/Monate" → passende Regel + recurrence_interval: X.
+- Geburtstag oder Jahrestag einer Person ("Mamas Geburtstag 12.3.", "Lisa hat am 5. Mai Geburtstag") → event, all_day, recurrence_rule "yearly". NICHT bei Partys/Feiern ("Geburtstagsparty bei Tom Samstag").
+- Ende der Serie: "bis Ende Juni" (= letzter Tag), "bis 31.12.", "3 Monate lang" → recurrence_end.
+- Sonst recurrence_rule: null.
+
+═══ 8. TEILEN & GRUPPE ═══
+- share_with: Namen bei "mit X teilen", "für Anna", "zeig das Lisa", "schick das Max". "privat"/"nur für mich" → null. "mit Lisa essen gehen" ist KEIN Teilen (Lisa gehört in description).
+${groupNames.length > 0 ? `- group_name: Der Nutzer ist in diesen Gruppen: ${groupNames.join(', ')}. Wird eine davon genannt (auch klein geschrieben oder ungefähr), setze group_name auf den exakten Gruppennamen und lass ihn aus dem Titel weg. Sonst null.` : '- group_name: null.'}
+
+═══ BEISPIELE (heute = ${today}) ═══
+- "Zahnarzt morgen 10 Uhr bei Dr. Weber" → {"type":"event","title":"Zahnarzt","date":"${dc.tomorrow}","time":"10:00","location":"Praxis Dr. Weber","category":"Gesundheit"}
+- "erinnere mich morgen früh Mama anrufen" → {"type":"task","title":"Mama anrufen","date":"${dc.tomorrow}","time":"08:00","hasReminder":true,"reminder_at":"${dc.tomorrow}T08:00:00"}
+- "Meeting nächste Woche Dienstag 14-15:30 im Büro, wichtig" → {"type":"event","title":"Meeting","date":"<Dienstag der nächsten Woche>","time":"14:00","time_end":"15:30","location":"Büro","priority":"high"}
+- "halb 4 Kaffee mit Lisa im Café Central" → {"type":"event","title":"Kaffee mit Lisa","date":"${today}","time":"15:30","location":"Café Central"}
+- "Einkaufen Milch Eier Brot" → {"type":"task","title":"Einkaufen","description":"• Milch\\n• Eier\\n• Brot","date":null,"category":"Einkaufen"}
+- "Steuererklärung bis Monatsende dringend" → {"type":"task","title":"Steuererklärung","date":"<letzter Tag des Monats>","priority":"urgent"}
+- "Fußball jeden Dienstag 19 Uhr Sportplatz bis Ende März" → {"type":"event","title":"Fußball","date":"<nächster Dienstag>","time":"19:00","location":"Sportplatz","recurrence_rule":"weekly","recurrence_end":"<letzter Tag im März>"}
+- "Urlaub Mallorca 3.-10. August" → {"type":"event","title":"Urlaub","location":"Mallorca","date":"<3. August>","date_end":"<10. August>","all_day":true}
+- "Call mit Kunde Freitag 11 Uhr 45 Minuten, 15 min vorher erinnern" → {"type":"event","title":"Call mit Kunde","date":"<nächster Freitag>","time":"11:00","time_end":"11:45","hasReminder":true,"reminder_at":"<Freitag>T10:45:00"}
+- "Papas Geburtstag 14. Februar" → {"type":"event","title":"Papas Geburtstag","date":"<nächster 14.02.>","all_day":true,"recurrence_rule":"yearly","category":"Persönlich"}
+- "Müll rausbringen jeden Donnerstag abends" → {"type":"task","title":"Müll rausbringen","date":"<nächster Donnerstag>","time":"19:00","recurrence_rule":"weekly","category":"Haushalt"}
+
+═══ ANTWORT ═══
+NUR valides JSON, kein anderer Text:
 {
   "type": "task|event",
-  "title": "string (kurz, max 5-6 Wörter)",
-  "description": "string oder null (Details, Listen, zusätzliche Infos)",
+  "title": "string",
+  "description": "string oder null",
+  "location": "string oder null",
   "date": "YYYY-MM-DD oder null",
-  "date_end": "YYYY-MM-DD oder null (nur bei mehrtägigen Events)",
+  "date_end": "YYYY-MM-DD oder null",
   "time": "HH:MM oder null",
-  "time_end": "HH:MM oder null (nur bei Zeitbereichen)",
-  "category": "string",
+  "time_end": "HH:MM oder null",
+  "all_day": true/false,
+  "category": "string aus der Liste",
   "priority": "low|medium|high|urgent",
   "hasReminder": true/false,
-  "reminder_at": "YYYY-MM-DDTHH:MM:00 oder null (nur wenn hasReminder true)",
-  "recurrence_rule": "daily|weekly|biweekly|monthly|yearly|weekdays" oder null,
-  "recurrence_interval": 1 (Zahl, Standard 1),
+  "reminder_at": "YYYY-MM-DDTHH:MM:00 oder null",
+  "recurrence_rule": "daily|weekly|biweekly|monthly|yearly|weekdays oder null",
+  "recurrence_interval": 1,
   "recurrence_end": "YYYY-MM-DD oder null",
-  "share_with": ["Name1", "Name2"] oder null,
-  "group_name": "Gruppenname" oder null,
-  "all_day": true/false,
+  "share_with": ["Name"] oder null,
+  "group_name": "string oder null",
   "confidence": 0.0-1.0
 }`;
 
@@ -143,10 +240,10 @@ JSON Format:
       model: 'mistral-small-latest',
       messages: [
         { role: 'system', content: systemPrompt },
-        { role: 'user', content: input },
+        { role: 'user', content: String(input).slice(0, 1000) },
       ],
       temperature: 0.1,
-      max_tokens: 500,
+      max_tokens: 700,
       response_format: { type: 'json_object' },
     }),
   });
@@ -162,53 +259,21 @@ JSON Format:
 
   if (!content) throw new Error('Keine Antwort von Mistral erhalten');
 
+  let parsed = null;
   try {
-    const parsed = JSON.parse(content);
-    const out = {
-      type: parsed.type === 'event' ? 'event' : 'task',
-      title: parsed.title || input,
-      description: parsed.description || null,
-      date: parsed.date || null,
-      date_end: parsed.date_end || null,
-      time: parsed.time || null,
-      time_end: parsed.time_end || null,
-      category: parsed.category || 'Persönlich',
-      priority: parsed.priority || 'medium',
-      hasReminder: parsed.hasReminder || false,
-      reminder_at: parsed.reminder_at || null,
-      recurrence_rule: parsed.recurrence_rule || null,
-      recurrence_interval: parsed.recurrence_interval || 1,
-      recurrence_end: parsed.recurrence_end || null,
-      share_with: parsed.share_with || null,
-      group_name: parsed.group_name || null,
-      all_day: parsed.all_day === true,
-      confidence: parsed.confidence || 0.8,
-    };
-    // If all_day, strip times
-    if (out.all_day) { out.time = null; out.time_end = null; }
-    return out;
+    parsed = JSON.parse(content);
   } catch {
-    return {
-      type: 'task',
-      title: input,
-      description: null,
-      date: null,
-      date_end: null,
-      time: null,
-      time_end: null,
-      category: 'Persönlich',
-      priority: 'medium',
-      hasReminder: false,
-      reminder_at: null,
-      recurrence_rule: null,
-      recurrence_interval: 1,
-      recurrence_end: null,
-      share_with: null,
-      group_name: null,
-      all_day: false,
-      confidence: 0.3,
-    };
+    // Manchmal kommt das JSON in Text verpackt – erstes {...} herausziehen.
+    const m = String(content).match(/\{[\s\S]*\}/);
+    if (m) {
+      try { parsed = JSON.parse(m[0]); } catch { parsed = null; }
+    }
   }
+
+  if (!parsed || typeof parsed !== 'object') {
+    return sanitizeParsedTask({ title: input, confidence: 0.3 }, input, { today, addDays });
+  }
+  return sanitizeParsedTask(parsed, input, { today, addDays });
 }
 
 async function parsePermissionsWithAI(input, friendNames) {
@@ -283,29 +348,22 @@ JSON Format:
   }
 }
 
-async function classifyIntentWithAI(input, taskTitles = []) {
+async function classifyIntentWithAI(input, taskTitles = [], options = {}) {
   const key = process.env.MISTRAL_API_KEY;
   if (!key) throw new Error('MISTRAL_API_KEY nicht konfiguriert');
 
-  const now = new Date();
-  const days = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
-  const currentDate = now.toISOString().split('T')[0];
-  const currentDay = days[now.getDay()];
-  const tomorrow = new Date(now.getTime() + 86400000).toISOString().split('T')[0];
-
-  const nextWeekdays = {};
-  for (let i = 1; i <= 7; i++) {
-    const d = new Date(now.getTime() + i * 86400000);
-    nextWeekdays[days[d.getDay()]] = d.toISOString().split('T')[0];
-  }
+  // Datum in der Zeitzone des Nutzers (Server laeuft in UTC).
+  const dc = buildDateContext(options.tz, 21);
+  const tomorrow = dc.tomorrow;
 
   const systemPrompt = `Du bist ein Intent-Classifier für eine To-Do/Kalender App.
 Analysiere die Eingabe und erkenne was der Nutzer tun möchte.
 
-Aktuelles Datum: ${currentDate} (${currentDay})
-Morgen: ${tomorrow}
-Nächste Wochentage:
-${Object.entries(nextWeekdays).map(([day, date]) => `- ${day} → ${date}`).join('\n')}
+Jetzt: ${dc.pretty}, ${dc.now.time} Uhr
+Kalender ab heute (Daten IMMER hieraus nehmen):
+${dc.table}
+Nächste Woche: ${dc.nextWeek[0]} bis ${dc.nextWeek[1]}
+Ein Wochentag allein ("Freitag", "auf Freitag") = der nächste Freitag nach heute laut Tabelle.
 
 Vorhandene Aufgaben/Termine des Nutzers:
 ${taskTitles.length > 0 ? taskTitles.map((t, i) => `${i + 1}. "${t.title}" (Datum: ${t.date || 'keins'}, Zeit: ${t.time || 'keine'})`).join('\n') : '(keine)'}
@@ -351,7 +409,14 @@ INTENT ERKENNUNG:
      "wo ist noch nichts eingetragen", "freie Slots", "wann könnte ich", "an welchem Tag",
      "hab ich noch Platz", "wann passt es", "wann wäre ein guter Zeitpunkt"
    - Beispiele: "Wo hab ich noch Kapazitäten?", "Wann kann ich zum Sport?", "Welcher Tag ist noch frei?"
+   - Auch Fragen nach dem eigenen Plan: "Was steht morgen an?", "Welche Termine habe ich Freitag?", "Hab ich heute noch was?", "Was ist diese Woche los?"
    - WICHTIG: Kein task_title nötig, kein new_date/time nötig
+
+ABGRENZUNG (sehr wichtig, Fehler hier löschen oder verändern echte Daten):
+- "erinnere mich ...", "nicht vergessen ...", "denk dran ..." → IMMER "create".
+- "Termin absagen beim Friseur anrufen" oder "Kündigung schreiben" sind neue Aufgaben → "create".
+- "delete"/"move"/"update" NUR, wenn ein klares Verb (löschen, entfernen, streichen, verschieben, verlegen, ändern, umbenennen …) UND ein passender Eintrag aus der Liste vorhanden ist. Gibt es keinen passenden Eintrag → "create" mit niedriger confidence.
+- Ein Satz mit neuem Datum/Uhrzeit ohne Änderungs-Verb ("Zahnarzt Freitag 10 Uhr") ist "create", auch wenn ein ähnlicher Eintrag existiert.
 
 SCOPE - Gilt die Änderung für ALLE Vorkommen oder nur EINEN Termin?
 - scope: "single" → Nur DIESEN einen Termin ändern
@@ -438,7 +503,7 @@ async function answerCalendarQueryWithAI(question, calendarContext) {
   if (!key) throw new Error('MISTRAL_API_KEY nicht konfiguriert');
 
   const systemPrompt = `Du bist ein hilfreicher Kalender-Assistent der BeeQu-App.
-Der Nutzer stellt eine Frage über seinen Kalender / seine freie Zeit.
+Der Nutzer stellt eine Frage über seinen Kalender: was ansteht, wann er frei ist oder wann etwas gut passt.
 Antworte auf Deutsch, konkret, freundlich und kurz (max. 4 Sätze).
 Nenne spezifische Tage und Uhrzeiten. Wenn du Sport oder Aktivitäten empfiehlst, nenne den besten Tag dafür.
 Nutze keine Markdown-Formatierung, schreibe normalen Text.

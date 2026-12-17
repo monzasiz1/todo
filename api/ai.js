@@ -13,6 +13,7 @@ const {
   suggestNoteTagsWithAI,
   parseSpendingWithAI,
 } = require('./_lib/mistral');
+const { safeTimeZone, nowInZone, addDays, zonedToUtcIso, aiLocalTimestampToUtcIso, DAY_NAMES } = require('./_lib/aiTime');
 
 function toDateOnly(value) {
   if (!value) return null;
@@ -249,6 +250,7 @@ module.exports = async function handler(req, res) {
   if (action === 'parse') {
     try {
       const { input } = req.body;
+      const tz = safeTimeZone(req.body?.tz);
       if (!input) {
         return res.status(400).json({ error: 'Eingabe ist erforderlich' });
       }
@@ -279,7 +281,7 @@ module.exports = async function handler(req, res) {
       } catch (e) { /* locations optional */ }
       const categoryNames = categoryRows.map(c => c.name);
 
-      const parsed = await parseTaskWithAI(input, { groupNames, categoryNames, knownLocations });
+      const parsed = await parseTaskWithAI(input, { groupNames, categoryNames, knownLocations, tz });
 
       // Kategorie auf eine bestehende category_id mappen (exakt, sonst fuzzy).
       if (parsed.category && categoryRows.length > 0) {
@@ -491,6 +493,7 @@ module.exports = async function handler(req, res) {
         groupContext,
         reminder_at_override,
       } = req.body;
+      const tz = safeTimeZone(req.body?.tz);
       if (!input) {
         return res.status(400).json({ error: 'Eingabe ist erforderlich' });
       }
@@ -541,6 +544,7 @@ module.exports = async function handler(req, res) {
         groupContext,
         categoryNames: categories.rows.map((c) => c.name),
         knownLocations,
+        tz,
       });
       if (!parsed || !parsed.title) {
         return res.status(400).json({ error: 'Aufgabe konnte nicht erkannt werden' });
@@ -564,7 +568,7 @@ module.exports = async function handler(req, res) {
           const overridden = new Date(reminder_at_override);
           if (!isNaN(overridden.getTime())) {
             parsed.reminder_at = overridden.toISOString();
-            if (!parsed.date) parsed.date = overridden.toISOString().split('T')[0];
+            if (!parsed.date) parsed.date = nowInZone(tz).date;
           }
         }
       }
@@ -572,7 +576,7 @@ module.exports = async function handler(req, res) {
       // Chat-created entries should always be visible in calendar: if no date,
       // assign today for this chat flow.
       if (groupContext && !parsed.date) {
-        parsed.date = formatDateOnly(new Date());
+        parsed.date = nowInZone(tz).date;
         parsed.auto_assigned_date = true;
       }
 
@@ -656,12 +660,22 @@ module.exports = async function handler(req, res) {
 
       // Compute reminder_at from AI response or from date+time when hasReminder
       let reminderAt = null;
+      // KI liefert Ortszeit ohne Zone -> in UTC umrechnen (Server laeuft in UTC).
       if (parsed.reminder_at) {
-        reminderAt = new Date(parsed.reminder_at).toISOString();
-      } else if (parsed.hasReminder && parsed.date) {
-        const rTime = parsed.time || '09:00';
-        reminderAt = new Date(`${parsed.date}T${rTime}:00`).toISOString();
+        reminderAt = aiLocalTimestampToUtcIso(parsed.reminder_at, tz);
       }
+      if (!reminderAt && parsed.hasReminder && parsed.date) {
+        reminderAt = zonedToUtcIso(parsed.date, parsed.time || '09:00', tz);
+      }
+      // Abstand Erinnerung -> Termin fuer die Folgetermine einer Serie merken.
+      const reminderLocal = (() => {
+        const m = String(parsed.reminder_at || '').match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/);
+        if (m && parsed.date) {
+          const diff = Math.round((Date.parse(`${m[1]}T00:00:00Z`) - Date.parse(`${parsed.date}T00:00:00Z`)) / 86400000);
+          return { dayOffset: diff, time: m[2] };
+        }
+        return { dayOffset: 0, time: parsed.time || '09:00' };
+      })();
 
       const result = await pool.query(
         `INSERT INTO tasks (user_id, title, description, date, date_end, time, time_end, priority, category_id, reminder_at, sort_order, visibility,
@@ -691,7 +705,7 @@ module.exports = async function handler(req, res) {
           [user.id, parsed.title, parsed.description || null, occurrenceDate,
            occurrenceDateEnd, parsed.time || null, parsed.time_end || null,
            parsed.priority || 'medium', categoryId,
-           parsed.hasReminder ? new Date(`${occurrenceDate}T${parsed.time || '09:00'}:00`).toISOString() : null,
+           reminderAt ? zonedToUtcIso(addDays(occurrenceDate, reminderLocal.dayOffset), reminderLocal.time, tz) : null,
            maxOrder.rows[0].next_order + i + 1, finalVisibility,
            recurrenceRule, recurrenceInterval, recurrenceEnd, firstTask.id, taskType, parsed.location || null]
         );
@@ -758,6 +772,7 @@ module.exports = async function handler(req, res) {
   if (action === 'smart') {
     try {
       const { input } = req.body;
+      const tz = safeTimeZone(req.body?.tz);
       if (!input) return res.status(400).json({ error: 'Eingabe ist erforderlich' });
 
       const collabEnabled = await hasColumn(pool, 'tasks', 'visibility');
@@ -830,7 +845,7 @@ module.exports = async function handler(req, res) {
         title: t.title,
         date: t.date,
         time: t.time,
-      })));
+      })), { tz });
 
       // === CREATE → delegate to parse-and-create logic ===
       // Hier NICHT abrechnen: das Kontingent wird im /parse-and-create-Schritt
@@ -852,12 +867,11 @@ module.exports = async function handler(req, res) {
 
       // === QUERY → answer free time / capacity question ===
       if (intent.intent === 'query') {
-        const now = new Date();
-        const days = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
-        const today = now.toISOString().split('T')[0];
+        const zoneNow = nowInZone(tz);
+        const today = zoneNow.date;
 
         // Fetch tasks for the next 14 days
-        const end = new Date(now.getTime() + 14 * 86400000).toISOString().split('T')[0];
+        const end = addDays(today, 13);
         const { rows: upcoming } = await pool.query(
           `SELECT title, date, time, time_end, type
            FROM tasks
@@ -871,11 +885,10 @@ module.exports = async function handler(req, res) {
         // Build per-day calendar context
         const calDays = [];
         for (let i = 0; i < 14; i++) {
-          const d = new Date(now.getTime() + i * 86400000);
-          const dateStr = d.toISOString().split('T')[0];
+          const dateStr = addDays(today, i);
           calDays.push({
             date: dateStr,
-            dayName: days[d.getDay()],
+            dayName: DAY_NAMES[new Date(`${dateStr}T00:00:00Z`).getUTCDay()],
             tasks: upcoming.filter(t => {
               const td = t.date instanceof Date
                 ? t.date.toISOString().split('T')[0]
@@ -887,7 +900,7 @@ module.exports = async function handler(req, res) {
 
         const answer = await answerCalendarQueryWithAI(input, {
           today,
-          todayName: days[now.getDay()],
+          todayName: zoneNow.weekday,
           days: calDays,
         });
 
@@ -982,9 +995,9 @@ module.exports = async function handler(req, res) {
         if (fullTask?.reminder_at) {
           const newDate = updates.date || matchedTask.date;
           const newTime = updates.time || matchedTask.time || '09:00';
-          if (newDate) {
-            updates.reminder_at = new Date(`${newDate}T${newTime}:00`).toISOString();
-          }
+          const newDateStr = newDate instanceof Date ? formatDateOnly(toDateOnly(newDate)) : String(newDate || '').slice(0, 10);
+          const nextReminder = newDateStr ? zonedToUtcIso(newDateStr, String(newTime).slice(0, 5), tz) : null;
+          if (nextReminder) updates.reminder_at = nextReminder;
         }
 
         const setClauses = Object.keys(updates).map((k, i) => `${k} = $${i + 2}`);

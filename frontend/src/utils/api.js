@@ -238,6 +238,15 @@ async function request(endpoint, options = {}) {
   }
 }
 
+// Zeitzone des Geraets, damit die KI "morgen" und Erinnerungen in Ortszeit rechnet.
+function userTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export const api = {
   // Auth
   login: (email, password, twofa_code) =>
@@ -402,13 +411,13 @@ export const api = {
   parseInput: (input) =>
     request('/ai/parse', {
       method: 'POST',
-      body: JSON.stringify({ input }),
+      body: JSON.stringify({ input, tz: userTimeZone() }),
     }),
 
   parseAndCreateTask: (input, type = null, groupContext = null, options = {}) =>
     request('/ai/parse-and-create', {
       method: 'POST',
-      body: JSON.stringify({ input, type, groupContext, ...options }),
+      body: JSON.stringify({ input, type, groupContext, ...options, tz: userTimeZone() }),
     }),
 
   createGroupPoll: (groupId, question, options) =>
@@ -435,7 +444,7 @@ export const api = {
   smartAction: (input) =>
     request('/ai/smart', {
       method: 'POST',
-      body: JSON.stringify({ input }),
+      body: JSON.stringify({ input, tz: userTimeZone() }),
     }),
 
   parseNoteChecklist: (input) =>
