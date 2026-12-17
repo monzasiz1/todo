@@ -38958,16 +38958,15 @@ section.smart-insights .smart-insight-badge { font-size: 11.5px; }
 @media (min-width: 1025px) {
   .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-header {
     flex-shrink: 0;
+  }
+  /* Wie auf dem Handy: kein Kalender-Hintergrund hinter dem Glas-Kopf */
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen),
+  html[data-theme="dark"] .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) {
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
-  }
-  html[data-theme="dark"] .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-header {
-    background: transparent !important;
-    border: none !important;
-    box-shadow: none !important;
   }
   .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-controls {
     flex: 0 0 auto;
