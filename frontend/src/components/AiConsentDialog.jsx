@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { getPortalRoot } from '../utils/portalRoot';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles } from 'lucide-react';
@@ -62,6 +63,6 @@ export default function AiConsentDialog() {
         </motion.div>
       )}
     </AnimatePresence>,
-    document.body
+    getPortalRoot()
   );
 }

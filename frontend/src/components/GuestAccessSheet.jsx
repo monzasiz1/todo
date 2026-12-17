@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { getPortalRoot } from '../utils/portalRoot';
 import { motion, AnimatePresence } from 'framer-motion';
 import { usePullToClose } from '../hooks/usePullToClose';
 import {
@@ -456,6 +457,6 @@ export default function GuestAccessSheet({ task, open, onClose }) {
       </AnimatePresence>
       {showUpgrade && <UpgradeModal feature="guestAccess" onClose={() => setShowUpgrade(false)} />}
     </>,
-    document.body
+    getPortalRoot()
   );
 }

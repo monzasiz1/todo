@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { getPortalRoot } from '../utils/portalRoot';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Flag, Ban, Loader2, Trash2 } from 'lucide-react';
 import { api } from '../utils/api';
@@ -266,6 +267,6 @@ export default function ModerationSheet({ open, onClose, target, blockTarget, on
         </motion.div>
       )}
     </AnimatePresence>,
-    document.body
+    getPortalRoot()
   );
 }

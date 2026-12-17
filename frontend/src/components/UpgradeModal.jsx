@@ -1,4 +1,5 @@
 ﻿import { createPortal } from 'react-dom';
+import { getPortalRoot } from '../utils/portalRoot';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Check, Sparkles, Users, Zap } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -361,7 +362,7 @@ export default function UpgradeModal({ onClose, feature, recommendPlan = 'pro' }
         </motion.div>
       </motion.div>
     </AnimatePresence>,
-    document.body
+    getPortalRoot()
   );
 }
 
