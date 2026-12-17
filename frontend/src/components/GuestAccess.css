@@ -455,3 +455,23 @@ html[data-theme="dark"] .ev-guests-invite { color: #B3A8FF; }
 .ev-guest-rsvp.is-yes  { color: #34C759; background: color-mix(in srgb, #34C759 15%, transparent); }
 .ev-guest-rsvp.is-no   { color: #FF6B60; background: color-mix(in srgb, #FF453A 15%, transparent); }
 .ev-guest-rsvp.is-open { color: var(--text-secondary, #8e8e93); background: color-mix(in srgb, var(--text, #000) 7%, transparent); }
+
+/* ── Gastseite: Teilnehmer-Karte (ohne Zu-/Absagen, gekuerzt) ── */
+.gv-people-card .gv-people-stack { margin-left: auto; flex-shrink: 0; }
+.gv-people-card .ev-guest-row.is-me {
+  background: color-mix(in srgb, #8E7CFF 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #8E7CFF 30%, transparent);
+}
+.gv-role-pill {
+  flex-shrink: 0; padding: 3px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 700;
+  color: var(--primary, #007aff); background: color-mix(in srgb, var(--primary, #007aff) 14%, transparent);
+}
+.gv-people-more {
+  justify-self: center; padding: 6px 14px; border-radius: 999px; cursor: pointer;
+  font-size: 12.5px; font-weight: 700;
+  color: #7B68F5; background: transparent;
+  border: 1px solid color-mix(in srgb, #8E7CFF 35%, transparent);
+}
+html[data-theme="dark"] .gv-people-more { color: #B3A8FF; }
+.gv-people-more:hover { background: color-mix(in srgb, #8E7CFF 12%, transparent); }
