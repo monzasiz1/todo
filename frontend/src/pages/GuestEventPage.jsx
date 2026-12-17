@@ -3,8 +3,8 @@ import { useParams, Link } from 'react-router-dom';
 import { format, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
 import {
-  CalendarDays, Clock, MapPin, AlignLeft, Users, ThumbsUp, ThumbsDown, MessageCircle, Send, Trash2,
-  StickyNote, Paperclip, Download, Pencil, UserPlus,
+  CalendarDays, Calendar, CalendarCheck, Clock, MapPin, Users, ThumbsUp, ThumbsDown, MessageCircle, Send, Trash2,
+  StickyNote, Paperclip, Download, Pencil, UserPlus, UserRound, ExternalLink, FileText, CheckCircle2, X,
   Copy, Check, Share2, LogOut, ShieldCheck, Sparkles,
 } from 'lucide-react';
 import {
@@ -18,6 +18,21 @@ import '../components/GuestAccess.css';
 
 const APP_NAME = 'BeeQu';
 const RSVP_LABEL = { yes: 'Zugesagt', no: 'Abgesagt' };
+const EVENT_COLOR = '#007AFF';
+const MOBILE_QUERY = '(max-width: 1024px)'; // gleiche Grenze wie TaskDetailModal
+
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches
+  );
+  useEffect(() => {
+    const mq = window.matchMedia(MOBILE_QUERY);
+    const onChange = (e) => setIsMobile(e.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+  return isMobile;
+}
 
 function formatDate(date) {
   if (!date) return null;
@@ -45,18 +60,6 @@ function usePrivatePageMeta(title) {
     });
     return () => { document.title = prevTitle; metas.forEach((el) => el.remove()); };
   }, [title]);
-}
-
-function Section({ icon: Icon, title, children, action }) {
-  return (
-    <section className="gv-section">
-      <div className="gv-section-head">
-        <Icon size={16} /><h2>{title}</h2>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
 }
 
 function GuestInviteBox({ guestToken, title, guestName }) {
@@ -151,10 +154,10 @@ export default function GuestEventPage() {
   const [nameTaken, setNameTaken] = useState(false);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
-  const [commentText, setCommentText] = useState('');
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const pollRef = useRef(null);
+  const isMobile = useIsMobile();
 
   usePrivatePageMeta(view?.event?.title || invite?.title);
 
@@ -320,168 +323,424 @@ export default function GuestEventPage() {
   }
 
   // ── Terminansicht ──
+  // Gleiches Markup und gleiche Klassen wie die Termin-Detailansicht der App
+  // (TaskDetailModal): Desktop zweispaltig wie das Modal, Handy (<= 1024px)
+  // als Vollbild wie in der App. Gaeste sollen die App so erleben, wie sie ist.
   const { guest, event } = view;
   const perms = guest.permissions || {};
-  const dateLine = formatDate(event.date);
-  const endDateLine = event.date_end && event.date_end !== event.date ? formatDate(event.date_end) : null;
-  const timeLine = event.time ? `${event.time}${event.time_end ? ` – ${event.time_end}` : ''} Uhr` : null;
+  const dateLabel = formatDate(event.date);
+  const endDateLabel = event.date_end && event.date_end !== event.date ? formatDate(event.date_end) : null;
   const mapsUrl = event.location ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.location)}` : null;
+  const descriptionLines = String(event.description || '').split('\n');
+
+  const voteCard = perms.vote && view.rsvp ? (
+    <GuestVoteCard
+      rsvp={view.rsvp}
+      participants={perms.view_participants ? view.participants : null}
+      busy={busy}
+      onVote={(status) => act(() => guestApi.vote(guestToken, view.rsvp.my_vote === status ? null : status), setView)}
+    />
+  ) : null;
+
+  // Nur vorhanden, wenn der Organisator Aufgaben aktiviert hat
+  const itemsCard = perms.view_items && Array.isArray(view.items) ? (
+    <EventItemsCard
+      items={view.items}
+      busy={busy}
+      canClaim={perms.claim_items === true}
+      canCheck={(it) => it.is_mine && perms.complete_own_items === true}
+      canRelease={(it) => it.is_mine && perms.claim_items === true}
+      onToggleDone={(it) => act(() => guestApi.updateItem(guestToken, it.id, { done: !it.done }), setItems)}
+      onClaim={(it) => act(() => guestApi.updateItem(guestToken, it.id, { claim: true }), setItems)}
+      onRelease={(it) => act(() => guestApi.updateItem(guestToken, it.id, { claim: false }), setItems)}
+    />
+  ) : null;
 
   return (
-    <div className="gv-page">
-      <div className="gv-topbar">
-        <span className="gv-guest-tag"><ShieldCheck size={13} /> Gastzugang · {guest.name}</span>
-        <span className="ga-muted ga-small">{formatRemaining(guest.expires_at)}</span>
-      </div>
-
+    <div className={`gv-app${isMobile ? ' is-mobile' : ''}`}>
       {notice && <div className="gv-toast" role="status">{notice}</div>}
 
-      <div className="gv-card">
-        <p className="ga-muted gv-eyebrow">Organisiert von {event.organizer_name}</p>
-        {editing ? (
-          <EditEventForm
-            event={event}
-            onCancel={() => setEditing(false)}
-            onSave={(form) => act(() => guestApi.updateEvent(guestToken, form), (res) => { setView(res); setEditing(false); flash('Termin gespeichert'); })}
-          />
-        ) : (
-          <>
-            <h1 className="gv-title">{event.title}</h1>
-            <div className="gv-meta-list">
-              {dateLine && <p className="gv-meta"><CalendarDays size={15} /> {dateLine}{endDateLine ? ` – ${endDateLine}` : ''}</p>}
-              {timeLine && <p className="gv-meta"><Clock size={15} /> {timeLine}</p>}
+      <div
+        className={`task-detail-modal gv-detail${isMobile ? ' is-mobile-fullscreen' : ''}`}
+        style={{ '--prio-color': EVENT_COLOR }}
+      >
+        <div className="task-detail-main">
+          <div className="task-detail-sticky-top">
+            <div className="task-detail-header">
+              <div className="task-detail-priority-bar" style={{ background: EVENT_COLOR }} />
+              <div className="task-detail-header-actions gv-header-actions">
+                <span className="gv-guest-tag" title={`Gastzugang · ${formatRemaining(guest.expires_at)}`}>
+                  <ShieldCheck size={13} /> Gastzugang · {formatRemaining(guest.expires_at)}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="task-detail-title-row">
+            <div className="task-detail-event-icon"><CalendarCheck size={28} /></div>
+            <div>
+              <h2 className="task-detail-title">{event.title}</h2>
+              <span className="task-detail-status event">Termin</span>
+              <span className="gv-status-guest">
+                <AvatarBadge name={guest.name} color={guest.color} size={16} /> Du bist Gast · {guest.name}
+              </span>
+            </div>
+          </div>
+
+          {editing ? (
+            <div className="task-detail-section">
+              <EditEventForm
+                event={event}
+                onCancel={() => setEditing(false)}
+                onSave={(form) => act(() => guestApi.updateEvent(guestToken, form), (res) => { setView(res); setEditing(false); flash('Termin gespeichert'); })}
+              />
+            </div>
+          ) : (
+            <div className="task-detail-grid">
+              {event.date && (
+                <div className="task-detail-item task-detail-item--dt">
+                  <div className="task-detail-item-icon"><Calendar size={18} /></div>
+                  <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
+                    <div className="task-detail-item-label">{endDateLabel ? 'Zeitraum' : 'Datum'}</div>
+                    {endDateLabel ? (
+                      <div className="task-detail-daterange">
+                        <div className="task-detail-daterange-row">
+                          <span className="task-detail-daterange-tag">Von</span>
+                          <span className="task-detail-daterange-date">{dateLabel}</span>
+                        </div>
+                        <div className="task-detail-daterange-row">
+                          <span className="task-detail-daterange-tag">Bis</span>
+                          <span className="task-detail-daterange-date">{endDateLabel}</span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="task-detail-item-value">{dateLabel}</div>
+                    )}
+                  </div>
+                </div>
+              )}
+              {event.time && (
+                <div className="task-detail-item task-detail-item--dt">
+                  <div className="task-detail-item-icon"><Clock size={18} /></div>
+                  <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
+                    <div className="task-detail-item-label">Uhrzeit</div>
+                    <div className="task-detail-time-range">
+                      <span className="task-detail-time-chip">{event.time}</span>
+                      {event.time_end && (
+                        <>
+                          <span className="task-detail-time-arrow">→</span>
+                          <span className="task-detail-time-chip task-detail-time-chip--end">{event.time_end}</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+              <div className="task-detail-item">
+                <div className="task-detail-item-icon" style={{ color: EVENT_COLOR }}><UserRound size={18} /></div>
+                <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
+                  <div className="task-detail-item-label">Organisiert von</div>
+                  <div className="task-detail-item-value">{event.organizer_name}</div>
+                </div>
+              </div>
               {event.location && (
-                <p className="gv-meta"><MapPin size={15} /> <a href={mapsUrl} target="_blank" rel="noopener noreferrer">{event.location}</a></p>
+                <a
+                  className="task-detail-item task-detail-item--editable task-detail-item--location gv-item-link"
+                  href={mapsUrl} target="_blank" rel="noopener noreferrer"
+                >
+                  <div className="task-detail-item-icon" style={{ color: '#EE0979' }}><MapPin size={18} /></div>
+                  <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
+                    <div className="task-detail-item-label">Ort</div>
+                    <div className="task-detail-item-value task-detail-item-value--location">{event.location}</div>
+                  </div>
+                  <ExternalLink size={12} className="task-detail-item-edit-hint" />
+                </a>
               )}
             </div>
-            {event.description && <p className="gv-description"><AlignLeft size={15} /> <span>{event.description}</span></p>}
-            {perms.edit_event && !event.is_recurring_occurrence && (
-              <button type="button" className="ga-btn ga-btn-small ga-btn-ghost" onClick={() => setEditing(true)}>
-                <Pencil size={14} /> Termin bearbeiten
-              </button>
-            )}
-          </>
+          )}
+
+          {!editing && (
+            <div className="task-detail-section">
+              <div className="task-detail-description-header">
+                <FileText size={16} /><span>Details</span>
+                {perms.edit_event && !event.is_recurring_occurrence && (
+                  <button type="button" className="ga-btn ga-btn-small ga-btn-ghost ga-header-action" onClick={() => setEditing(true)}>
+                    <Pencil size={14} /> Bearbeiten
+                  </button>
+                )}
+              </div>
+              <div className="task-detail-description">
+                {event.description
+                  ? descriptionLines.map((line, i) => (
+                    <div key={i} className={line.startsWith('•') ? 'task-detail-list-item' : 'task-detail-desc-line'}>
+                      {line.startsWith('•') ? (<><span className="task-detail-bullet">•</span>{line.substring(1).trim()}</>) : line}
+                    </div>
+                  ))
+                  : <div className="task-detail-desc-line">Keine Details hinterlegt.</div>}
+              </div>
+            </div>
+          )}
+
+          {isMobile && voteCard}
+          {isMobile && itemsCard}
+
+          {perms.view_files && Array.isArray(view.files) && view.files.length > 0 && (
+            <div className="task-attachments">
+              <div className="task-attachments-header">
+                <Paperclip size={14} /><span>Dateien</span>
+                <span className="task-attachments-count">{view.files.length}</span>
+              </div>
+              {view.files.map((f) => {
+                const isImage = String(f.file_type || '').startsWith('image/');
+                const href = guestFileUrl(f.url);
+                return (
+                  <a key={f.id} className="task-attachment-item gv-item-link" href={href} target="_blank" rel="noopener noreferrer">
+                    <div className="task-attachment-icon">
+                      {isImage ? <img src={href} alt={f.file_name} className="task-attachment-thumb" loading="lazy" /> : <FileText size={18} />}
+                    </div>
+                    <div className="task-attachment-info">
+                      <span className="task-attachment-name">{f.file_name}</span>
+                      <span className="task-attachment-meta">{formatSize(f.file_size)}</span>
+                    </div>
+                    <Download size={14} className="gv-attachment-dl" />
+                  </a>
+                );
+              })}
+            </div>
+          )}
+
+          {perms.view_notes && Array.isArray(view.notes) && view.notes.length > 0 && (
+            <div className="task-detail-section">
+              <div className="task-detail-description-header">
+                <StickyNote size={16} /><span>Notizen</span>
+              </div>
+              <div className="gv-notes">
+                {view.notes.map((n) => (
+                  <details key={n.id} className="gv-note">
+                    <summary>{n.title}</summary>
+                    <p>{n.text}</p>
+                  </details>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!isMobile && <MarketingFooter />}
+        </div>
+
+        <div className="task-detail-aside">
+          {!isMobile && voteCard}
+          {!isMobile && itemsCard}
+
+          {perms.view_participants && Array.isArray(view.participants) && (
+            <div className="task-detail-section gv-people-section">
+              <div className="task-detail-description-header">
+                <Users size={16} /><span>Teilnehmer</span>
+                <span className="gv-count-pill">{view.participants.length}</span>
+              </div>
+              <ul className="gv-people">
+                {view.participants.map((p) => (
+                  <li key={p.key}>
+                    <AvatarBadge name={p.name} color={p.color} size={28} />
+                    <span className="gv-person-name">{p.name}{p.is_me ? ' (du)' : ''}</span>
+                    {p.kind === 'organizer' && <span className="ga-pill">Organisator</span>}
+                    {p.is_guest && <span className="ga-guest-badge">Gast</span>}
+                    {p.rsvp && <span className={`ga-rsvp ga-rsvp-${p.rsvp}`}>{RSVP_LABEL[p.rsvp]}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {perms.invite_guests && (
+            <div className="task-detail-section">
+              <div className="task-detail-description-header">
+                <UserPlus size={16} /><span>Weitere Gäste einladen</span>
+              </div>
+              <GuestInviteBox guestToken={guestToken} title={event.title} guestName={guest.name} />
+            </div>
+          )}
+
+          {perms.comment && Array.isArray(view.comments) && (
+            <GuestComments
+              comments={view.comments}
+              busy={busy}
+              onAdd={(text, done) => act(() => guestApi.addComment(guestToken, text), (r) => { done(); setView((v) => ({ ...v, comments: r.comments })); })}
+              onDelete={(id) => act(() => guestApi.deleteComment(guestToken, id), (r) => setView((v) => ({ ...v, comments: r.comments })))}
+            />
+          )}
+
+          <div className="gv-leave">
+            <button type="button" className="ga-link-btn" onClick={leave}><LogOut size={14} /> Gastzugang beenden & meine Daten löschen</button>
+          </div>
+
+          {isMobile && <MarketingFooter />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Abstimmung im Stil der App (rsvp-card aus TaskDetailModal).
+function GuestVoteCard({ rsvp, participants, busy, onVote }) {
+  const [openKey, setOpenKey] = useState(null);
+  const myVote = rsvp.my_vote;
+  const people = Array.isArray(participants) ? participants : null;
+  const yesUsers = people ? people.filter((p) => p.rsvp === 'yes') : [];
+  const noUsers = people ? people.filter((p) => p.rsvp === 'no') : [];
+  const openUsers = people ? people.filter((p) => !p.rsvp) : [];
+  const yes = Number(rsvp.yes_count || 0);
+  const no = Number(rsvp.no_count || 0);
+  const pending = people ? openUsers.length : 0;
+  const voted = yes + no;
+  const total = voted + pending;
+  const pct = (n) => (total > 0 ? `${(n / total) * 100}%` : '0%');
+  const groups = [
+    { key: 'yes', label: 'Zugesagt', users: yesUsers, count: yes, Icon: ThumbsUp },
+    { key: 'no', label: 'Abgesagt', users: noUsers, count: no, Icon: ThumbsDown },
+    ...(people ? [{ key: 'pending', label: 'Offen', users: openUsers, count: pending, Icon: Clock }] : []),
+  ];
+  const openGroup = groups.find((g) => g.key === openKey && g.users.length > 0);
+
+  return (
+    <div className={`task-detail-section task-detail-votes-section rsvp-card${!myVote ? ' vote-needs-action' : ''}${myVote ? ` has-vote-${myVote}` : ''}`}>
+      <div className="rsvp-head">
+        <span className="rsvp-head-ic" aria-hidden><ThumbsUp size={15} /></span>
+        <div className="rsvp-head-text">
+          <strong>Abstimmung</strong>
+          <span>
+            {total > 0
+              ? (people ? `${voted} von ${total} ${total === 1 ? 'hat' : 'haben'} abgestimmt` : `${voted} ${voted === 1 ? 'Stimme' : 'Stimmen'}`)
+              : 'Noch keine Stimmen'}
+          </span>
+        </div>
+        {myVote && (
+          <span className={`rsvp-my-badge is-${myVote}`}>
+            {myVote === 'yes' ? <CheckCircle2 size={12} /> : <X size={12} />}
+            {myVote === 'yes' ? 'Du bist dabei' : 'Du sagst ab'}
+          </span>
         )}
       </div>
 
-      {perms.vote && view.rsvp && (
-        <Section icon={ThumbsUp} title="Bist du dabei?">
-          <div className="gv-rsvp">
-            <button type="button" disabled={busy}
-              className={`gv-rsvp-btn yes${view.rsvp.my_vote === 'yes' ? ' active' : ''}`}
-              onClick={() => act(() => guestApi.vote(guestToken, view.rsvp.my_vote === 'yes' ? null : 'yes'), setView)}>
-              <ThumbsUp size={16} /> Zusagen <span className="gv-count">{view.rsvp.yes_count}</span>
-            </button>
-            <button type="button" disabled={busy}
-              className={`gv-rsvp-btn no${view.rsvp.my_vote === 'no' ? ' active' : ''}`}
-              onClick={() => act(() => guestApi.vote(guestToken, view.rsvp.my_vote === 'no' ? null : 'no'), setView)}>
-              <ThumbsDown size={16} /> Absagen <span className="gv-count">{view.rsvp.no_count}</span>
-            </button>
-          </div>
-        </Section>
+      {total > 0 && (
+        <div className="rsvp-bar" role="img" aria-label={`${yes} Zusagen, ${no} Absagen, ${pending} offen`}>
+          <span className="rsvp-bar-yes" style={{ width: pct(yes) }} />
+          <span className="rsvp-bar-no" style={{ width: pct(no) }} />
+        </div>
       )}
 
-      {perms.view_participants && Array.isArray(view.participants) && (
-        <Section icon={Users} title={`Teilnehmer (${view.participants.length})`}>
-          <ul className="gv-people">
-            {view.participants.map((p) => (
-              <li key={p.key}>
-                <AvatarBadge name={p.name} color={p.color} size={28} />
-                <span className="gv-person-name">{p.name}{p.is_me ? ' (du)' : ''}</span>
-                {p.kind === 'organizer' && <span className="ga-pill">Organisator</span>}
-                {p.is_guest && <span className="ga-guest-badge">Gast</span>}
-                {p.rsvp && <span className={`ga-rsvp ga-rsvp-${p.rsvp}`}>{RSVP_LABEL[p.rsvp]}</span>}
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
+      {!myVote && <p className="rsvp-cta">Bist du dabei? Stimme ab, damit alle planen können.</p>}
 
-      {/* Nur vorhanden, wenn der Organisator Aufgaben aktiviert hat */}
-      {perms.view_items && Array.isArray(view.items) && (
-        <EventItemsCard
-          items={view.items}
-          busy={busy}
-          canClaim={perms.claim_items === true}
-          canCheck={(it) => it.is_mine && perms.complete_own_items === true}
-          canRelease={(it) => it.is_mine && perms.claim_items === true}
-          onToggleDone={(it) => act(() => guestApi.updateItem(guestToken, it.id, { done: !it.done }), setItems)}
-          onClaim={(it) => act(() => guestApi.updateItem(guestToken, it.id, { claim: true }), setItems)}
-          onRelease={(it) => act(() => guestApi.updateItem(guestToken, it.id, { claim: false }), setItems)}
-        />
-      )}
-
-      {perms.view_notes && Array.isArray(view.notes) && view.notes.length > 0 && (
-        <Section icon={StickyNote} title="Notizen">
-          {view.notes.map((n) => (
-            <details key={n.id} className="gv-note">
-              <summary>{n.title}</summary>
-              <p>{n.text}</p>
-            </details>
-          ))}
-        </Section>
-      )}
-
-      {perms.view_files && Array.isArray(view.files) && view.files.length > 0 && (
-        <Section icon={Paperclip} title="Dateien">
-          <ul className="gv-files">
-            {view.files.map((f) => (
-              <li key={f.id}>
-                <a href={guestFileUrl(f.url)} target="_blank" rel="noopener noreferrer">
-                  <Download size={14} /> <span>{f.file_name}</span>
-                </a>
-                <span className="ga-muted ga-small">{formatSize(f.file_size)}</span>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-
-      {perms.comment && Array.isArray(view.comments) && (
-        <Section icon={MessageCircle} title="Kommentare">
-          {view.comments.length === 0 && <p className="ga-muted ga-small">Noch keine Kommentare.</p>}
-          <ul className="gv-comments">
-            {view.comments.map((c) => (
-              <li key={c.id}>
-                <div className="gv-comment-head">
-                  <AvatarBadge name={c.author} color={c.author_color} size={20} />
-                  <strong>{c.author}</strong>
-                  {c.is_guest && <span className="ga-guest-badge">Gast</span>}
-                  <span className="ga-muted ga-small">{format(new Date(c.created_at), 'd. MMM, HH:mm', { locale: de })}</span>
-                  {c.is_mine && (
-                    <button type="button" className="ga-icon-btn danger" aria-label="Kommentar löschen" disabled={busy}
-                      onClick={() => act(() => guestApi.deleteComment(guestToken, c.id), (r) => setView((v) => ({ ...v, comments: r.comments })))}>
-                      <Trash2 size={13} />
-                    </button>
-                  )}
-                </div>
-                <p>{c.text}</p>
-              </li>
-            ))}
-          </ul>
-          <form className="gv-comment-form" onSubmit={(e) => {
-            e.preventDefault();
-            const text = commentText.trim();
-            if (!text) return;
-            act(() => guestApi.addComment(guestToken, text), (r) => { setCommentText(''); setView((v) => ({ ...v, comments: r.comments })); });
-          }}>
-            <input className="ga-input" value={commentText} onChange={(e) => setCommentText(e.target.value)} placeholder="Kommentar schreiben…" maxLength={2000} />
-            <button type="submit" className="ga-btn ga-btn-primary ga-btn-small" disabled={busy || !commentText.trim()} aria-label="Senden"><Send size={14} /></button>
-          </form>
-        </Section>
-      )}
-
-      {perms.invite_guests && (
-        <Section icon={UserPlus} title="Weitere Gäste einladen">
-          <GuestInviteBox guestToken={guestToken} title={event.title} guestName={guest.name} />
-        </Section>
-      )}
-
-      <div className="gv-leave">
-        <button type="button" className="ga-link-btn" onClick={leave}><LogOut size={14} /> Gastzugang beenden & meine Daten löschen</button>
+      <div className="rsvp-choices" role="group" aria-label="Deine Stimme">
+        <button type="button" className={`rsvp-choice is-yes${myVote === 'yes' ? ' is-active' : ''}`}
+          onClick={() => onVote('yes')} disabled={busy} aria-pressed={myVote === 'yes'}>
+          <span className="rsvp-choice-ic"><ThumbsUp size={16} /></span>
+          <span className="rsvp-choice-label">Bin dabei</span>
+        </button>
+        <button type="button" className={`rsvp-choice is-no${myVote === 'no' ? ' is-active' : ''}`}
+          onClick={() => onVote('no')} disabled={busy} aria-pressed={myVote === 'no'}>
+          <span className="rsvp-choice-ic"><ThumbsDown size={16} /></span>
+          <span className="rsvp-choice-label">Kann nicht</span>
+        </button>
       </div>
 
-      <MarketingFooter />
+      <div className="rsvp-groups">
+        {groups.map((g) => {
+          const GIcon = g.Icon;
+          const isOpen = openKey === g.key;
+          return (
+            <button key={g.key} type="button"
+              className={`rsvp-group is-${g.key}${isOpen ? ' is-open' : ''}`}
+              onClick={() => setOpenKey(isOpen ? null : g.key)}
+              disabled={g.users.length === 0} aria-expanded={isOpen}>
+              <span className="rsvp-group-label"><GIcon size={11} /> {g.label}</span>
+              <span className="rsvp-group-row">
+                {g.users.length > 0 ? (
+                  <span className="rsvp-stack">
+                    {g.users.slice(0, 3).map((u, i) => (
+                      <span key={u.key} className="rsvp-stack-item" style={{ zIndex: 4 - i }}>
+                        <AvatarBadge name={u.name} color={u.color} size={22} />
+                      </span>
+                    ))}
+                    {g.users.length > 3 && <span className="rsvp-stack-item rsvp-stack-more">+{g.users.length - 3}</span>}
+                  </span>
+                ) : <span className="rsvp-group-empty">–</span>}
+                <strong className="rsvp-group-count">{g.count}</strong>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {openGroup && (
+        <div className={`rsvp-list is-${openGroup.key}`}>
+          <div className="rsvp-list-inner">
+            {openGroup.users.map((u) => (
+              <div key={u.key} className="rsvp-list-row">
+                <AvatarBadge name={u.name} color={u.color} size={26} />
+                <span className="rsvp-list-name">{u.name}{u.is_me ? ' (du)' : ''}{u.is_guest && <span className="ga-guest-badge">Gast</span>}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const COMMENT_EMOJIS = ['👍', '❤️', '😊', '😂', '🥳', '🎉', '🔥', '✅', '🙏', '👏', '💪', '✨', '👀', '🙌', '😅', '🎂'];
+
+// Kommentare im Stil der App (task-detail-comments-section).
+function GuestComments({ comments, busy, onAdd, onDelete }) {
+  const [text, setText] = useState('');
+  const [showEmoji, setShowEmoji] = useState(false);
+  const submit = () => {
+    const t = text.trim();
+    if (!t || busy) return;
+    onAdd(t, () => setText(''));
+  };
+  return (
+    <div className="task-detail-section task-detail-comments-section">
+      <div className="task-detail-description-header">
+        <MessageCircle size={16} /><span>Kommentare</span>
+      </div>
+      <div className="task-detail-comments-box">
+        {comments.length === 0 ? (
+          <div className="task-detail-comments-empty">Noch keine Kommentare</div>
+        ) : comments.map((c) => (
+          <div key={c.id} className="task-detail-comment-item">
+            <div className="task-detail-comment-top">
+              <AvatarBadge className="task-detail-comment-avatar" name={c.author || 'Nutzer'} color={c.author_color || '#8E8E93'} size={20} />
+              <span className="task-detail-comment-author">{c.author}{c.is_guest && <span className="ga-guest-badge">Gast</span>}</span>
+              <span className="task-detail-comment-time">{format(new Date(c.created_at), 'd. MMM, HH:mm', { locale: de })}</span>
+              {c.is_mine && (
+                <button type="button" className="task-detail-comment-delete" onClick={() => onDelete(c.id)} disabled={busy} title="Löschen" aria-label="Kommentar löschen">
+                  <Trash2 size={14} />
+                </button>
+              )}
+            </div>
+            <div className="task-detail-comment-text">{c.text}</div>
+          </div>
+        ))}
+      </div>
+      <div className="task-detail-comment-input-wrap">
+        <div className="task-detail-comment-row">
+          <button type="button" className="task-detail-emoji-picker-btn" onClick={() => setShowEmoji((s) => !s)} title="Emoji einfügen" aria-label="Emoji einfügen">😊</button>
+          <input
+            className="task-detail-comment-input" placeholder="Kommentar schreiben..." value={text} maxLength={2000}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }}
+          />
+          <button type="button" className="task-detail-comment-send" onClick={submit} disabled={busy || !text.trim()} aria-label="Senden"><Send size={14} /></button>
+        </div>
+        {showEmoji && (
+          <div className="task-detail-emoji-picker">
+            {COMMENT_EMOJIS.map((emoji) => (
+              <button key={emoji} type="button" className="task-detail-emoji-btn" onClick={() => { setText((t) => t + emoji); setShowEmoji(false); }} title={emoji}>{emoji}</button>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
