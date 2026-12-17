@@ -5,7 +5,7 @@ import { de } from 'date-fns/locale';
 import {
   CalendarDays, Calendar, CalendarCheck, Clock, MapPin, Users, ThumbsUp, ThumbsDown, MessageCircle, Send, Trash2,
   StickyNote, Paperclip, Download, Pencil, UserPlus, UserRound, ExternalLink, FileText, CheckCircle2, X,
-  Copy, Check, Share2, LogOut, ShieldCheck, Sparkles,
+  Copy, Check, Share2, LogOut, ShieldCheck, Sparkles, ChevronDown,
 } from 'lucide-react';
 import {
   guestApi, loadGuestSession, saveGuestSession, clearGuestSession, guestFileUrl,
@@ -63,12 +63,15 @@ function usePrivatePageMeta(title) {
   }, [title]);
 }
 
+// "Weitere Gaeste einladen" als Karte im Stil von Abstimmung/Aufgaben.
 function GuestInviteBox({ guestToken, title, guestName }) {
   const [duration, setDuration] = useState('7d');
   const [url, setUrl] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);
+  const durations = GUEST_DURATIONS.filter((d) => d.id !== 'custom');
+  const durationLabel = durations.find((d) => d.id === duration)?.label || '';
 
   const create = async () => {
     setBusy(true); setError(null);
@@ -80,41 +83,66 @@ function GuestInviteBox({ guestToken, title, guestName }) {
     } finally { setBusy(false); }
   };
 
-  if (url) {
-    const text = buildGuestInviteText({ title, url, organizerName: guestName });
-    return (
-      <div className="gv-invite-result">
-        <div className="ga-link-box"><input readOnly value={url} onFocus={(e) => e.target.select()} aria-label="Einladungslink" /></div>
-        <div className="gv-row-wrap">
-          {typeof navigator.share === 'function' && (
-            <button type="button" className="ga-btn ga-btn-small ga-btn-primary"
-              onClick={() => navigator.share({ title, text, url }).catch(() => {})}>
-              <Share2 size={14} /> Teilen
-            </button>
-          )}
-          <a className="ga-btn ga-btn-small ga-btn-ghost" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-          <button type="button" className="ga-btn ga-btn-small ga-btn-ghost"
-            onClick={async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* noop */ } }}>
-            {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Kopiert' : 'Kopieren'}
-          </button>
-        </div>
-        <button type="button" className="ga-link-btn" onClick={() => setUrl(null)}>Weiteren Link erstellen</button>
-      </div>
-    );
-  }
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* noop */ }
+  };
+
+  const text = url ? buildGuestInviteText({ title, url, organizerName: guestName }) : '';
 
   return (
-    <div>
-      <div className="ga-chips">
-        {GUEST_DURATIONS.filter((d) => d.id !== 'custom').map((d) => (
-          <button key={d.id} type="button" className={`ga-chip${duration === d.id ? ' active' : ''}`} onClick={() => setDuration(d.id)}>{d.label}</button>
-        ))}
+    <div className="task-detail-section gv-panel gv-invite-card">
+      <div className="rsvp-head">
+        <span className="rsvp-head-ic gv-panel-ic" aria-hidden><UserPlus size={15} /></span>
+        <div className="rsvp-head-text">
+          <strong>Weitere Gäste einladen</strong>
+          <span>{url ? `Link gültig für ${durationLabel}` : 'Per Link – ganz ohne Account'}</span>
+        </div>
       </div>
-      <p className="ga-muted ga-small">Der neue Gast bekommt höchstens deine eigenen Rechte und ist nicht länger gültig als dein Zugang.</p>
-      {error && <div className="ga-error">{error}</div>}
-      <button type="button" className="ga-btn ga-btn-primary" onClick={create} disabled={busy}>
-        <UserPlus size={16} /> {busy ? 'Erstelle…' : 'Einladungslink erstellen'}
-      </button>
+
+      {url ? (
+        <div className="gv-invite-result">
+          <button type="button" className={`gv-invite-link${copied ? ' is-copied' : ''}`} onClick={copy} title="Link kopieren">
+            <span className="gv-invite-link-url">{url.replace(/^https?:\/\//, '')}</span>
+            <span className="gv-invite-link-action">{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? 'Kopiert' : 'Kopieren'}</span>
+          </button>
+          <div className="gv-invite-actions">
+            {typeof navigator.share === 'function' && (
+              <button type="button" className="gv-invite-action is-primary"
+                onClick={() => navigator.share({ title, text, url }).catch(() => {})}>
+                <Share2 size={15} /> Teilen
+              </button>
+            )}
+            <a className="gv-invite-action is-whatsapp" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer">
+              <MessageCircle size={15} /> WhatsApp
+            </a>
+          </div>
+          <button type="button" className="gv-invite-again" onClick={() => { setUrl(null); setCopied(false); }}>
+            Weiteren Link erstellen
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="gv-seg" role="radiogroup" aria-label="Gültigkeit des Links">
+            {durations.map((d) => (
+              <button
+                key={d.id} type="button" role="radio" aria-checked={duration === d.id}
+                className={`gv-seg-btn${duration === d.id ? ' is-active' : ''}`}
+                onClick={() => setDuration(d.id)}
+              >
+                {d.label}
+              </button>
+            ))}
+          </div>
+          <div className="gv-invite-hint">
+            <ShieldCheck size={14} />
+            <span>Der neue Gast bekommt höchstens deine Rechte und ist nicht länger gültig als dein Zugang.</span>
+          </div>
+          {error && <div className="ga-error">{error}</div>}
+          <button type="button" className="gv-invite-create" onClick={create} disabled={busy}>
+            <UserPlus size={16} /> {busy ? 'Link wird erstellt…' : 'Einladungslink erstellen'}
+          </button>
+        </>
+      )}
     </div>
   );
 }
@@ -558,52 +586,68 @@ export default function GuestEventPage() {
           {isMobile && voteCard}
           {isMobile && itemsCard}
 
-          {perms.view_files && Array.isArray(view.files) && view.files.length > 0 && (
-            <div className="task-attachments">
-              <div className="task-attachments-header">
-                <Paperclip size={14} /><span>Dateien</span>
-                <span className="task-attachments-count">{view.files.length}</span>
+          {perms.view_files && Array.isArray(view.files) && view.files.length > 0 && (() => {
+            const isImg = (x) => String(x.file_type || '').startsWith('image/');
+            const images = view.files.filter(isImg);
+            const docs = view.files.filter((x) => !isImg(x));
+            const openImage = (f) => {
+              const list = images.map((x) => ({ id: x.id, file_name: x.file_name, file_size: x.file_size, url: guestFileUrl(x.url) }));
+              setViewer({ images: list, startIndex: Math.max(0, list.findIndex((x) => x.id === f.id)) });
+            };
+            return (
+              <div className="task-detail-section gv-panel gv-files-card">
+                <div className="rsvp-head">
+                  <span className="rsvp-head-ic gv-panel-ic" aria-hidden><Paperclip size={15} /></span>
+                  <div className="rsvp-head-text">
+                    <strong>Dateien</strong>
+                    <span>{view.files.length === 1 ? '1 Datei' : `${view.files.length} Dateien`} vom Organisator</span>
+                  </div>
+                </div>
+                {images.length > 0 && (
+                  <div className="gv-file-grid">
+                    {images.map((f) => (
+                      <button key={f.id} type="button" className="gv-file-tile" onClick={() => openImage(f)} title={f.file_name}>
+                        <img src={guestFileUrl(f.url)} alt={f.file_name} loading="lazy" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {docs.length > 0 && (
+                  <div className="gv-file-list">
+                    {docs.map((f) => (
+                      <a key={f.id} className="gv-file-row" href={guestFileUrl(f.url)} target="_blank" rel="noopener noreferrer">
+                        <span className="gv-file-ic"><FileText size={17} /></span>
+                        <span className="gv-file-info">
+                          <span className="gv-file-name">{f.file_name}</span>
+                          <span className="gv-file-meta">{formatSize(f.file_size)}</span>
+                        </span>
+                        <Download size={15} className="gv-file-dl" />
+                      </a>
+                    ))}
+                  </div>
+                )}
               </div>
-              {view.files.map((f) => {
-                const isImage = String(f.file_type || '').startsWith('image/');
-                const href = guestFileUrl(f.url);
-                return (
-                  <a
-                    key={f.id} className="task-attachment-item gv-item-link" href={href} target="_blank" rel="noopener noreferrer"
-                    onClick={(e) => {
-                      // Bilder wie in der App in der In-App-Ansicht oeffnen, andere Dateien im neuen Tab.
-                      if (!isImage) return;
-                      e.preventDefault();
-                      const images = view.files
-                        .filter((x) => String(x.file_type || '').startsWith('image/'))
-                        .map((x) => ({ id: x.id, file_name: x.file_name, file_size: x.file_size, url: guestFileUrl(x.url) }));
-                      setViewer({ images, startIndex: Math.max(0, images.findIndex((x) => x.id === f.id)) });
-                    }}
-                  >
-                    <div className="task-attachment-icon">
-                      {isImage ? <img src={href} alt={f.file_name} className="task-attachment-thumb" loading="lazy" /> : <FileText size={18} />}
-                    </div>
-                    <div className="task-attachment-info">
-                      <span className="task-attachment-name">{f.file_name}</span>
-                      <span className="task-attachment-meta">{formatSize(f.file_size)}</span>
-                    </div>
-                    <Download size={14} className="gv-attachment-dl" />
-                  </a>
-                );
-              })}
-            </div>
-          )}
+            );
+          })()}
 
           {perms.view_notes && Array.isArray(view.notes) && view.notes.length > 0 && (
-            <div className="task-detail-section">
-              <div className="task-detail-description-header">
-                <StickyNote size={16} /><span>Notizen</span>
+            <div className="task-detail-section gv-panel gv-notes-card">
+              <div className="rsvp-head">
+                <span className="rsvp-head-ic gv-panel-ic" aria-hidden><StickyNote size={15} /></span>
+                <div className="rsvp-head-text">
+                  <strong>Notizen</strong>
+                  <span>{view.notes.length === 1 ? '1 Notiz' : `${view.notes.length} Notizen`} zum Termin</span>
+                </div>
               </div>
-              <div className="gv-notes">
-                {view.notes.map((n) => (
-                  <details key={n.id} className="gv-note">
-                    <summary>{n.title}</summary>
-                    <p>{n.text}</p>
+              <div className="gv-note-list">
+                {view.notes.map((n, i) => (
+                  <details key={n.id} className="gv-note-item" open={view.notes.length === 1 && i === 0}>
+                    <summary>
+                      <span className="gv-note-title">{n.title}</span>
+                      {n.updated_at && <span className="gv-note-date">{format(new Date(n.updated_at), 'd. MMM', { locale: de })}</span>}
+                      <ChevronDown size={16} className="gv-note-chev" />
+                    </summary>
+                    {n.text ? <p>{n.text}</p> : <p className="ga-muted">Keine weiteren Inhalte</p>}
                   </details>
                 ))}
               </div>
@@ -622,12 +666,7 @@ export default function GuestEventPage() {
           )}
 
           {perms.invite_guests && (
-            <div className="task-detail-section">
-              <div className="task-detail-description-header">
-                <UserPlus size={16} /><span>Weitere Gäste einladen</span>
-              </div>
-              <GuestInviteBox guestToken={guestToken} title={event.title} guestName={guest.name} />
-            </div>
+            <GuestInviteBox guestToken={guestToken} title={event.title} guestName={guest.name} />
           )}
 
           {perms.comment && Array.isArray(view.comments) && (
