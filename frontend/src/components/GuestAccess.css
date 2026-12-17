@@ -731,3 +731,12 @@ html[data-theme="dark"] .gv-seg-btn.is-active { background: color-mix(in srgb, v
 .gv-legal a, .gv-inline-link { color: var(--text-secondary, #8e8e93); text-decoration: underline; text-underline-offset: 2px; }
 .gv-legal a:hover, .gv-inline-link:hover { color: var(--text, #1c1c1e); }
 html[data-theme="dark"] .gv-legal a:hover, html[data-theme="dark"] .gv-inline-link:hover { color: #fff; }
+
+/* Gastzugang beenden: destruktive Aktion rot hervorheben */
+.gv-leave .gv-leave-btn {
+  color: #ff453a;
+}
+.gv-leave .gv-leave-btn:hover {
+  color: #ff6961;
+  text-decoration: underline;
+}
