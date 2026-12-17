@@ -2,11 +2,12 @@ import { useEffect, useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useScroll, useTransform } from 'framer-motion';
 import {
-  ArrowRight, BarChart2, Bell, CalendarDays,
+  ArrowRight, CalendarDays,
   Check, CheckCircle2, FileText, MapPin, ThumbsUp,
-  LayoutDashboard, Paperclip, Repeat,
+  LayoutDashboard, Paperclip,
   Sparkles, UsersRound, User, Download,
-  Leaf, Timer, MessageSquare, FolderKanban, MoveDiagonal, Smartphone, TrendingUp,
+  Leaf, MessageSquare, Smartphone, TrendingUp,
+  ShieldCheck, Clock, Link2, ListChecks,
 } from 'lucide-react';
 import { PLANS } from '../lib/plans';
 import '../styles/landing-v2.css';
@@ -53,22 +54,6 @@ function getPlanRows(plan) {
     };
   });
 }
-
-// Feature-Copy — unverändert übernommen aus dem alten bentoFeatures.
-const featureCopy = [
-  { icon: Sparkles,    color: '#007AFF', tint: 'rgba(0,122,255,0.16)',   title: 'KI-Texteingabe',         desc: 'Schreibe einen Satz wie „Sprint-Review Freitag 10 Uhr, hohe Prio" — BeeQu erkennt Titel, Datum, Uhrzeit, Kategorie und Priorität automatisch und legt die Aufgabe an.', plan: 'Alle Pläne' },
-  { icon: CalendarDays,color: '#7CC0FF', tint: 'rgba(124,192,255,0.16)',   title: 'Ultra-Kalender',         desc: 'Wochen- und Monatsansicht mit Drag & Drop direkt im Raster, Mehrtages-Events und Gruppen-Kalender als zuschaltbare Ebenen.',                                              plan: 'Alle Pläne' },
-  { icon: MessageSquare,color:'#34C759', tint: 'rgba(52,199,89,0.16)',   title: 'Team-Chat mit Events',  desc: 'Echtzeit-Gruppenchat: Termine aus Text-Nachrichten werden automatisch als Event-Karten erkannt, Aufgaben kannst du direkt in den Chat teilen.',                              plan: 'Team' },
-  { icon: FolderKanban,color: '#FF9500', tint: 'rgba(255,149,0,0.16)',   title: 'Geteilte Gruppen-Aufgaben', desc: 'Gruppen für Familie, WG oder Team. Aufgaben teilen, gemeinsam abhaken, Fortschritt auf dem Gruppen-Board sehen.',                                                      plan: 'Alle Pläne' },
-  { icon: Repeat,      color: '#FF375F', tint: 'rgba(255,55,95,0.16)',   title: 'Wiederkehrende Tasks',  desc: 'Täglich, wöchentlich, monatlich oder jährlich — einmal angelegt, BeeQu erstellt die nächste Instanz automatisch.',                                                     plan: 'Pro & Team' },
-  { icon: Timer,       color: '#AF52DE', tint: 'rgba(175,82,222,0.16)',  title: 'Focus-Timer',           desc: 'Vordefinierte Sessions: 5, 10, 15, 25 oder 45 Minuten. Läuft im Hintergrund weiter und benachrichtigt dich am Ende.',                                                       plan: 'Alle Pläne' },
-  { icon: FileText,    color: '#00C7BE', tint: 'rgba(0,199,190,0.16)',   title: 'Notizen-Board',         desc: 'Sticky-Notes frei auf dem Board platzieren, Farben wählen, Termine verknüpfen und mit Freunden teilen (Lesen oder Bearbeiten).',                                            plan: 'Alle Pläne' },
-  { icon: BarChart2,   color: '#FF9500', tint: 'rgba(255,149,0,0.16)',   title: 'Statistiken & Insights',desc: 'Tagesfortschritt, smarte Hinweise und Wochenüberblick direkt auf dem Dashboard — ohne extra Auswertungs-Seite.',                                                            plan: 'Alle Pläne' },
-  { icon: Paperclip,   color: '#FF3B30', tint: 'rgba(255,59,48,0.16)',   title: 'Dateianhänge',          desc: 'Dokumente, Bilder und PDFs direkt an Aufgaben heften — mit Vorschau und Download in der Task-Detailansicht.',                                                                plan: 'Pro & Team' },
-  { icon: Bell,        color: '#7CC0FF', tint: 'rgba(124,192,255,0.16)',   title: 'Smarte Erinnerungen',   desc: 'Push-Benachrichtigungen genau dann, wenn es zählt — auf Web, Desktop-App (Electron) und installierter PWA.',                                                                plan: 'Alle Pläne' },
-  { icon: MoveDiagonal,color: '#007AFF', tint: 'rgba(0,122,255,0.16)',   title: 'ICS-Import & -Export',  desc: 'Termine aus Google Calendar, Apple Kalender oder Outlook als .ics importieren und eigene Aufgaben/Termine wieder exportieren.',                                              plan: 'Pro & Team' },
-  { icon: Smartphone,  color: '#34C759', tint: 'rgba(52,199,89,0.16)',   title: 'PWA — überall installierbar', desc: 'iOS, Android, macOS, Windows. Offline-fähig, Push-Benachrichtigungen, Home-Screen-Icon — kein App-Store nötig.',                                                       plan: 'Alle Pläne' },
-];
 
 // Echte Hochkant-App-Screenshots — kein Mock. Liegen unter frontend/public/bilder/.
 // Reihenfolge = echte App-Nav: Home · Kalender · Notes · Gruppen · Budget · Profil.
@@ -480,36 +465,105 @@ export default function LandingPage() {
       {/* ══════════ SIGNATURE: PINNED SCROLL-STORY ══════════ */}
       <PhoneTour onCta={openRegister} />
 
-      {/* ══════════ FEATURE MOSAIC (rest) ══════════ */}
-      <section className="lp-section" id="more-features">
+      {/* ══════════ GASTZUGANG — Termine mit Menschen ohne Account teilen ══════════ */}
+      <section className="lp-section lp-guest" id="gastzugang">
         <div className="lp-container">
-          <div className="lp-section-head">
-            <span className="lp-kicker">Funktionen</span>
-            <h2>Alles, was du brauchst.<br /><span className="lp-h2-muted">Nichts, was du nicht brauchst.</span></h2>
-            <p>Keine drei Tools mehr — BeeQu vereint Aufgaben, Kalender und Team-Arbeit. Mit KI als Herzstück.</p>
-          </div>
+          <div className="lp-guest-grid">
+            <motion.div
+              className="lp-guest-copy"
+              initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-60px' }}
+              variants={{ visible: { transition: { staggerChildren: 0.08 } } }}
+            >
+              <motion.span className="lp-kicker" variants={fadeUp}>Gastzugang</motion.span>
+              <motion.h2 variants={fadeUp}>Lade alle ein.<br /><span className="lp-hero-accent">Auch ohne Account.</span></motion.h2>
+              <motion.p className="lp-guest-lead" variants={fadeUp}>
+                Teile einen Termin per Link. Freunde, Familie oder Kunden stimmen ab, übernehmen Aufgaben
+                und kommentieren direkt im Browser — ohne App, ohne Registrierung.
+              </motion.p>
 
-          <div className="lp-mosaic">
-            {featureCopy.map((f, i) => {
-              const Icon = f.icon;
-              const wide = i === 0; // KI-Texteingabe als breite Hero-Kachel
-              return (
-                <motion.article
-                  key={f.title}
-                  className={`lp-tile${wide ? ' lp-tile-wide' : ''}`}
-                  style={{ '--lp-tile-tint': f.tint }}
-                  initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }}
-                  variants={fadeUp} custom={i % 3}
-                >
-                  <span className="lp-tile-ico" style={{ background: f.tint, color: f.color, borderColor: f.color }}>
-                    <Icon size={22} />
-                  </span>
-                  <h3>{f.title}</h3>
-                  <p>{f.desc}</p>
-                  <div className="lp-tile-plan">{f.plan}</div>
-                </motion.article>
-              );
-            })}
+              <motion.ol className="lp-guest-steps" variants={fadeUp}>
+                {[
+                  { title: 'Link erstellen', text: 'Gültigkeit wählen — von 24 Stunden bis 30 Tage.' },
+                  { title: 'Teilen', text: 'Per WhatsApp, Mail oder Messenger — mit Einladungs-Vorschau.' },
+                  { title: 'Mitmachen', text: 'Gäste geben nur ihren Namen ein und sind dabei.' },
+                ].map((step, i) => (
+                  <li key={step.title}>
+                    <span className="lp-guest-step-no">{i + 1}</span>
+                    <span><strong>{step.title}</strong>{step.text}</span>
+                  </li>
+                ))}
+              </motion.ol>
+
+              <motion.div className="lp-guest-perks" variants={fadeUp}>
+                {[
+                  { icon: ShieldCheck, title: 'Du bestimmst die Rechte', text: 'Abstimmen, Aufgaben, Kommentare, Dateien — einzeln freigeben.' },
+                  { icon: Clock, title: 'Läuft automatisch ab', text: 'Danach sind alle Gastdaten gelöscht. Dein Termin bleibt.' },
+                  { icon: Link2, title: 'Jederzeit widerrufbar', text: 'Link sperren oder neu erzeugen — mit einem Tipp.' },
+                  { icon: UsersRound, title: 'Klar gekennzeichnet', text: 'Gäste stehen als „Gast“ in der Teilnehmerliste.' },
+                ].map(({ icon: Icon, title, text }) => (
+                  <div key={title} className="lp-guest-perk">
+                    <span className="lp-guest-perk-ico"><Icon size={17} /></span>
+                    <strong>{title}</strong>
+                    <span>{text}</span>
+                  </div>
+                ))}
+              </motion.div>
+
+              <motion.div className="lp-guest-cta" variants={fadeUp}>
+                <button type="button" onClick={openRegister} className="lp-btn lp-primary lp-btn-lg">
+                  Jetzt starten <ArrowRight size={18} />
+                </button>
+                <span className="lp-guest-plan">Enthalten in Pro &amp; Team</span>
+              </motion.div>
+            </motion.div>
+
+            {/* Vorschau: Einladung im Messenger → Gastansicht */}
+            <motion.div
+              className="lp-guest-visual" aria-hidden
+              initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: '-80px' }} transition={{ duration: 0.7, ease }}
+            >
+              <div className="lp-guest-glow" />
+              <div className="lp-guest-chat">
+                <div className="lp-guest-bubble">
+                  <div className="lp-guest-preview">
+                    <span className="lp-guest-preview-ico"><CalendarDays size={20} /></span>
+                    <div>
+                      <strong>Einladung: Geburtstagsparty</strong>
+                      <span>Lisa lädt dich ein · Sa., 14. März, 19:30 Uhr. Tritt als Gast bei – ohne Account und ohne App.</span>
+                      <em>beequ.de</em>
+                    </div>
+                  </div>
+                  <p>Kommst du auch? 🎉</p>
+                  <time>18:02</time>
+                </div>
+              </div>
+
+              <div className="lp-guest-card">
+                <div className="lp-guest-card-head">
+                  <span className="lp-guest-card-ico"><CalendarDays size={18} /></span>
+                  <div>
+                    <strong>Geburtstagsparty</strong>
+                    <span className="lp-guest-badge">Du bist Gast · Max</span>
+                  </div>
+                </div>
+                <div className="lp-guest-vote">
+                  <span className="is-yes"><ThumbsUp size={14} /> Bin dabei</span>
+                  <span>Kann nicht</span>
+                </div>
+                <div className="lp-guest-bar"><i style={{ width: '62%' }} /><i style={{ width: '18%' }} /></div>
+                <div className="lp-guest-item">
+                  <CheckCircle2 size={16} />
+                  <span>Kuchen mitbringen</span>
+                  <em>Max · Gast</em>
+                </div>
+                <div className="lp-guest-item is-open">
+                  <ListChecks size={16} />
+                  <span>Musik-Playlist</span>
+                  <em>Übernehmen</em>
+                </div>
+              </div>
+            </motion.div>
           </div>
         </div>
       </section>
