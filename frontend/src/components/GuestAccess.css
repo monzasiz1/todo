@@ -751,11 +751,15 @@ button.gv-people-more {
   font-size: 13.5px;
 }
 
-/* Handy: Griff + Kopf sind die Zieh-Zone (nach unten ziehen = schliessen) */
-.ga-sheet-drag-zone {
-  display: flex; flex-direction: column; gap: 12px; flex-shrink: 0;
-}
+/* Handy: beim Runterziehen oben abgerundet wie Termin-Details */
 @media (max-width: 719px) {
-  .ga-sheet-drag-zone { touch-action: none; cursor: grab; }
-  .ga-sheet-drag-zone:active { cursor: grabbing; }
+  .share-sheet.ga-sheet.is-pulling {
+    border-radius: 28px 28px 0 0 !important;
+    overflow: hidden;
+    box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.35) !important;
+  }
+  .share-sheet.ga-sheet.is-pulling .share-sheet-handle {
+    width: 52px;
+    transition: width 0.15s ease;
+  }
 }
