@@ -979,15 +979,10 @@ function GuestBrandBar({ showTag = false }) {
 function MarketingFooter() {
   return (
     <footer className="gv-footer">
-      <a className="gv-footer-brand" href={SITE_URL} target="_blank" rel="noopener noreferrer">
-        <img src="/icons/icon-192.png" alt="" width="22" height="22" />
-        <strong>{APP_NAME}</strong>
-      </a>
-      <p>Dieses Event wurde mit <strong>{APP_NAME}</strong> organisiert.</p>
+      <p>Dieses Event wurde mit <a className="gv-footer-site" href={SITE_URL} target="_blank" rel="noopener noreferrer">{APP_NAME}</a> organisiert.</p>
       <p className="ga-muted ga-small">Möchtest du deinen eigenen Kalender organisieren?</p>
       <Link to="/register" className="ga-btn ga-btn-small ga-btn-ghost"><Sparkles size={14} /> Eigenen Kalender erstellen</Link>
       <nav className="gv-legal" aria-label="Rechtliches">
-        <a href={SITE_URL} target="_blank" rel="noopener noreferrer">www.beequ.de</a>
         <a href="/impressum" target="_blank" rel="noopener noreferrer">Impressum</a>
         <a href="/datenschutz#gastzugang" target="_blank" rel="noopener noreferrer">Datenschutz</a>
         <a href="/agb" target="_blank" rel="noopener noreferrer">AGB</a>
