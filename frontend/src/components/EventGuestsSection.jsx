@@ -47,7 +47,7 @@ export default function EventGuestsSection({ taskId, isOwner, onInviteGuest, ref
       {guests.length === 0 ? (
         <div className="ev-guests-empty">
           {isOwner
-            ? 'Lade Familie oder Freunde ohne Account per Link ein – sie brauchen keine App und können zu- oder absagen.'
+            ? 'Lade Familie oder Freunde ohne Account per Link ein – sie brauchen keine App.'
             : 'Zu diesem Termin wurden keine Gäste eingeladen.'}
         </div>
       ) : (
