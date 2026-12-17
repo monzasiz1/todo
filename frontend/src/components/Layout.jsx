@@ -62,6 +62,20 @@ export default function Layout() {
     }
   }, []);
 
+  // Eingeklappte Icon-Leiste gibt es nur auf dem Desktop (ab 1025px). Auf Tablet/Handy
+  // oeffnet die Sidebar per Hamburger immer voll – sonst fehlen Labels und "Upgrade".
+  const [isDesktopNav, setIsDesktopNav] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(min-width: 1025px)').matches
+  );
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1025px)');
+    const onChange = () => setIsDesktopNav(mq.matches);
+    onChange();
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+  const sidebarIsCollapsed = sidebarCollapsed && isDesktopNav;
+
   // Gruppen einmalig laden, damit TaskCard/TaskDetailModal die eigene Gruppenrolle
   // für die Admin-Erkennung kennen (auch auf Dashboard/Kalender).
   useEffect(() => {
@@ -183,12 +197,12 @@ export default function Layout() {
       <Sidebar
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
-        isCollapsed={sidebarCollapsed}
+        isCollapsed={sidebarIsCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((value) => !value)}
       />
 
       {/* Main Content */}
-      <main className={`app-main ${sidebarCollapsed ? 'desktop-sidebar-collapsed' : ''}`}>
+      <main className={`app-main ${sidebarIsCollapsed ? 'desktop-sidebar-collapsed' : ''}`}>
         <div className={`app-content-shell ${isNotesRoute ? 'notes-full-width' : ''} ${isCalendarRoute ? 'calendar-full-width' : ''}`}>
           <Outlet />
         </div>

@@ -8,6 +8,7 @@ import DashboardFilter from '../components/DashboardFilter';
 import TaskCard from '../components/TaskCard';
 import TaskDetailModal from '../components/TaskDetailModal';
 import { useOpenTask } from '../hooks/useOpenTask';
+import { usePullToClose } from '../hooks/usePullToClose';
 import FocusTimer from '../components/FocusTimer';
 import { CheckCircle2, Circle, Clock, ChevronDown, CalendarDays, AlertTriangle, Target, Plus, X, ChevronsDown, Flame, Zap, TrendingUp, CheckCheck, Coffee, Sunset, Moon, Cake, Repeat } from 'lucide-react';
 import { isToday, isTomorrow, isThisWeek, isPast, parseISO, format, startOfDay, compareAsc } from 'date-fns';
@@ -503,6 +504,14 @@ export default function Dashboard() {
   const [groupVisibleCounts, setGroupVisibleCounts] = useState({});
   const [showTaskLimitModal, setShowTaskLimitModal] = useState(false);
   const [showManualModal, setShowManualModal] = useState(false);
+  // Tablet/Handy (bis 1024px): Erstellen-Fenster als Bottom-Sheet bis zum unteren
+  // Rand, ueber der Bottom-Nav, per Runterziehen schliessbar (wie die anderen Sheets).
+  const manualIsSheet = typeof window !== 'undefined' && window.innerWidth <= 1024;
+  const {
+    pullOffset: manualPullOffset,
+    isPulling: manualIsPulling,
+    pullHandlers: manualPullHandlers,
+  } = usePullToClose({ enabled: showManualModal && manualIsSheet, onClose: () => setShowManualModal(false) });
   // Neu erstellte Termine und Aufgaben direkt im Detail oeffnen (wie beim Antippen einer Karte).
   const { detailTask: createdDetailTask, openTask: openCreatedTask, closeTask: closeCreatedTask } = useOpenTask();
   const [manualType, setManualType] = useState('task');
@@ -985,22 +994,26 @@ export default function Dashboard() {
         {showManualModal && (
           <motion.div
             key="manual-modal"
-            className="modal-overlay"
+            className="modal-overlay manual-task-overlay"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
             onClick={() => setShowManualModal(false)}
-            style={{ zIndex: 1000 }}
+            style={manualIsSheet ? undefined : { zIndex: 1000 }}
           >
             <motion.div
-              className="manual-task-modal-wrap"
-              initial={{ opacity: 0, scale: 0.95, y: 24 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 16 }}
-              transition={{ type: 'spring', damping: 28, stiffness: 340 }}
+              className={`manual-task-modal-wrap${manualIsSheet ? ' manual-task-sheet' : ''}${manualIsPulling ? ' is-pulling' : ''}`}
+              initial={manualIsSheet ? { y: '100%' } : { opacity: 0, scale: 0.95, y: 24 }}
+              animate={manualIsSheet ? { y: manualPullOffset } : { opacity: 1, scale: 1, y: 0 }}
+              exit={manualIsSheet ? { y: '100%' } : { opacity: 0, scale: 0.95, y: 16 }}
+              transition={manualIsSheet
+                ? { type: 'tween', duration: manualPullOffset > 0 ? 0 : 0.22, ease: 'easeOut' }
+                : { type: 'spring', damping: 28, stiffness: 340 }}
               onClick={(e) => e.stopPropagation()}
+              {...(manualIsSheet ? manualPullHandlers : {})}
             >
+              {manualIsSheet && <div className="modal-pull-handle manual-task-pull-handle" />}
               <div className="manual-task-modal-header">
                 <h3>Aufgabe / Termin erstellen</h3>
                 <button className="manual-task-modal-close" onClick={() => setShowManualModal(false)}>

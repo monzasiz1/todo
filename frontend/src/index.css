@@ -39048,3 +39048,58 @@ section.smart-insights .smart-insight-badge { font-size: 11.5px; }
   margin-right: calc(env(safe-area-inset-right, 0px) + 12px) !important;
   flex-shrink: 0;
 }
+
+/* Dashboard "Aufgabe / Termin erstellen" auf Tablet/Handy (bis 1024px):
+   Bottom-Sheet bis zum unteren Rand, ueber der Bottom-Nav, per Runterziehen
+   schliessbar - wie die anderen Erstellen-/Detail-Sheets. */
+@media (max-width: 1024px) {
+  .modal-overlay.manual-task-overlay {
+    z-index: 10200 !important;
+    align-items: flex-end !important;
+    background: rgba(0, 0, 0, 0.5) !important;
+    overscroll-behavior: none;
+  }
+  .modal-overlay > .manual-task-modal-wrap.manual-task-sheet {
+    position: fixed !important;
+    top: calc(env(safe-area-inset-top, 0px) + 12px) !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    border-radius: 22px 22px 0 0 !important;
+    display: block;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    box-shadow: 0 -8px 40px rgba(0, 0, 0, 0.18);
+  }
+  .manual-task-modal-wrap.manual-task-sheet.is-pulling {
+    border-radius: 28px 28px 0 0 !important;
+  }
+  .manual-task-modal-wrap.manual-task-sheet .manual-task-pull-handle {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    margin: 0 auto;
+    padding: 0;
+    height: 5px;
+    transform: translateY(8px);
+  }
+  .manual-task-modal-wrap.manual-task-sheet.is-pulling .manual-task-pull-handle {
+    width: 52px;
+  }
+  .manual-task-modal-wrap.manual-task-sheet .manual-task-modal-header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: 22px 20px 14px;
+  }
+  .manual-task-modal-wrap.manual-task-sheet .manual-task-modal-body {
+    overflow: visible;
+    flex: none;
+  }
+}
