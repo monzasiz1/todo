@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { usePullToClose } from '../hooks/usePullToClose';
 import {
   UserPlus, Link as LinkIcon, Copy, Check, Share2, MessageCircle, Send, Mail, Smartphone,
-  Trash2, RefreshCw, ChevronDown, ChevronUp, Lock, Clock, Users, X, ShieldCheck,
+  Trash2, RefreshCw, ChevronDown, ChevronUp, Sparkles, ArrowRight, Clock, Users, X, ShieldCheck,
 } from 'lucide-react';
 import { api, getPublicAppOrigin } from '../utils/api';
 import { useTaskStore } from '../store/taskStore';
-import UpgradeModal from './UpgradeModal';
 import AvatarBadge from './AvatarBadge';
 import {
   GUEST_PERMISSIONS, GUEST_PRESETS, GUEST_DURATIONS, DEFAULT_GUEST_PRESET,
@@ -111,7 +111,6 @@ export default function GuestAccessSheet({ task, open, onClose }) {
   const [invites, setInvites] = useState([]);
   const [canCreate, setCanCreate] = useState(false);
   const [loadError, setLoadError] = useState(null);
-  const [showUpgrade, setShowUpgrade] = useState(false);
 
   const [label, setLabel] = useState('');
   const [multi, setMulti] = useState(false);
@@ -158,7 +157,7 @@ export default function GuestAccessSheet({ task, open, onClose }) {
   const maxCustom = toLocalInputValue(new Date(Date.now() + 90 * 86400000));
 
   const handleCreate = async () => {
-    if (!canCreate) { setShowUpgrade(true); return; }
+    if (!canCreate) { goToPricing(); return; }
     setCreating(true);
     try {
       const payload = {
@@ -250,6 +249,9 @@ export default function GuestAccessSheet({ task, open, onClose }) {
   const isSheet = typeof window !== 'undefined' && window.innerWidth < 720;
   // Handy: ueberall nach unten ziehen schliesst – wie Termin-Details.
   const { pullOffset, isPulling, pullHandlers } = usePullToClose({ enabled: open && isSheet, onClose });
+  const navigate = useNavigate();
+  // Upgrade-Fenster lag hinter dem Sheet (nur abgedunkelt) – direkt zu den Plaenen.
+  const goToPricing = () => { onClose?.(); navigate('/app/pricing'); };
   if (!task || typeof document === 'undefined') return null;
 
   return createPortal(
@@ -291,9 +293,14 @@ export default function GuestAccessSheet({ task, open, onClose }) {
                 <div className="ga-card">
                   {!canCreate && !loading && (
                     <div className="ga-pro-hint">
-                      <Lock size={15} />
-                      <span>Gastzugänge sind ab dem <strong>Pro-Plan</strong> verfügbar.</span>
-                      <button type="button" className="ga-btn ga-btn-small" onClick={() => setShowUpgrade(true)}>Upgrade</button>
+                      <span className="ga-pro-hint-icon"><Sparkles size={18} /></span>
+                      <div className="ga-pro-hint-text">
+                        <strong>Gastlinks sind ein Pro-Feature</strong>
+                        <span>Lade Menschen ohne Account zu deinen Terminen ein – mit Pro oder Team.</span>
+                      </div>
+                      <button type="button" className="ga-pro-hint-btn" onClick={goToPricing}>
+                        Pro ansehen <ArrowRight size={14} />
+                      </button>
                     </div>
                   )}
 
@@ -447,7 +454,6 @@ export default function GuestAccessSheet({ task, open, onClose }) {
           </motion.div>
         )}
       </AnimatePresence>
-      {showUpgrade && <UpgradeModal feature="guestAccess" onClose={() => setShowUpgrade(false)} />}
     </>,
     document.body
   );
