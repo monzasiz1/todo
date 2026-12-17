@@ -1691,7 +1691,7 @@ function GroupDetail({ groupId, onBack }) {
                         onTaskCreated={(created) => {
                           setShowAddTask(false);
                           fetchGroup(groupId);
-                          if (created?.id && created.type === 'event') openTask(created);
+                          if (created?.id) openTask(created);
                         }}
                         onCancel={() => setShowAddTask(false)}
                       />
