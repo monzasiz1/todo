@@ -7,11 +7,12 @@ import {
   LayoutDashboard, Paperclip,
   Sparkles, UsersRound, User, Download,
   Leaf, MessageSquare, Smartphone, TrendingUp,
-  ShieldCheck, Clock, Link2, ListChecks,
+  ShieldCheck, Clock, Link2, ListChecks, CalendarCheck, ThumbsDown, Circle, Hand,
 } from 'lucide-react';
 import { PLANS } from '../lib/plans';
 import '../styles/landing-v2.css';
 import PeekingBuddies from '../components/PeekingBuddies';
+import AvatarBadge from '../components/AvatarBadge';
 
 /* ─────────────── data (preserved verbatim) ─────────────── */
 
@@ -474,7 +475,7 @@ export default function LandingPage() {
               initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-60px' }}
               variants={{ visible: { transition: { staggerChildren: 0.08 } } }}
             >
-              <motion.span className="lp-kicker" variants={fadeUp}>Gastzugang</motion.span>
+              <motion.span className="lp-gx-tag lp-guest-kicker" variants={fadeUp}><ShieldCheck size={15} /> Gastzugang</motion.span>
               <motion.h2 variants={fadeUp}>Lade alle ein.<br /><span className="lp-hero-accent">Auch ohne Account.</span></motion.h2>
               <motion.p className="lp-guest-lead" variants={fadeUp}>
                 Teile einen Termin per Link. Freunde, Familie oder Kunden stimmen ab, übernehmen Aufgaben
@@ -517,7 +518,7 @@ export default function LandingPage() {
               </motion.div>
             </motion.div>
 
-            {/* Vorschau: Einladung im Messenger → Gastansicht */}
+            {/* Vorschau: Einladung im Messenger → Gastansicht im Original-Layout der App */}
             <motion.div
               className="lp-guest-visual" aria-hidden
               initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }}
@@ -527,9 +528,9 @@ export default function LandingPage() {
               <div className="lp-guest-chat">
                 <div className="lp-guest-bubble">
                   <div className="lp-guest-preview">
-                    <span className="lp-guest-preview-ico"><CalendarDays size={20} /></span>
+                    <img className="lp-guest-preview-logo" src="/icons/icon-192.png" alt="" width="48" height="48" loading="lazy" />
                     <div>
-                      <strong>Einladung: Geburtstagsparty</strong>
+                      <strong>Einladung: Geburtstagsparty Lisa</strong>
                       <span>Lisa lädt dich ein · Sa., 14. März, 19:30 Uhr. Tritt als Gast bei – ohne Account und ohne App.</span>
                       <em>beequ.de</em>
                     </div>
@@ -539,28 +540,91 @@ export default function LandingPage() {
                 </div>
               </div>
 
-              <div className="lp-guest-card">
-                <div className="lp-guest-card-head">
-                  <span className="lp-guest-card-ico"><CalendarDays size={18} /></span>
+              <div className="lp-gx">
+                <div className="lp-gx-top">
+                  <span className="lp-gx-tag"><ShieldCheck size={13} /> Gastzugang · noch 7 Tage</span>
+                </div>
+                <div className="lp-gx-title">
+                  <CalendarCheck size={24} className="lp-gx-title-ic" />
                   <div>
-                    <strong>Geburtstagsparty</strong>
-                    <span className="lp-guest-badge">Du bist Gast · Max</span>
+                    <strong>Geburtstagsparty Lisa</strong>
+                    <div className="lp-gx-badges">
+                      <span className="lp-gx-type">Termin</span>
+                      <span className="lp-gx-me"><AvatarBadge name="Max" color="#34C759" size={16} /> Du bist Gast · Max</span>
+                    </div>
                   </div>
                 </div>
-                <div className="lp-guest-vote">
-                  <span className="is-yes"><ThumbsUp size={14} /> Bin dabei</span>
-                  <span>Kann nicht</span>
+
+                {/* Abstimmung */}
+                <div className="lp-gx-card is-vote">
+                  <div className="lp-gx-head">
+                    <span className="lp-gx-ic"><ThumbsUp size={14} /></span>
+                    <div className="lp-gx-head-text"><strong>Abstimmung</strong><span>4 von 5 haben abgestimmt</span></div>
+                    <span className="lp-gx-pill is-yes"><CheckCircle2 size={11} /> Du bist dabei</span>
+                  </div>
+                  <div className="lp-gx-bar"><i className="is-yes" style={{ width: '60%' }} /><i className="is-no" style={{ width: '20%' }} /></div>
+                  <div className="lp-gx-vote">
+                    <span className="is-yes is-active"><ThumbsUp size={14} /> Bin dabei</span>
+                    <span className="is-no"><ThumbsDown size={14} /> Kann nicht</span>
+                  </div>
+                  <div className="lp-gx-stats">
+                    <div className="is-yes">
+                      <em><ThumbsUp size={10} /> Zugesagt</em>
+                      <div><span className="lp-gx-stack">
+                        <AvatarBadge name="Lisa" color="#007AFF" size={18} />
+                        <AvatarBadge name="Max" color="#34C759" size={18} />
+                        <AvatarBadge name="Sophie" color="#FF9500" size={18} />
+                      </span><b>3</b></div>
+                    </div>
+                    <div className="is-no">
+                      <em><ThumbsDown size={10} /> Abgesagt</em>
+                      <div><span className="lp-gx-stack"><AvatarBadge name="Jonas" color="#5AC8FA" size={18} /></span><b>1</b></div>
+                    </div>
+                    <div className="is-open">
+                      <em><Clock size={10} /> Offen</em>
+                      <div><span className="lp-gx-stack"><AvatarBadge name="Emma" color="#AF52DE" size={18} /></span><b>1</b></div>
+                    </div>
+                  </div>
                 </div>
-                <div className="lp-guest-bar"><i style={{ width: '62%' }} /><i style={{ width: '18%' }} /></div>
-                <div className="lp-guest-item">
-                  <CheckCircle2 size={16} />
-                  <span>Kuchen mitbringen</span>
-                  <em>Max · Gast</em>
+
+                {/* Aufgaben */}
+                <div className="lp-gx-card is-items">
+                  <div className="lp-gx-head">
+                    <span className="lp-gx-ic"><ListChecks size={14} /></span>
+                    <div className="lp-gx-head-text"><strong>Aufgaben</strong><span>2 von 3 übernommen · 1 erledigt</span></div>
+                  </div>
+                  <div className="lp-gx-bar"><i className="is-yes" style={{ width: '33%' }} /><i className="is-claimed" style={{ width: '33%' }} /></div>
+                  <div className="lp-gx-item is-done">
+                    <CheckCircle2 size={16} className="lp-gx-check" />
+                    <div><span>Kuchen backen</span><small><AvatarBadge name="Max" color="#34C759" size={16} /> Max <i>Gast</i></small></div>
+                  </div>
+                  <div className="lp-gx-item">
+                    <Circle size={16} className="lp-gx-check" />
+                    <div><span>Getränke</span><small><AvatarBadge name="Lisa" color="#007AFF" size={16} /> Lisa</small></div>
+                  </div>
+                  <div className="lp-gx-item">
+                    <Circle size={16} className="lp-gx-check" />
+                    <div><span>Musik-Playlist</span></div>
+                    <b className="lp-gx-claim"><Hand size={12} /> Übernehmen</b>
+                  </div>
                 </div>
-                <div className="lp-guest-item is-open">
-                  <ListChecks size={16} />
-                  <span>Musik-Playlist</span>
-                  <em>Übernehmen</em>
+
+                {/* Teilnehmer */}
+                <div className="lp-gx-card is-people">
+                  <div className="lp-gx-head">
+                    <span className="lp-gx-ic"><UsersRound size={14} /></span>
+                    <div className="lp-gx-head-text"><strong>Teilnehmer</strong><span>5 Personen · 3 Gäste</span></div>
+                  </div>
+                  <div className="lp-gx-person">
+                    <AvatarBadge name="Lisa" color="#007AFF" size={28} />
+                    <div><strong>Lisa Weber</strong><span>Organisiert den Termin</span></div>
+                    <i className="is-org">Organisator</i>
+                  </div>
+                  <div className="lp-gx-person is-me">
+                    <AvatarBadge name="Max" color="#34C759" size={28} />
+                    <div><strong>Max (du)</strong><span>Per Link eingeladen</span></div>
+                    <i>Gast</i>
+                  </div>
                 </div>
               </div>
             </motion.div>
