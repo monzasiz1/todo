@@ -3048,9 +3048,11 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
               tasks={dayTasks}
               portalTarget={modalTarget}
               onClose={() => setShowDayModal(false)}
-              onTaskCreated={() => {
+              onTaskCreated={(created) => {
                 onTaskCreated?.();
                 onVisibleRangeChange?.(null, null);
+                // Neu erstellten Termin direkt im Detail oeffnen.
+                if (created?.id && created.type === 'event') openTask(created);
               }}
             />
           );

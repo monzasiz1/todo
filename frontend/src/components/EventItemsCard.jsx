@@ -115,7 +115,7 @@ export default function EventItemsCard({
         <div className="ev-items-add">
           <input
             className="ga-input" value={newTitle} maxLength={200}
-            placeholder="Neue Aufgabe, z. B. Kuchen mitbringen"
+            placeholder="Neue Aufgabe, z. B. Kuchen"
             aria-label="Neue Aufgabe"
             onChange={(e) => setNewTitle(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }}

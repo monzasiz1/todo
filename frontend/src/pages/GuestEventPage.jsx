@@ -14,6 +14,7 @@ import { getPublicAppOrigin } from '../utils/api';
 import { GUEST_DURATIONS, formatRemaining, buildGuestInviteText } from '../lib/guestAccess';
 import AvatarBadge from '../components/AvatarBadge';
 import EventItemsCard from '../components/EventItemsCard';
+import AttachmentViewer from '../components/AttachmentViewer';
 import '../components/GuestAccess.css';
 
 const APP_NAME = 'BeeQu';
@@ -155,6 +156,7 @@ export default function GuestEventPage() {
   const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [viewer, setViewer] = useState(null); // Bildansicht wie in der App
   const pollRef = useRef(null);
   const isMobile = useIsMobile();
 
@@ -358,6 +360,14 @@ export default function GuestEventPage() {
   return (
     <div className={`gv-app${isMobile ? ' is-mobile' : ''}`}>
       {notice && <div className="gv-toast" role="status">{notice}</div>}
+      {viewer && (
+        <AttachmentViewer
+          images={viewer.images}
+          startIndex={viewer.startIndex}
+          formatSize={formatSize}
+          onClose={() => setViewer(null)}
+        />
+      )}
 
       <div
         className={`task-detail-modal gv-detail${isMobile ? ' is-mobile-fullscreen' : ''}`}
@@ -493,7 +503,18 @@ export default function GuestEventPage() {
                 const isImage = String(f.file_type || '').startsWith('image/');
                 const href = guestFileUrl(f.url);
                 return (
-                  <a key={f.id} className="task-attachment-item gv-item-link" href={href} target="_blank" rel="noopener noreferrer">
+                  <a
+                    key={f.id} className="task-attachment-item gv-item-link" href={href} target="_blank" rel="noopener noreferrer"
+                    onClick={(e) => {
+                      // Bilder wie in der App in der In-App-Ansicht oeffnen, andere Dateien im neuen Tab.
+                      if (!isImage) return;
+                      e.preventDefault();
+                      const images = view.files
+                        .filter((x) => String(x.file_type || '').startsWith('image/'))
+                        .map((x) => ({ id: x.id, file_name: x.file_name, file_size: x.file_size, url: guestFileUrl(x.url) }));
+                      setViewer({ images, startIndex: Math.max(0, images.findIndex((x) => x.id === f.id)) });
+                    }}
+                  >
                     <div className="task-attachment-icon">
                       {isImage ? <img src={href} alt={f.file_name} className="task-attachment-thumb" loading="lazy" /> : <FileText size={18} />}
                     </div>

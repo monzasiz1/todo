@@ -1688,9 +1688,10 @@ function GroupDetail({ groupId, onBack }) {
                         embedded
                         fixedGroupId={groupId}
                         submitLabel="Zur Gruppe hinzufügen"
-                        onTaskCreated={() => {
+                        onTaskCreated={(created) => {
                           setShowAddTask(false);
                           fetchGroup(groupId);
+                          if (created?.id && created.type === 'event') openTask(created);
                         }}
                         onCancel={() => setShowAddTask(false)}
                       />
