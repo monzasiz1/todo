@@ -1,5 +1,5 @@
 ﻿const CACHE_NAME = 'beequ-v14';
-const API_CACHE_NAME = 'beequ-api-v4';
+const API_CACHE_NAME = 'beequ-api-v5';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
@@ -50,6 +50,9 @@ const API_CACHE_BLOCKLIST = [
   '/permissions',
   '/notifications',
   '/profile',
+  // Budgets: nach Hinzufuegen/Loeschen lieferte der Cache sonst den alten
+  // Stand, bis die Seite neu geladen wurde.
+  '/spending',
 ];
 
 // Max. Alter eines API-Cache-Eintrags, ab dem er beim Offline-Fallback

@@ -31,9 +31,34 @@ function writeCache(groups) {
   }
 }
 
+// Zuletzt geoeffnetes Budget merken: beim naechsten Oeffnen sofort anzeigen
+// statt erst Liste + Detail nacheinander vom Server zu laden.
+function getDetailCacheKey() {
+  return `${getCacheKey()}:detail`;
+}
+
+function readDetailCache() {
+  try {
+    const raw = localStorage.getItem(getDetailCacheKey());
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === 'object' && parsed.id != null ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeDetailCache(group) {
+  try {
+    if (group) localStorage.setItem(getDetailCacheKey(), JSON.stringify(group));
+    else localStorage.removeItem(getDetailCacheKey());
+  } catch {
+    // ignore
+  }
+}
+
 export const useSharedSpendingStore = create((set, get) => ({
   groups: readCache() || [],
-  activeGroup: null,
+  activeGroup: readDetailCache(),
   loading: false,
   detailLoading: false,
   error: null,
@@ -57,8 +82,14 @@ export const useSharedSpendingStore = create((set, get) => ({
     try {
       const data = await api.getSpendingGroup(groupId);
       set({ activeGroup: data.group, detailLoading: false });
+      writeDetailCache(data.group);
       return data.group;
     } catch (err) {
+      // Budget weg oder kein Zugriff mehr: gemerkten Stand verwerfen.
+      if (err.status === 403 || err.status === 404) {
+        if (get().activeGroup?.id === groupId) set({ activeGroup: null });
+        writeDetailCache(null);
+      }
       set({ detailLoading: false, error: err.message });
       return null;
     }
@@ -97,6 +128,7 @@ export const useSharedSpendingStore = create((set, get) => ({
         activeGroup: get().activeGroup?.id === groupId ? null : get().activeGroup,
       });
       writeCache(groups);
+      if (readDetailCache()?.id === groupId) writeDetailCache(null);
       return { success: true };
     } catch (err) {
       return { success: false, error: err.message };
@@ -147,6 +179,7 @@ export const useSharedSpendingStore = create((set, get) => ({
         activeGroup: get().activeGroup?.id === groupId ? null : get().activeGroup,
       });
       writeCache(groups);
+      if (readDetailCache()?.id === groupId) writeDetailCache(null);
       return { success: true };
     } catch (err) {
       return { success: false, error: err.message };
@@ -168,10 +201,11 @@ export const useSharedSpendingStore = create((set, get) => ({
   addEntry: async (groupId, payload) => {
     try {
       await api.addSpendingEntry(groupId, payload);
-      if (get().activeGroup?.id === groupId) {
-        await get().fetchGroupDetail(groupId);
-      }
-      await get().fetchGroups();
+      // Detail und Liste parallel nachladen statt nacheinander.
+      await Promise.all([
+        get().activeGroup?.id === groupId ? get().fetchGroupDetail(groupId) : null,
+        get().fetchGroups(),
+      ]);
       return { success: true };
     } catch (err) {
       console.error('addEntry error:', err, err.payload);
@@ -183,10 +217,11 @@ export const useSharedSpendingStore = create((set, get) => ({
   updateEntry: async (groupId, entryId, payload) => {
     try {
       await api.updateSpendingEntry(groupId, entryId, payload);
-      if (get().activeGroup?.id === groupId) {
-        await get().fetchGroupDetail(groupId);
-      }
-      await get().fetchGroups();
+      // Detail und Liste parallel nachladen statt nacheinander.
+      await Promise.all([
+        get().activeGroup?.id === groupId ? get().fetchGroupDetail(groupId) : null,
+        get().fetchGroups(),
+      ]);
       return { success: true };
     } catch (err) {
       console.error('updateEntry error:', err, err.payload);
@@ -198,10 +233,11 @@ export const useSharedSpendingStore = create((set, get) => ({
   deleteEntry: async (groupId, entryId) => {
     try {
       await api.deleteSpendingEntry(groupId, entryId);
-      if (get().activeGroup?.id === groupId) {
-        await get().fetchGroupDetail(groupId);
-      }
-      await get().fetchGroups();
+      // Detail und Liste parallel nachladen statt nacheinander.
+      await Promise.all([
+        get().activeGroup?.id === groupId ? get().fetchGroupDetail(groupId) : null,
+        get().fetchGroups(),
+      ]);
       return { success: true };
     } catch (err) {
       return { success: false, error: err.message };

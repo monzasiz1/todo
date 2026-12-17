@@ -668,8 +668,15 @@ export default function SharedSpendingPage() {
     if (gp && Number.isFinite(Number(gp))) {
       cameFromGroupRef.current = true;
       setFromGroupId(Number(gp));
+      // Gemerktes Budget nicht kurz anzeigen, bevor das Gruppen-Budget da ist.
+      useSharedSpendingStore.getState().setActiveGroup(null);
       openGroupBudget(Number(gp));
       setSearchParams({}, { replace: true });
+    } else {
+      // Gemerktes Budget ist schon sichtbar: parallel zur Liste auffrischen,
+      // statt erst auf die Liste und dann auf das Detail zu warten.
+      const remembered = useSharedSpendingStore.getState().activeGroup;
+      if (remembered?.id != null) fetchGroupDetail(remembered.id);
     }
     fetchGroups();
     fetchFriends();
