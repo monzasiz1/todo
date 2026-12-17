@@ -375,8 +375,8 @@ async function buildGuestView(pool, guest) {
       no_count: participants.filter((p) => p.rsvp === 'no').length,
     };
     if (perms.view_participants) {
-      view.participants = participants.map(({ key, name, color, kind, is_guest, rsvp, is_me }) => ({
-        key, name, color, kind, is_guest, rsvp, is_me: !!is_me,
+      view.participants = participants.map(({ key, name, color, avatar_url, kind, is_guest, rsvp, is_me }) => ({
+        key, name, color, avatar_url: avatar_url || null, kind, is_guest, rsvp, is_me: !!is_me,
       }));
     }
   }
