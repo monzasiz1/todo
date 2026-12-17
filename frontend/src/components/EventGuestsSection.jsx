@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { UserPlus, Users, ThumbsUp, ThumbsDown, Clock } from 'lucide-react';
+import { UserPlus, Users } from 'lucide-react';
 import { api } from '../utils/api';
 import { useTaskStore } from '../store/taskStore';
 import AvatarBadge from './AvatarBadge';
 import EventItemsCard from './EventItemsCard';
 import './GuestAccess.css';
-
-const RSVP_LABEL = { yes: 'Zugesagt', no: 'Abgesagt' };
 
 /**
  * Erweiterung der Termin-Detailansicht:
@@ -25,15 +23,10 @@ export default function EventGuestsSection({ taskId, isOwner, onInviteGuest, ref
     return () => { alive = false; };
   }, [taskId, refreshKey]);
 
-  const yes = guests.filter((g) => g.rsvp === 'yes').length;
-  const no = guests.filter((g) => g.rsvp === 'no').length;
+  // Zu-/Absagen stehen in der Abstimmung, nicht hier.
   const subtitle = guests.length === 0
     ? 'Ohne Account, nur per Link'
-    : [
-      guests.length === 1 ? '1 Gast' : `${guests.length} Gäste`,
-      yes ? `${yes} zugesagt` : null,
-      no ? `${no} abgesagt` : null,
-    ].filter(Boolean).join(' · ');
+    : `${guests.length === 1 ? '1 Gast' : `${guests.length} Gäste`} eingeladen`;
 
   // Karte im Stil von Abstimmung und Aufgaben (rsvp-card)
   return (
@@ -59,21 +52,16 @@ export default function EventGuestsSection({ taskId, isOwner, onInviteGuest, ref
         </div>
       ) : (
         <ul className="ev-guests-list">
-          {guests.map((g) => {
-            const RsvpIcon = g.rsvp === 'yes' ? ThumbsUp : g.rsvp === 'no' ? ThumbsDown : Clock;
-            return (
-              <li key={g.key} className="ev-guest-row">
-                <AvatarBadge name={g.name} color={g.color} size={30} />
-                <div className="ev-guest-text">
-                  <span className="ev-guest-name">{g.name}</span>
-                  <span className="ev-guest-sub">Gast ohne Account</span>
-                </div>
-                <span className={`ev-guest-rsvp is-${g.rsvp || 'open'}`}>
-                  <RsvpIcon size={11} /> {g.rsvp ? RSVP_LABEL[g.rsvp] : 'Offen'}
-                </span>
-              </li>
-            );
-          })}
+          {guests.map((g) => (
+            <li key={g.key} className="ev-guest-row">
+              <AvatarBadge name={g.name} color={g.color} size={30} />
+              <div className="ev-guest-text">
+                <span className="ev-guest-name">{g.name}</span>
+                <span className="ev-guest-sub">Per Link eingeladen</span>
+              </div>
+              <span className="ga-guest-badge">Gast</span>
+            </li>
+          ))}
         </ul>
       )}
     </div>
