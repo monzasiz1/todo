@@ -400,3 +400,58 @@ html[data-theme="dark"] .gv-status-guest { color: #ffb340; }
 .gv-detail.is-mobile-fullscreen .gv-footer {
   margin: 8px 16px calc(24px + env(safe-area-inset-bottom, 0px));
 }
+
+/* ── Gäste: Karte im Stil von Abstimmung/Aufgaben (Akzent Violett) ── */
+.ev-guests-card.ev-guests-card {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, #8E7CFF 22%, var(--border, rgba(60, 60, 67, 0.18)));
+  background:
+    radial-gradient(260px 120px at 0% 0%, color-mix(in srgb, #8E7CFF 13%, transparent), transparent 70%),
+    linear-gradient(165deg, color-mix(in srgb, var(--text, #fff) 3%, var(--card-solid, #fff)), var(--card-solid, #fff));
+  box-shadow: none;
+  overflow: hidden;
+}
+.ev-guests-card .ev-guests-ic { color: #8E7CFF; background: color-mix(in srgb, #8E7CFF 16%, transparent); }
+.ev-guests-invite {
+  margin-left: auto; flex-shrink: 0;
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 6px 11px; border-radius: 999px; cursor: pointer;
+  font-size: 12px; font-weight: 700;
+  color: #7B68F5; background: color-mix(in srgb, #8E7CFF 14%, transparent);
+  border: 1px solid color-mix(in srgb, #8E7CFF 35%, transparent);
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+html[data-theme="dark"] .ev-guests-invite { color: #B3A8FF; }
+.ev-guests-invite:hover { background: color-mix(in srgb, #8E7CFF 22%, transparent); }
+.ev-guests-invite:active { transform: scale(0.97); }
+
+.ev-guests-empty {
+  padding: 12px 14px; border-radius: 12px;
+  font-size: 13px; line-height: 1.45; color: var(--text-secondary, #8e8e93);
+  border: 1px dashed color-mix(in srgb, #8E7CFF 30%, transparent);
+  background: color-mix(in srgb, #8E7CFF 5%, transparent);
+}
+
+.ev-guests-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ev-guest-row {
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+  padding: 8px 10px; border-radius: 12px;
+  background: color-mix(in srgb, var(--text, #000) 4%, transparent);
+}
+.ev-guest-text { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.ev-guest-name {
+  font-size: 14px; font-weight: 650; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ev-guest-sub { font-size: 11.5px; color: var(--text-tertiary, #aeaeb2); }
+.ev-guest-rsvp {
+  display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
+  padding: 4px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+}
+.ev-guest-rsvp.is-yes  { color: #34C759; background: color-mix(in srgb, #34C759 15%, transparent); }
+.ev-guest-rsvp.is-no   { color: #FF6B60; background: color-mix(in srgb, #FF453A 15%, transparent); }
+.ev-guest-rsvp.is-open { color: var(--text-secondary, #8e8e93); background: color-mix(in srgb, var(--text, #000) 7%, transparent); }
