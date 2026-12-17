@@ -176,7 +176,7 @@ Menschen OHNE BeeQu-Konto zu einem Termin einladen.
 ═══ 16. KONTO & ANMELDUNG ═══
 • Registrieren mit Name, E-Mail und Passwort (mind. 6 Zeichen); danach 6-stelligen Code aus der E-Mail eingeben (10 Minuten gültig, ggf. Spam-Ordner prüfen).
 • Anmelden mit E-Mail und Passwort, bei aktivierter 2FA zusätzlich mit dem Code.
-• Passwort vergessen: Eine Zurücksetzen-Funktion direkt in der App gibt es aktuell nicht – bitte über den Support-Button melden.
+• Passwort vergessen: Auf der Anmeldeseite unter dem Passwortfeld "Passwort vergessen?" tippen, E-Mail eingeben, den 6-stelligen Code aus der E-Mail eingeben (15 Minuten gültig, ggf. Spam-Ordner prüfen) und ein neues Passwort festlegen. Nach 5 falschen Versuchen einen neuen Code anfordern.
 • Wird man abgemeldet (z.B. Sitzung abgelaufen), einfach neu anmelden; Daten bleiben erhalten.
 
 ═══ 17. SICHERHEIT & MELDEN ═══

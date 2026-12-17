@@ -265,6 +265,18 @@ export const api = {
       body: JSON.stringify({ name, email, password }),
     }),
 
+  forgotPassword: (email) =>
+    request('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+
+  resetPassword: (email, code, password) =>
+    request('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ email, code, password }),
+    }),
+
   verifyCode: (email, code) =>
     request('/auth/verify-code', {
       method: 'POST',

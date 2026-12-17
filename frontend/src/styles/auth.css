@@ -564,3 +564,20 @@ html[data-theme="dark"]:has(.bq-auth-page) body {
 
 /* Code-Bestaetigung: Kerlchen gucken auch hier drueber (und jubeln) */
 .bq-verify-card:has(.peek-buddies) { position: relative; margin-top: 56px; }
+
+/* ── Passwort vergessen: Link unter dem Passwortfeld ── */
+.bq-auth-forgot-link {
+  justify-self: end;
+  margin-top: -2px;
+  background: none;
+  border: none;
+  padding: 2px 0;
+  color: #007AFF;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.18s;
+}
+.bq-auth-forgot-link:hover { opacity: 0.75; text-decoration: underline; }
+.bq-auth-forgot-link:disabled { opacity: 0.5; cursor: default; text-decoration: none; }

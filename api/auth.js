@@ -2,6 +2,22 @@ const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const { getPool } = require('./_lib/db');
 const { verifyToken, generateToken, cors } = require('./_lib/auth');
+const { ensureSchemaOnce } = require('./_lib/schemaOnce');
+
+// Passwort-Reset: Code nur gehasht speichern, an die Nutzer-ID gebunden.
+function hashResetCode(userId, code) {
+  return crypto.createHash('sha256').update(`${userId}:${code}:${process.env.JWT_SECRET || ''}`).digest('hex');
+}
+
+// Spalten absichern (in Produktion laeuft die Schema-Init beim Start nicht).
+async function ensurePasswordResetColumns(pool) {
+  await ensureSchemaOnce(pool, 'users.password_reset.v2', async () => {
+    await pool.query(`ALTER TABLE users
+      ADD COLUMN IF NOT EXISTS password_reset_token VARCHAR(128) DEFAULT NULL,
+      ADD COLUMN IF NOT EXISTS password_reset_requested_at TIMESTAMPTZ DEFAULT NULL,
+      ADD COLUMN IF NOT EXISTS password_reset_attempts INTEGER NOT NULL DEFAULT 0`);
+  });
+}
 
 function getOtp() {
   try {
@@ -556,27 +572,33 @@ module.exports = async function handler(req, res) {
     }
   }
 
-  /* ── POST /api/auth/forgot-password (public) ── */
+  /* ── POST /api/auth/forgot-password (public) ──
+     Schickt einen 6-stelligen Code per E-Mail (15 Min gültig). Code statt Link,
+     damit der Ablauf auch in der iPhone-App ohne Browserwechsel funktioniert. */
   if (action === 'forgot-password' && req.method === 'POST') {
-    const { email } = req.body;
+    const email = String(req.body?.email || '').trim().toLowerCase();
     if (!email) return res.status(400).json({ error: 'E-Mail erforderlich' });
     try {
       const pool = getPool();
-      const row = await pool.query('SELECT id, name FROM users WHERE email = $1', [email]);
-      // Immer 200 zurückgeben — verhindert User-Enumeration
+      await ensurePasswordResetColumns(pool);
+      const row = await pool.query('SELECT id, name, password_reset_requested_at FROM users WHERE LOWER(email) = $1', [email]);
+      // Immer gleiche Antwort - verhindert, dass man testen kann, welche E-Mails registriert sind.
       if (row.rows.length === 0) return res.json({ success: true });
 
-      const { id, name } = row.rows[0];
-      const token = crypto.randomBytes(32).toString('hex');
+      const { id, name, password_reset_requested_at: lastRequest } = row.rows[0];
+      // Höchstens ein Code pro Minute, sonst lässt sich das Postfach fluten.
+      if (lastRequest && Date.now() - new Date(lastRequest).getTime() < 60 * 1000) {
+        return res.json({ success: true });
+      }
+
+      const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
       await pool.query(
-        `UPDATE users SET password_reset_token = $2, password_reset_requested_at = NOW() WHERE id = $1`,
-        [id, token]
+        `UPDATE users SET password_reset_token = $2, password_reset_requested_at = NOW(), password_reset_attempts = 0 WHERE id = $1`,
+        [id, hashResetCode(id, code)]
       );
-      const base = process.env.APP_BASE_URL || 'https://beequ.de';
-      const resetUrl = `${base}/reset-password?token=${token}`;
       try {
-        const { sendPasswordResetMail } = require('./_lib/mailer');
-        if (sendPasswordResetMail) await sendPasswordResetMail({ to: email, name, resetUrl });
+        const { sendPasswordResetCodeMail } = require('./_lib/mailer');
+        await sendPasswordResetCodeMail({ to: email, name, code });
       } catch (mailErr) {
         console.error('Passwort-Reset-Mail Fehler:', mailErr.message);
       }
@@ -587,31 +609,54 @@ module.exports = async function handler(req, res) {
     }
   }
 
-  /* ── POST /api/auth/reset-password (public) ── */
+  /* ── POST /api/auth/reset-password (public) ── { email, code, password } */
   if (action === 'reset-password' && req.method === 'POST') {
-    const { token, password } = req.body;
-    if (!token || !password) return res.status(400).json({ error: 'Token und Passwort erforderlich' });
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const code = String(req.body?.code || '').replace(/\D/g, '');
+    const password = String(req.body?.password || '');
+    if (!email || code.length !== 6 || !password) {
+      return res.status(400).json({ error: 'E-Mail, 6-stelliger Code und neues Passwort erforderlich' });
+    }
     if (password.length < 6) return res.status(400).json({ error: 'Passwort muss mindestens 6 Zeichen haben' });
+    const invalid = 'Code ungültig oder abgelaufen. Fordere einen neuen Code an.';
     try {
       const pool = getPool();
+      await ensurePasswordResetColumns(pool);
       const row = await pool.query(
-        `SELECT id, email, name FROM users
-         WHERE password_reset_token = $1
-           AND password_reset_requested_at > NOW() - INTERVAL '1 hour'`,
-        [token]
+        `SELECT id, email, name, password_reset_token, COALESCE(password_reset_attempts, 0) AS attempts
+           FROM users
+          WHERE LOWER(email) = $1
+            AND password_reset_token IS NOT NULL
+            AND password_reset_requested_at > NOW() - INTERVAL '15 minutes'`,
+        [email]
       );
-      if (row.rows.length === 0)
-        return res.status(400).json({ error: 'Link ungültig oder abgelaufen (1h).' });
+      if (row.rows.length === 0) return res.status(400).json({ error: invalid });
 
-      const { id, email, name } = row.rows[0];
+      const user = row.rows[0];
+      // Nach 5 Fehlversuchen ist der Code verbrannt (Schutz gegen Durchprobieren).
+      if (user.attempts >= 5) {
+        await pool.query('UPDATE users SET password_reset_token = NULL WHERE id = $1', [user.id]);
+        return res.status(429).json({ error: 'Zu viele Versuche. Fordere einen neuen Code an.' });
+      }
+      const expected = Buffer.from(String(user.password_reset_token));
+      const given = Buffer.from(hashResetCode(user.id, code));
+      if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) {
+        await pool.query('UPDATE users SET password_reset_attempts = COALESCE(password_reset_attempts, 0) + 1 WHERE id = $1', [user.id]);
+        const left = Math.max(0, 4 - user.attempts);
+        return res.status(400).json({ error: left > 0 ? `Code ist falsch. Noch ${left} Versuch${left === 1 ? '' : 'e'}.` : invalid });
+      }
+
       const hash = await bcrypt.hash(password, 12);
+      // Wer den Code aus der Mail hat, besitzt die Adresse -> E-Mail gilt als bestätigt.
       await pool.query(
-        `UPDATE users SET password = $2, password_reset_token = NULL, password_reset_requested_at = NULL WHERE id = $1`,
-        [id, hash]
+        `UPDATE users SET password = $2, password_reset_token = NULL, password_reset_requested_at = NULL,
+                password_reset_attempts = 0, email_verified = true
+          WHERE id = $1`,
+        [user.id, hash]
       );
       try {
         const { sendPasswordChangedMail } = require('./_lib/mailer');
-        if (sendPasswordChangedMail) await sendPasswordChangedMail({ to: email, name });
+        if (sendPasswordChangedMail) await sendPasswordChangedMail({ to: user.email, name: user.name });
       } catch { /* ignore */ }
       return res.json({ success: true });
     } catch (err) {
