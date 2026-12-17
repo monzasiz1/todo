@@ -410,6 +410,10 @@ INTENT ERKENNUNG:
      "hab ich noch Platz", "wann passt es", "wann wäre ein guter Zeitpunkt"
    - Beispiele: "Wo hab ich noch Kapazitäten?", "Wann kann ich zum Sport?", "Welcher Tag ist noch frei?"
    - Auch Fragen nach dem eigenen Plan: "Was steht morgen an?", "Welche Termine habe ich Freitag?", "Hab ich heute noch was?", "Was ist diese Woche los?"
+   - Fragen nach bestimmten Einträgen, auch in der Vergangenheit: "Wann war ich beim Zahnarzt?", "Wann war der letzte Friseurtermin?", "Wann ist das nächste Training?", "Wie oft war ich im Mai beim Sport?", "Was hatte ich letzte Woche Dienstag?", "Wo ist das Meeting morgen?"
+   - search_terms: die Kern-Stichwörter des gesuchten Eintrags (Substantive, Grundform, ohne "Termin"), z.B. "Wann war der Zahnarzttermin?" → ["Zahnarzt"], "letzter Friseur" → ["Friseur", "Frisör"], "Elternabend Schule" → ["Elternabend"]. Allgemeine Fragen ohne bestimmten Eintrag → null.
+   - date_from/date_to: nur wenn die Frage einen Zeitraum nennt ("letzte Woche", "im März", "gestern", "diesen Monat") → erster und letzter Tag als YYYY-MM-DD, sonst null.
+   - Fragen beginnen oft mit wann, wie oft, was, wo, welche, hab ich, hatte ich, bin ich – solche Fragen sind IMMER "query", nie "create".
    - WICHTIG: Kein task_title nötig, kein new_date/time nötig
 
 ABGRENZUNG (sehr wichtig, Fehler hier löschen oder verändern echte Daten):
@@ -454,6 +458,9 @@ Antworte NUR mit validem JSON:
   "updates": {} oder null (nur bei update: z.B. {"time": "08:30", "recurrence_rule": "yearly", "recurrence_interval": 1, "recurrence_end": null}),
   "scope": "single oder all",
   "target_date": "YYYY-MM-DD oder null (das Datum des spezifischen Vorkommens bei scope=single)",
+  "search_terms": ["Stichwort"] oder null (nur bei query),
+  "date_from": "YYYY-MM-DD oder null (nur bei query mit Zeitraum)",
+  "date_to": "YYYY-MM-DD oder null (nur bei query mit Zeitraum)",
   "confidence": 0.0-1.0
 }`;
 
@@ -491,6 +498,11 @@ Antworte NUR mit validem JSON:
       updates: parsed.updates || null,
       scope: ['single', 'all'].includes(parsed.scope) ? parsed.scope : 'all',
       target_date: parsed.target_date || null,
+      search_terms: Array.isArray(parsed.search_terms)
+        ? parsed.search_terms.map((t) => String(t || '').trim()).filter((t) => t.length >= 2).slice(0, 5)
+        : null,
+      date_from: /^\d{4}-\d{2}-\d{2}$/.test(String(parsed.date_from || '')) ? parsed.date_from : null,
+      date_to: /^\d{4}-\d{2}-\d{2}$/.test(String(parsed.date_to || '')) ? parsed.date_to : null,
       confidence: parsed.confidence || 0.5,
     };
   } catch {
@@ -498,25 +510,71 @@ Antworte NUR mit validem JSON:
   }
 }
 
+// Eine Zeile pro Eintrag fuer den Prompt: "Mo 12.05.2026 10:00–11:00 · Zahnarzt · ..."
+function formatQueryItem(t) {
+  const shortDays = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+  const d = t.date ? String(t.date).slice(0, 10) : null;
+  let when = 'ohne Datum';
+  if (d) {
+    const [y, m, day] = d.split('-');
+    when = `${shortDays[new Date(`${d}T00:00:00Z`).getUTCDay()]} ${day}.${m}.${y}`;
+    if (t.date_end && String(t.date_end).slice(0, 10) !== d) {
+      const [y2, m2, d2] = String(t.date_end).slice(0, 10).split('-');
+      when += ` bis ${d2}.${m2}.${y2}`;
+    }
+  }
+  const time = t.time ? ` ${String(t.time).slice(0, 5)}${t.time_end ? `–${String(t.time_end).slice(0, 5)}` : ''} Uhr` : (d ? ' ganztägig' : '');
+  const parts = [`${when}${time}`, t.title];
+  if (t.location) parts.push(`Ort: ${t.location}`);
+  parts.push(t.type === 'event' ? 'Termin' : 'Aufgabe');
+  if (t.completed) parts.push('erledigt');
+  if (t.group_name) parts.push(`Gruppe: ${t.group_name}`);
+  if (t.recurring) parts.push('Serie');
+  return `• ${parts.join(' · ')}`;
+}
+
 async function answerCalendarQueryWithAI(question, calendarContext) {
   const key = process.env.MISTRAL_API_KEY;
   if (!key) throw new Error('MISTRAL_API_KEY nicht konfiguriert');
 
-  const systemPrompt = `Du bist ein hilfreicher Kalender-Assistent der BeeQu-App.
-Der Nutzer stellt eine Frage über seinen Kalender: was ansteht, wann er frei ist oder wann etwas gut passt.
-Antworte auf Deutsch, konkret, freundlich und kurz (max. 4 Sätze).
-Nenne spezifische Tage und Uhrzeiten. Wenn du Sport oder Aktivitäten empfiehlst, nenne den besten Tag dafür.
-Nutze keine Markdown-Formatierung, schreibe normalen Text.
+  const ctx = calendarContext || {};
+  const days = ctx.days || [];
+  const past = ctx.matches?.past || [];
+  const upcoming = ctx.matches?.upcoming || [];
+  const range = ctx.range || null;
+  const terms = ctx.terms || [];
 
-Heutiges Datum: ${calendarContext.today} (${calendarContext.todayName})
+  const systemPrompt = `Du bist der Kalender-Assistent der App BeeQu. Der Nutzer fragt nach seinen eigenen Aufgaben und Terminen: wann etwas war oder ist, was ansteht, wie oft etwas vorkam, wann er Zeit hat.
 
-Termine und Aufgaben der nächsten 14 Tage:
-${calendarContext.days.map(d => {
-  const events = d.tasks.length === 0
-    ? 'Nichts eingetragen – komplett frei'
-    : d.tasks.map(t => `  • ${t.title}${t.time ? ` um ${t.time}${t.time_end ? `–${t.time_end}` : ''}` : ' (ganztägig)'}`).join('\n');
-  return `${d.dayName}, ${d.date}:\n${events}`;
-}).join('\n\n')}`;
+Jetzt: ${ctx.todayName || ''}, ${ctx.today || ''}${ctx.nowTime ? `, ${ctx.nowTime} Uhr` : ''}
+
+REGELN
+- Antworte NUR mit den Daten unten. Erfinde keine Termine, Uhrzeiten oder Orte.
+- Ist nichts Passendes dabei, sag das klar (z.B. "Ich finde keinen Termin mit Zahnarzt") und schlag ggf. ein anderes Stichwort vor.
+- "Wann war ..." → der letzte passende Eintrag VOR jetzt (Abschnitt "Vergangene Treffer"). "Wann ist/hab ich ... (wieder)" → der nächste ab heute ("Kommende Treffer").
+- Nenne Wochentag, Datum und Uhrzeit, z.B. "am Dienstag, 12. Mai 2026 um 10:00 Uhr". Bei Bedarf relativ ergänzen ("vor 3 Wochen", "übermorgen").
+- "Wie oft" → zählen, was in den Daten steht; bei Serien sagen, dass es eine Serie ist.
+- Freie-Zeit-Fragen → aus "Die nächsten 14 Tage" konkrete freie Tage/Zeitfenster nennen.
+- Deutsch, freundlich, kurz (1–4 Sätze). Kein Markdown, keine Sternchen. Aufzählungen nur mit "•".
+
+${terms.length > 0 ? `SUCHE NACH: ${terms.join(', ')}
+
+Vergangene Treffer (neueste zuerst):
+${past.length ? past.map(formatQueryItem).join('\n') : '(keine)'}
+
+Kommende Treffer (nächste zuerst):
+${upcoming.length ? upcoming.map(formatQueryItem).join('\n') : '(keine)'}
+` : ''}${range ? `
+EINTRÄGE IM ZEITRAUM ${range.from} bis ${range.to}:
+${range.items.length ? range.items.map(formatQueryItem).join('\n') : '(keine)'}
+` : ''}
+DIE NÄCHSTEN 14 TAGE:
+${days.map((d) => {
+  const items = d.tasks.length === 0
+    ? '  frei – nichts eingetragen'
+    : d.tasks.map((t) => `  • ${t.title}${t.time ? ` ${String(t.time).slice(0, 5)}${t.time_end ? `–${String(t.time_end).slice(0, 5)}` : ''}` : ' (ganztägig)'}`).join('\n');
+  return `${d.dayName}, ${d.date}:\n${items}`;
+}).join('\n')}`;
 
   const response = await fetch(MISTRAL_API_URL, {
     method: 'POST',
@@ -528,10 +586,10 @@ ${calendarContext.days.map(d => {
       model: 'mistral-small-latest',
       messages: [
         { role: 'system', content: systemPrompt },
-        { role: 'user', content: question },
+        { role: 'user', content: String(question).slice(0, 500) },
       ],
-      temperature: 0.4,
-      max_tokens: 250,
+      temperature: 0.2,
+      max_tokens: 400,
     }),
   });
 

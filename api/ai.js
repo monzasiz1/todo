@@ -35,6 +35,78 @@ function formatDateOnly(dateObj) {
   return dateObj.toISOString().split('T')[0];
 }
 
+// Fuer Kalenderfragen der KI-Eingabe: alle Eintraege, die der Nutzer sehen darf
+// (eigene, geteilte, Gruppen), optional nach Zeitraum und Stichwoertern gefiltert.
+async function fetchTasksForQuery(pool, userId, collabEnabled, { from = null, to = null, terms = null, completed = null, order = 'asc', limit = 40 } = {}) {
+  const visible = collabEnabled
+    ? `WITH visible_ids AS (
+         SELECT t.id FROM tasks t WHERE t.user_id = $1
+         UNION ALL
+         SELECT t.id FROM tasks t
+          WHERE t.visibility = 'shared'
+            AND EXISTS (
+              SELECT 1 FROM friends f
+               WHERE f.status = 'accepted'
+                 AND ((f.user_id = t.user_id AND f.friend_id = $1) OR (f.user_id = $1 AND f.friend_id = t.user_id))
+            )
+         UNION ALL
+         SELECT tp.task_id AS id FROM task_permissions tp WHERE tp.user_id = $1 AND tp.can_view = true
+         UNION ALL
+         SELECT gt.task_id AS id FROM group_tasks gt JOIN group_members gm ON gm.group_id = gt.group_id WHERE gm.user_id = $1
+       ),
+       task_ids AS (SELECT DISTINCT id FROM visible_ids)`
+    : `WITH task_ids AS (SELECT t.id FROM tasks t WHERE t.user_id = $1)`;
+  const groupName = collabEnabled
+    ? `(SELECT g.name FROM group_tasks gt JOIN groups g ON g.id = gt.group_id WHERE gt.task_id = t.id LIMIT 1)`
+    : 'NULL';
+  const patterns = Array.isArray(terms) && terms.length > 0
+    ? terms.map((s) => `%${String(s).replace(/[\\%_]/g, (c) => `\\${c}`)}%`)
+    : null;
+  const { rows } = await pool.query(
+    `${visible}
+     SELECT t.id, t.title, to_char(t.date, 'YYYY-MM-DD') AS date, to_char(t.date_end, 'YYYY-MM-DD') AS date_end,
+            t.time, t.time_end, t.type, t.completed, t.location,
+            (t.recurrence_rule IS NOT NULL OR t.recurrence_parent_id IS NOT NULL) AS recurring,
+            ${groupName} AS group_name
+       FROM task_ids ids
+       JOIN tasks t ON t.id = ids.id
+      WHERE ($2::date IS NULL OR COALESCE(t.date_end, t.date) >= $2::date)
+        AND ($3::date IS NULL OR t.date <= $3::date)
+        AND ($4::text[] IS NULL OR t.title ILIKE ANY($4::text[]) OR t.description ILIKE ANY($4::text[]) OR t.location ILIKE ANY($4::text[]))
+        AND ($5::boolean IS NULL OR t.completed = $5::boolean)
+        AND t.date IS NOT NULL
+      ORDER BY t.date ${order === 'desc' ? 'DESC' : 'ASC'}, t.time ${order === 'desc' ? 'DESC' : 'ASC'} NULLS LAST
+      LIMIT $6`,
+    [userId, from, to, patterns, completed, Math.min(Math.max(limit, 1), 120)]
+  );
+  return rows;
+}
+
+const QUESTION_START = /^(wann|wie\s+oft|wie\s+viele|wie\s+lange|welche[nrs]?|was\s+(steht|hab|habe|hatte|ist|war|mach)|wo\s+(ist|war|findet|sind)|hab(e)?\s+ich|hatte\s+ich|bin\s+ich|war\s+ich|gibt\s+es|when|what|how\s+often|do\s+i|did\s+i)\b/i;
+
+function looksLikeQuestion(input) {
+  const s = String(input || '').trim();
+  if (!s) return false;
+  if (/^(erinner|denk|nicht vergessen)/i.test(s)) return false;
+  return QUESTION_START.test(s) || /\?\s*$/.test(s);
+}
+
+// Grobe Stichwoerter, falls die KI keine geliefert hat: Substantive (gross geschrieben)
+// ohne Fuellwoerter, z.B. "Wann war der Zahnarzttermin?" -> ["Zahnarzt"].
+function guessSearchTerms(input) {
+  const stop = new Set(['wann', 'termin', 'termine', 'aufgabe', 'aufgaben', 'uhr', 'tag', 'woche', 'monat', 'jahr', 'heute', 'morgen', 'gestern', 'kalender', 'ich', 'mein', 'meine', 'meinen', 'der', 'die', 'das', 'den', 'dem', 'zeit', 'wochenende', 'januar', 'februar', 'märz', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'dezember', 'montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag', 'sonntag']);
+  const words = String(input || '').replace(/[?!.,;:]/g, ' ').split(/\s+/).filter(Boolean);
+  const out = [];
+  for (let i = 1; i < words.length; i++) {
+    let w = words[i];
+    if (!/^[A-ZÄÖÜ]/.test(w)) continue;
+    w = w.replace(/(termins?|termine)$/i, '');
+    if (w.length < 3 || stop.has(w.toLowerCase())) continue;
+    out.push(w);
+  }
+  return out.slice(0, 4);
+}
+
 function shiftDate(dateValue, days) {
   const d = toDateOnly(dateValue);
   if (!d) return null;
@@ -847,6 +919,13 @@ module.exports = async function handler(req, res) {
         time: t.time,
       })), { tz });
 
+      // Sicherheitsnetz: Eine Frage darf nie als neue Aufgabe angelegt werden
+      // (sonst entsteht ein Eintrag "Wann war der Zahnarzt?").
+      if (intent.intent === 'create' && looksLikeQuestion(input)) {
+        intent.intent = 'query';
+        if (!intent.search_terms || intent.search_terms.length === 0) intent.search_terms = guessSearchTerms(input);
+      }
+
       // === CREATE → delegate to parse-and-create logic ===
       // Hier NICHT abrechnen: das Kontingent wird im /parse-and-create-Schritt
       // verbraucht, damit ein einzelnes Erstellen nicht doppelt zaehlt.
@@ -869,39 +948,49 @@ module.exports = async function handler(req, res) {
       if (intent.intent === 'query') {
         const zoneNow = nowInZone(tz);
         const today = zoneNow.date;
-
-        // Fetch tasks for the next 14 days
         const end = addDays(today, 13);
-        const { rows: upcoming } = await pool.query(
-          `SELECT title, date, time, time_end, type
-           FROM tasks
-           WHERE user_id = $1
-             AND date >= $2 AND date <= $3
-             AND completed = false
-           ORDER BY date ASC, time ASC NULLS LAST`,
-          [user.id, today, end]
-        );
 
-        // Build per-day calendar context
+        // Die naechsten 14 Tage (offen) fuer Frei-Zeit-Fragen und "was steht an".
+        const upcoming = await fetchTasksForQuery(pool, user.id, collabEnabled, { from: today, to: end, completed: false, limit: 120 });
         const calDays = [];
         for (let i = 0; i < 14; i++) {
           const dateStr = addDays(today, i);
           calDays.push({
             date: dateStr,
             dayName: DAY_NAMES[new Date(`${dateStr}T00:00:00Z`).getUTCDay()],
-            tasks: upcoming.filter(t => {
-              const td = t.date instanceof Date
-                ? t.date.toISOString().split('T')[0]
-                : String(t.date).substring(0, 10);
-              return td === dateStr;
-            }).map(t => ({ title: t.title, time: t.time, time_end: t.time_end })),
+            tasks: upcoming
+              .filter((t) => t.date <= dateStr && (t.date_end || t.date) >= dateStr)
+              .map((t) => ({ title: t.title, time: t.time, time_end: t.time_end })),
           });
+        }
+
+        // Gezielte Suche ("Wann war der Zahnarzt?"): letzte Treffer vor heute + naechste ab heute.
+        const terms = Array.isArray(intent.search_terms) ? intent.search_terms : null;
+        let matches = null;
+        if (terms && terms.length > 0) {
+          const [past, next] = await Promise.all([
+            fetchTasksForQuery(pool, user.id, collabEnabled, { to: addDays(today, -1), terms, order: 'desc', limit: 20 }),
+            fetchTasksForQuery(pool, user.id, collabEnabled, { from: today, terms, order: 'asc', limit: 20 }),
+          ]);
+          matches = { past, upcoming: next };
+        }
+
+        // Zeitraum aus der Frage ("letzte Woche", "im Maerz"), hoechstens ein Jahr.
+        let range = null;
+        if (intent.date_from && intent.date_to && intent.date_from <= intent.date_to) {
+          const to = intent.date_to > addDays(intent.date_from, 366) ? addDays(intent.date_from, 366) : intent.date_to;
+          const items = await fetchTasksForQuery(pool, user.id, collabEnabled, { from: intent.date_from, to, terms, limit: 80 });
+          range = { from: intent.date_from, to, items };
         }
 
         const answer = await answerCalendarQueryWithAI(input, {
           today,
           todayName: zoneNow.weekday,
+          nowTime: zoneNow.time,
           days: calDays,
+          matches,
+          range,
+          terms: terms || [],
         });
 
         return res.json({ intent: 'query', answer });
