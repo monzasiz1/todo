@@ -908,7 +908,9 @@ export const api = {
 
   // Aufgaben zum Termin (Mitglieder und Gaeste koennen uebernehmen)
   getEventItems: (taskId) =>
-    request(`/guest-access/items?taskId=${encodeURIComponent(taskId)}`),
+    request(`/guest-access/items?taskId=${encodeURIComponent(taskId)}`, { cache: 'no-store' }),
+  setEventItemsEnabled: (taskId, enabled) =>
+    request('/guest-access/items/settings', { method: 'PUT', body: JSON.stringify({ taskId, enabled: enabled === true }) }),
   addEventItem: (taskId, title) =>
     request('/guest-access/items', { method: 'POST', body: JSON.stringify({ taskId, title }) }),
   updateEventItem: (itemId, payload) =>

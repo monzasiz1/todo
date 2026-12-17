@@ -12,14 +12,16 @@
  *
  * Registrierte Teilnehmer (Bearer-JWT, Zugriff auf den Termin):
  *   GET    /api/guest-access/participants?taskId=   Gaeste in der Teilnehmeruebersicht
- *   GET    /api/guest-access/items?taskId=          Aufgaben zum Termin
- *   POST   /api/guest-access/items                  { taskId, title }
+ *   GET    /api/guest-access/items?taskId=          Aufgaben zum Termin { enabled, can_manage, items }
+ *   PUT    /api/guest-access/items/settings         { taskId, enabled } Aufgaben ein-/ausschalten
+ *   POST   /api/guest-access/items                  { taskId, title } (nur wenn aktiviert)
  *   PATCH  /api/guest-access/items/:id              { claim?, done?, title? }
  *   DELETE /api/guest-access/items/:id
  *
  * Gast (ohne Account):
  *   GET    /api/guest-access/open/:token            Einladung pruefen (oeffentlich)
  *   POST   /api/guest-access/join                   { token, name } -> Gast-Sitzung
+ *                                                   (Name pro Termin eindeutig, sonst 409 name_taken)
  *   (alle folgenden mit "Authorization: Guest <sitzungstoken>")
  *   GET    /api/guest-access/me                     freigegebene Terminansicht
  *   POST   /api/guest-access/me/vote                { status: 'yes'|'no'|null }
@@ -59,6 +61,37 @@ function sendError(res, status, error, extra = {}) {
 
 const INVALID_LINK = 'Dieser Einladungslink ist ungültig, abgelaufen oder wurde widerrufen.';
 const SESSION_GONE = 'Dein Gastzugang ist abgelaufen oder wurde beendet.';
+
+const NAME_TAKEN = 'Dieser Name ist bei diesem Termin bereits vergeben. Bitte wähle einen anderen, z. B. mit dem Anfangsbuchstaben deines Nachnamens.';
+function nameTaken(res) {
+  return sendError(res, 409, NAME_TAKEN, { code: 'name_taken' });
+}
+
+// Ein Gastname darf pro Termin nur einmal vorkommen – weder als anderer Gast
+// (egal ueber welchen Link) noch als Name eines registrierten Teilnehmers
+// (Organisator, Gruppenmitglied, freigegebene Person), damit sich niemand
+// als jemand anderes ausgeben kann. Vergleich ohne Gross-/Kleinschreibung.
+async function isNameTaken(pool, taskId, name) {
+  const { rows } = await pool.query(
+    `SELECT 1 FROM task_guests WHERE task_id = $1 AND LOWER(name) = LOWER($2) LIMIT 1`,
+    [taskId, name]
+  );
+  if (rows.length) return true;
+  const wanted = name.toLocaleLowerCase('de-DE');
+  const participants = await loadParticipants(pool, taskId, null);
+  return participants.some((p) => !p.is_guest
+    && String(p.name || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('de-DE') === wanted);
+}
+
+function inviteFull(res) {
+  return sendError(res, 409,
+    'Dieser Einladungslink wurde bereits verwendet. Bitte frag die Person, die dich eingeladen hat, nach einem eigenen Link.',
+    { code: 'invite_full' });
+}
+
+function itemsDisabled(res) {
+  return sendError(res, 409, 'Aufgaben sind für diesen Termin nicht aktiviert.', { code: 'items_disabled' });
+}
 
 function toInt(value) {
   const n = Number.parseInt(String(value ?? ''), 10);
@@ -297,7 +330,7 @@ async function buildGuestView(pool, guest) {
   const occ = guest.occurrence_date;
   const { rows } = await pool.query(
     `SELECT t.id, t.title, t.description, t.date, t.date_end, t.time, t.time_end, t.location, t.type,
-            t.recurrence_rule, t.enable_group_rsvp, u.name AS organizer_name
+            t.recurrence_rule, t.enable_group_rsvp, t.enable_event_items, u.name AS organizer_name
        FROM tasks t LEFT JOIN users u ON u.id = t.user_id
       WHERE t.id = $1`,
     [taskId]
@@ -344,7 +377,8 @@ async function buildGuestView(pool, guest) {
     view.comments = await loadComments(pool, taskId, occ, guest.id);
   }
 
-  if (perms.view_items) {
+  // Aufgaben sind wie die Abstimmung optional: nur wenn fuer den Termin aktiviert.
+  if (perms.view_items && t.enable_event_items === true) {
     view.items = await loadItems(pool, taskId, occ, { guestId: guest.id });
   }
 
@@ -515,45 +549,46 @@ module.exports = async function handler(req, res) {
       const parsed = ga.sanitizeGuestName(body.name);
       if (parsed.error) return sendError(res, 400, parsed.error);
 
-      // 1) Gleicher Name auf derselben Einladung => derselbe Gast (neues Geraet).
-      let guestRow = (await pool.query(
-        `SELECT id, name, avatar_color, permissions, expires_at FROM task_guests
-          WHERE invite_id = $1 AND LOWER(name) = LOWER($2) AND expires_at > NOW()`,
-        [invite.id, parsed.name]
-      )).rows[0];
+      // Ein Name ist pro Termin eindeutig und wird nie "uebernommen": Wer
+      // einen vergebenen Namen eingibt, bekommt KEINEN Zugriff auf den
+      // bestehenden Gast, sondern muss einen anderen Namen waehlen.
+      // Abgelaufene Gaeste dieses Termins zuerst entfernen, damit ihr Name
+      // wieder frei ist (sonst erst beim naechsten Purge).
+      await pool.query(
+        `DELETE FROM task_guests g USING task_guest_invites i
+          WHERE i.id = g.invite_id AND g.task_id = $1 AND (g.expires_at <= NOW() OR i.expires_at <= NOW())`,
+        [invite.task_id]
+      );
+      // Volle Links zuerst abweisen: Ein verbrauchter persoenlicher Link darf
+      // nicht zum Durchprobieren von Namen taugen.
+      if (invite.guest_count >= invite.max_guests) return inviteFull(res);
+      if (await isNameTaken(pool, invite.task_id, parsed.name)) return nameTaken(res);
 
-      // 2) Sonst neuen Gast anlegen – Kapazitaet atomar im INSERT geprueft.
-      if (!guestRow) {
-        const { rows: taskCount } = await pool.query(
-          `SELECT COUNT(*)::int AS n FROM task_guests WHERE task_id = $1 AND expires_at > NOW()`,
-          [invite.task_id]
-        );
-        if (taskCount[0].n >= MAX_GUESTS_PER_TASK) {
-          return sendError(res, 409, 'Für diesen Termin sind keine weiteren Gäste möglich.');
-        }
-        try {
-          guestRow = (await pool.query(
-            `INSERT INTO task_guests (invite_id, task_id, name, avatar_color, permissions, expires_at)
-             SELECT $1, $2, $3, $4, $5::jsonb, $6
-              WHERE (SELECT COUNT(*) FROM task_guests WHERE invite_id = $1 AND expires_at > NOW()) < $7
-             RETURNING id, name, avatar_color, permissions, expires_at`,
-            [invite.id, invite.task_id, parsed.name, ga.pickGuestColor(`${invite.id}:${parsed.name.toLowerCase()}`),
-              JSON.stringify(invite.permissions), invite.expires_at, invite.max_guests]
-          )).rows[0];
-        } catch (err) {
-          if (err.code !== '23505') throw err; // paralleler Beitritt mit gleichem Namen
-          guestRow = (await pool.query(
-            `SELECT id, name, avatar_color, permissions, expires_at FROM task_guests
-              WHERE invite_id = $1 AND LOWER(name) = LOWER($2)`,
-            [invite.id, parsed.name]
-          )).rows[0];
-        }
-        if (!guestRow) {
-          return sendError(res, 409,
-            'Dieser Einladungslink wurde bereits verwendet. Falls du schon beigetreten bist, gib bitte denselben Namen wie beim ersten Mal ein.',
-            { code: 'invite_full' });
-        }
+      const { rows: taskCount } = await pool.query(
+        `SELECT COUNT(*)::int AS n FROM task_guests WHERE task_id = $1 AND expires_at > NOW()`,
+        [invite.task_id]
+      );
+      if (taskCount[0].n >= MAX_GUESTS_PER_TASK) {
+        return sendError(res, 409, 'Für diesen Termin sind keine weiteren Gäste möglich.');
       }
+
+      // Neuen Gast anlegen – Kapazitaet atomar im INSERT geprueft, Namens-
+      // Eindeutigkeit durch uq_task_guests_task_name (auch bei Parallelitaet).
+      let guestRow;
+      try {
+        guestRow = (await pool.query(
+          `INSERT INTO task_guests (invite_id, task_id, name, avatar_color, permissions, expires_at)
+           SELECT $1, $2, $3, $4, $5::jsonb, $6
+            WHERE (SELECT COUNT(*) FROM task_guests WHERE invite_id = $1 AND expires_at > NOW()) < $7
+           RETURNING id, name, avatar_color, permissions, expires_at`,
+          [invite.id, invite.task_id, parsed.name, ga.pickGuestColor(`${invite.task_id}:${parsed.name.toLowerCase()}`),
+            JSON.stringify(invite.permissions), invite.expires_at, invite.max_guests]
+        )).rows[0];
+      } catch (err) {
+        if (err.code === '23505') return nameTaken(res); // paralleler Beitritt mit gleichem Namen
+        throw err;
+      }
+      if (!guestRow) return inviteFull(res);
 
       const sessionToken = ga.generateToken();
       await pool.query(
@@ -646,6 +681,7 @@ module.exports = async function handler(req, res) {
       // PATCH /me/items/:id  { claim?: bool, done?: bool }
       if (s1 === 'items' && s2 && req.method === 'PATCH') {
         if (!perms.view_items) return sendError(res, 403, 'Keine Berechtigung');
+        if (guest.enable_event_items !== true) return itemsDisabled(res);
         const itemId = toInt(s2);
         const { rows } = await pool.query(
           `SELECT id, assigned_user_id, assigned_guest_id, done FROM task_event_items
@@ -874,11 +910,34 @@ module.exports = async function handler(req, res) {
         const ref = await ga.resolveTaskRef(pool, req.query.taskId, user.id);
         if (!ref) return sendError(res, 404, 'Termin nicht gefunden');
         const isOwner = Number(ref.task.user_id) === Number(user.id);
-        return res.json({ items: await loadItems(pool, ref.taskId, ref.occurrenceDate, { userId: user.id, isOwner }) });
+        const enabled = ref.task.enable_event_items === true;
+        return res.json({
+          enabled,
+          can_manage: isOwner || ref.task.perm_can_edit === true,
+          items: enabled ? await loadItems(pool, ref.taskId, ref.occurrenceDate, { userId: user.id, isOwner }) : [],
+        });
+      }
+      // PUT /items/settings { taskId, enabled } – Aufgaben fuer den Termin
+      // ein-/ausschalten (wie die Abstimmung). Ausschalten blendet nur aus,
+      // vorhandene Aufgaben bleiben fuer ein erneutes Einschalten erhalten.
+      if (s1 === 'settings' && !s2 && req.method === 'PUT') {
+        const ref = await ga.resolveTaskRef(pool, body.taskId, user.id);
+        if (!ref) return sendError(res, 404, 'Termin nicht gefunden');
+        const isOwner = Number(ref.task.user_id) === Number(user.id);
+        if (!isOwner && ref.task.perm_can_edit !== true) return sendError(res, 403, 'Keine Berechtigung');
+        const enabled = body.enabled === true;
+        await pool.query('UPDATE tasks SET enable_event_items = $2, updated_at = NOW() WHERE id = $1', [ref.taskId, enabled]);
+        await cacheManager.invalidateByEvent(String(ref.task.user_id), 'task_updated').catch(() => {});
+        return res.json({
+          enabled,
+          can_manage: true,
+          items: enabled ? await loadItems(pool, ref.taskId, ref.occurrenceDate, { userId: user.id, isOwner }) : [],
+        });
       }
       if (!s1 && req.method === 'POST') {
         const ref = await ga.resolveTaskRef(pool, body.taskId, user.id);
         if (!ref) return sendError(res, 404, 'Termin nicht gefunden');
+        if (ref.task.enable_event_items !== true) return itemsDisabled(res);
         const title = String(body.title ?? '').replace(/\s+/g, ' ').trim();
         if (!title || title.length > 200) return sendError(res, 400, 'Titel muss 1–200 Zeichen lang sein');
         const { rows: cnt } = await pool.query(
@@ -913,6 +972,7 @@ module.exports = async function handler(req, res) {
           await pool.query('DELETE FROM task_event_items WHERE id = $1', [item.id]);
           return res.json({ items: await loadItems(pool, item.task_id, occ, { userId: user.id, isOwner }) });
         }
+        if (ref.task.enable_event_items !== true) return itemsDisabled(res);
 
         if (Object.prototype.hasOwnProperty.call(body, 'title')) {
           if (!isOwner && Number(item.created_by_user_id) !== Number(user.id)) return sendError(res, 403, 'Keine Berechtigung');

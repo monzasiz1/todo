@@ -22,7 +22,7 @@ import { de } from 'date-fns/locale';
 const TaskEditModal = lazy(() => import('./TaskEditModal'));
 const ShareTaskSheet = lazy(() => import('./ShareTaskSheet'));
 const GuestAccessSheet = lazy(() => import('./GuestAccessSheet'));
-import EventGuestsSection from './EventGuestsSection';
+import EventGuestsSection, { EventItemsSection } from './EventGuestsSection';
 import TaskAttachments from './TaskAttachments';
 import AvatarBadge from './AvatarBadge';
 import DeleteTaskChoiceModal from './DeleteTaskChoiceModal';
@@ -152,6 +152,8 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
   const [shareSheetOpen, setShareSheetOpen] = useState(false);
   const [guestSheetOpen, setGuestSheetOpen] = useState(false);
   const [guestRefreshKey, setGuestRefreshKey] = useState(0);
+  // null = noch unbekannt; wird von der Aufgaben-Karte gemeldet
+  const [eventItemsEnabled, setEventItemsEnabled] = useState(null);
   const [showMapChoice, setShowMapChoice] = useState(false);
   const [mapChoicePos, setMapChoicePos] = useState(null);
   const mapBtnRef = useRef(null);
@@ -1395,6 +1397,15 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
 
         {isMobile && task.group_id && task.enable_group_rsvp === true && isGroupMember && renderVoteSection()}
 
+        {isMobile && isEvent && (
+          <EventItemsSection
+            taskId={task.id}
+            isOwner={isOwnerResolved}
+            refreshKey={guestRefreshKey}
+            onEnabledChange={setEventItemsEnabled}
+          />
+        )}
+
         <TaskAttachments taskId={task.id} canEdit={canEdit} />
 
         {task.created_at && (
@@ -1731,6 +1742,15 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
 
         {!isMobile && task.group_id && task.enable_group_rsvp === true && isGroupMember && renderVoteSection()}
 
+        {!isMobile && isEvent && (
+          <EventItemsSection
+            taskId={task.id}
+            isOwner={isOwnerResolved}
+            refreshKey={guestRefreshKey}
+            onEnabledChange={setEventItemsEnabled}
+          />
+        )}
+
         {isEvent && (
           <EventGuestsSection
             taskId={task.id}
@@ -1795,7 +1815,7 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
   const editPortal = showEdit && createPortal(
     <Suspense fallback={null}>
       <TaskEditModal
-        task={task}
+        task={eventItemsEnabled === null ? task : { ...task, enable_event_items: eventItemsEnabled }}
         onClose={() => setShowEdit(false)}
         onSaved={(updatedTask) => {
           fetchTasks({ dashboard: 'true', limit: '300', horizon_days: '42', completed_lookback_days: '30' }, { force: true });

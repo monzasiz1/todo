@@ -10,9 +10,10 @@ Es gibt kein eigenes Event-System: Gäste hängen an der bestehenden Tabelle `ta
 | Tabelle | Zweck |
 |---|---|
 | `task_guest_invites` | Einladungslink. Gespeichert wird nur der SHA-256-Hash des Tokens. |
-| `task_guests` | Gastprofil: Name, Rechte, Ablaufdatum |
-| `task_guest_sessions` | Sitzungstoken eines Gasts (Hash), bis zu 5 Geräte |
+| `task_guests` | Gastprofil: Name (pro Termin eindeutig), Rechte, Ablaufdatum |
+| `task_guest_sessions` | Sitzungstoken eines Gasts (Hash) |
 | `task_event_items` | „Aufgaben zum Termin“, die Mitglieder und Gäste übernehmen können |
+| `tasks.enable_event_items` | Schalter für die Aufgaben, Standard aus (wie `enable_group_rsvp` bei der Abstimmung) |
 | `task_comments.guest_id`, `task_votes.guest_id` | Kommentare und Zusagen von Gästen in den **bestehenden** Tabellen (`user_id` ist dafür nullable) |
 | `guest_rate_limits` | Zähler für das Rate Limiting (Schlüssel gehasht) |
 
@@ -23,8 +24,32 @@ Bestehende Zeilen bleiben unverändert gültig.
 - Endpoint: `api/guest-access.js` (Route `/api/guest-access/*`)
 - Gastansicht: `/gast/:token` → `frontend/src/pages/GuestEventPage.jsx`
 - Organisator-Oberfläche: Termin → ⋮ → „Gast einladen…“ (`GuestAccessSheet.jsx`),
-  Abschnitt „Gäste“ und „Aufgaben zum Termin“ in der Termin-Detailansicht (`EventGuestsSection.jsx`)
+  Abschnitt „Gäste“ in der Termin-Detailansicht (`EventGuestsSection.jsx`)
 - Plan-Feature: `guestAccess` (Pro, Team) in `api/_lib/plans.js` und `frontend/src/lib/plans.js`
+
+## Aufgaben zum Termin
+
+Die Aufgaben sind wie die Abstimmung optional und standardmäßig aus.
+Eingeschaltet werden sie mit dem Schalter „Aufgaben (z. B. Mitbringliste) aktivieren“ beim Erstellen
+oder Bearbeiten eines Termins. Das geht für jeden Termin, auch ohne Gruppe.
+Umschalten dürfen der Ersteller und Personen mit Bearbeitungsrecht (`PUT /api/guest-access/items/settings`).
+Bei Serien gilt der Schalter für die ganze Serie.
+
+Die Aufgaben erscheinen als eigene Karte im Stil der Abstimmung (`EventItemsCard.jsx`):
+in der Detailansicht direkt unter der Abstimmung, auf der Gastseite für Gäste mit `view_items`.
+Ist die Funktion aus, ist die Karte unsichtbar und der Server lehnt Änderungen mit `409 items_disabled` ab.
+Vorhandene Aufgaben bleiben gespeichert und sind beim erneuten Einschalten wieder da.
+
+## Gastnamen
+
+Ein Name darf pro Termin nur einmal vorkommen (Unique-Index `task_guests(task_id, LOWER(name))`).
+Er darf auch nicht dem Namen des Organisators, eines Gruppenmitglieds oder einer freigegebenen Person entsprechen.
+Ein vergebener Name wird **nie übernommen**: Der Beitritt endet mit `409 name_taken`, und es entsteht keine Sitzung.
+So kann niemand, der einen Link hat, sich als ein anderer Gast ausgeben oder dessen Daten sehen.
+
+Ein Gast bleibt nur über die Sitzung auf seinem Gerät angemeldet.
+Wer sie verliert (anderes Gerät, Browserdaten gelöscht), bittet den Organisator, ihn zu entfernen und neu einzuladen.
+Danach ist sein Name wieder frei. Namen abgelaufener Gäste werden beim nächsten Beitritt sofort frei.
 
 ## Berechtigungen
 

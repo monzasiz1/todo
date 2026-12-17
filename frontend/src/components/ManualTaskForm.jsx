@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bell, Calendar, CalendarCheck, ChevronDown, Clock, Edit3, Eye, FileText, Flag, ListTodo, Lock, MapPin, Plus, Repeat, Save, Tag, ThumbsUp, UserCheck, Users, UsersRound, Video, X } from 'lucide-react';
+import { Bell, Calendar, CalendarCheck, ChevronDown, Clock, Edit3, Eye, FileText, Flag, ListChecks, ListTodo, Lock, MapPin, Plus, Repeat, Save, Tag, ThumbsUp, UserCheck, Users, UsersRound, Video, X } from 'lucide-react';
 import { useTaskStore } from '../store/taskStore';
 import { api } from '../utils/api';
 import AvatarBadge from './AvatarBadge';
@@ -114,6 +114,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
   const [subgroups, setSubgroups] = useState([]);
   const [subgroupId, setSubgroupId] = useState('');
   const [enableGroupRsvp, setEnableGroupRsvp] = useState(false);
+  const [enableEventItems, setEnableEventItems] = useState(false);
   const [visibility, setVisibility] = useState('private');
   const [permissions, setPermissions] = useState([]);
   const [showSharing, setShowSharing] = useState(false);
@@ -178,6 +179,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
       setSubgroups([]);
     }
     setEnableGroupRsvp(false);
+    setEnableEventItems(false);
     setVisibility('private');
     setPermissions([]);
     setShowSharing(false);
@@ -262,6 +264,16 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
               avatar_url: permission.avatar_url,
             })),
           };
+        }
+
+        // Aufgaben zum Termin aktivieren (optional wie die Abstimmung)
+        if (enableEventItems && taskType === 'event' && createdTask?.id) {
+          try {
+            await api.setEventItemsEnabled(createdTask.id, true);
+            createdTask = { ...createdTask, enable_event_items: true };
+          } catch {
+            // Termin ist angelegt; Aufgaben lassen sich spaeter im Termin aktivieren
+          }
         }
 
         // Attach Teams meeting if requested (event only)
@@ -747,6 +759,22 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
                     aria-checked={enableGroupRsvp}
                     className={`manual-task-allday-btn${enableGroupRsvp ? ' on' : ''}`}
                     onClick={() => setEnableGroupRsvp((v) => !v)}
+                  />
+                </label>
+              </div>
+            )}
+
+            {taskType === 'event' && (
+              <div className="task-edit-field" style={{ marginBottom: 0 }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none' }}>
+                  <ListChecks size={14} style={{ color: '#b45309' }} />
+                  <span style={{ flex: 1 }}>Aufgaben (z. B. Mitbringliste) aktivieren</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={enableEventItems}
+                    className={`manual-task-allday-btn${enableEventItems ? ' on' : ''}`}
+                    onClick={() => setEnableEventItems((v) => !v)}
                   />
                 </label>
               </div>
