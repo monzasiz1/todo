@@ -35,6 +35,7 @@ import {
 } from 'date-fns';
 import { de } from 'date-fns/locale';
 import PremiumBackground from './PremiumBackground';
+import { useAuthStore } from '../store/authStore';
 
 // â”€â”€ Desktop week-view grid constants (shared by renderer + drag handler) â”€â”€
 const WK_START = 0;    // first visible hour (midnight)
@@ -397,6 +398,7 @@ function readCalendarPos() {
 }
 
 export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeChange, onTaskUpdated, onTaskCreated }) {
+  const authUser = useAuthStore((s) => s.user);
   // â”€â”€ Optimized state management for tablets â”€â”€
   const [savedPos] = useState(readCalendarPos);
   const [currentDate, setCurrentDate] = useState(() => savedPos?.current || new Date());
@@ -2736,7 +2738,12 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                 onClick={() => setActiveCalendarSource('own')}
                 title="Mein Kalender"
               >
-                <span className="calendar-source-switch-own-icon"><User size={12} /></span>
+                <AvatarBadge
+                  name={authUser?.name || 'Ich'}
+                  color={authUser?.avatar_color || '#007AFF'}
+                  avatarUrl={authUser?.avatar_url}
+                  size={17}
+                />
                 <span>Mein</span>
               </button>
               {groupCalendarSources.map((source) => (
