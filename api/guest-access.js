@@ -34,6 +34,8 @@
  *   GET    /api/guest-access/files/:attachmentId?t= Datei (kurzlebiges Token)
  */
 
+const fs = require('fs');
+const path = require('path');
 const jwt = require('jsonwebtoken');
 const { getPool } = require('./_lib/db');
 const { verifyToken, cors, getJwtSecret } = require('./_lib/auth');
@@ -72,7 +74,7 @@ function formatPreviewDate(date, time) {
   return time ? `${day}, ${String(time).slice(0, 5)} Uhr` : day;
 }
 
-function buildPreviewHtml(invite, token) {
+function buildPreviewMeta(invite, token) {
   const url = `${APP_ORIGIN}/gast/${encodeURIComponent(token)}`;
   let title = 'Du bist eingeladen – tritt als Gast bei';
   let description = 'Sieh dir den Termin an, stimme ab und sprich dich ab – ohne Account und ohne App.';
@@ -90,12 +92,7 @@ function buildPreviewHtml(invite, token) {
   const t = escapeHtml(title);
   const d = escapeHtml(description);
   const u = escapeHtml(url);
-  return `<!DOCTYPE html>
-<html lang="de">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${t}</title>
+  const tags = `<title>${t}</title>
 <meta name="description" content="${d}">
 <meta name="robots" content="noindex, nofollow">
 <meta property="og:type" content="website">
@@ -111,7 +108,19 @@ function buildPreviewHtml(invite, token) {
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="${t}">
 <meta name="twitter:description" content="${d}">
-<meta name="twitter:image" content="${escapeHtml(image)}">
+<meta name="twitter:image" content="${escapeHtml(image)}">`;
+  return { t, d, u, tags };
+}
+
+// Schlichte Seite nur mit Vorschau-Tags (Fallback, falls die App-Huelle fehlt).
+function buildPreviewHtml(invite, token) {
+  const { t, d, u, tags } = buildPreviewMeta(invite, token);
+  return `<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+${tags}
 </head>
 <body>
 <h1>${t}</h1>
@@ -119,6 +128,42 @@ function buildPreviewHtml(invite, token) {
 <p><a href="${u}">Einladung öffnen</a></p>
 </body>
 </html>`;
+}
+
+// App-Huelle (frontend/dist/index.html) einmal laden und cachen. Sie kommt per
+// includeFiles (vercel.json) mit in die Funktion; sonst aus der Live-Seite.
+let appShellCache = null;
+async function loadAppShell() {
+  if (appShellCache && appShellCache.expires > Date.now()) return appShellCache.html;
+  let html = null;
+  for (const file of [
+    path.join(process.cwd(), 'frontend', 'dist', 'index.html'),
+    path.join(__dirname, '..', 'frontend', 'dist', 'index.html'),
+  ]) {
+    try { html = fs.readFileSync(file, 'utf8'); break; } catch { /* naechster Pfad */ }
+  }
+  if (!html && process.env.VERCEL && process.env.VERCEL_ENV !== 'preview' && typeof fetch === 'function') {
+    try {
+      const r = await fetch(`${APP_ORIGIN}/index.html`, { headers: { 'user-agent': 'BeeQu-GuestShell' } });
+      if (r.ok) html = await r.text();
+    } catch { /* Fallback unten */ }
+  }
+  if (html && /<div id="root">/.test(html)) {
+    appShellCache = { html, expires: Date.now() + 5 * 60 * 1000 };
+    return html;
+  }
+  return null;
+}
+
+// Gastseite: normale App-Seite, aber mit Einladungs-Vorschau statt der
+// allgemeinen App-Beschreibung (WhatsApp & Co. fuehren kein JavaScript aus).
+async function buildGuestPageHtml(invite, token) {
+  const shell = await loadAppShell();
+  if (!shell) return buildPreviewHtml(invite, token);
+  const { tags } = buildPreviewMeta(invite, token);
+  return shell
+    .replace(/<meta\s+name="description"[^>]*>\s*/i, '')
+    .replace(/<title>[\s\S]*?<\/title>/i, () => tags);
 }
 
 function sendError(res, status, error, extra = {}) {
@@ -549,9 +594,9 @@ module.exports = async function handler(req, res) {
     ga.maybePurge(pool);
   } catch (err) {
     console.error('[guest-access] init failed:', err);
-    if (s0 === 'preview' && s1) {
+    if ((s0 === 'page' || s0 === 'preview') && s1) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      return res.status(200).send(buildPreviewHtml(null, s1));
+      return res.status(200).send(s0 === 'page' ? await buildGuestPageHtml(null, s1) : buildPreviewHtml(null, s1));
     }
     return sendError(res, 503, 'Gastzugänge sind gerade nicht verfügbar.');
   }
@@ -595,9 +640,10 @@ module.exports = async function handler(req, res) {
     }
 
     // ════════════════ Oeffentlich: Link-Vorschau (WhatsApp, iMessage …) ══
-    // vercel.json leitet /gast/:token nur fuer Vorschau-Bots hierher; Menschen
-    // bekommen die normale App. Enthaelt nur, was der Link ohnehin zeigt.
-    if (s0 === 'preview' && s1 && req.method === 'GET') {
+    // vercel.json leitet /gast/:token hierher (page): die normale App-Seite mit
+    // Einladungs-Vorschau im <head>. preview = nur die Vorschau-Tags.
+    // Enthaelt nur, was der Link ohnehin zeigt.
+    if ((s0 === 'page' || s0 === 'preview') && s1 && (req.method === 'GET' || req.method === 'HEAD')) {
       let invite = null;
       if (!(await ga.isRateLimited(pool, `preview:${ip}`, 120, 600))) {
         invite = await ga.loadInviteByToken(pool, s1).catch(() => null);
@@ -605,7 +651,7 @@ module.exports = async function handler(req, res) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-      return res.status(200).send(buildPreviewHtml(invite, s1));
+      return res.status(200).send(s0 === 'page' ? await buildGuestPageHtml(invite, s1) : buildPreviewHtml(invite, s1));
     }
 
     // ════════════════ Oeffentlich: Einladung oeffnen / beitreten ════════

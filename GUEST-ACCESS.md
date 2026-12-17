@@ -54,9 +54,12 @@ Danach ist sein Name wieder frei. Namen abgelaufener Gäste werden beim nächste
 ## Link-Vorschau
 
 Messenger (WhatsApp, iMessage, Telegram, Slack …) holen sich für die Vorschau
-kein JavaScript. `vercel.json` leitet `/gast/:token` deshalb **nur für
-Vorschau-Bots** (User-Agent) an `GET /api/guest-access/preview/:token`. Die
-Antwort ist ein kleines HTML mit Open-Graph-Tags: „Einladung: <Titel>“, Vorname
+kein JavaScript. `vercel.json` leitet deshalb **jeden** Aufruf von `/gast/:token` an
+`GET /api/guest-access/page/:token`. Die Funktion liefert die normale App-Seite
+(`frontend/dist/index.html`, per `includeFiles` gebuendelt) und ersetzt im `<head>`
+Titel und Beschreibung durch Open-Graph-Tags. (Eine Weiterleitung nur fuer Bots per
+User-Agent greift nicht, weil das CDN `index.html` unabhaengig vom User-Agent cacht.)
+Inhalt der Tags: „Einladung: <Titel>“, Vorname
 des Organisators, Datum/Uhrzeit und „Tritt als Gast bei – ohne Account und ohne
 App.“ Das Label des Links (z. B. der Name des Gasts) erscheint nie. Bei
 ungültigen oder abgelaufenen Links kommt eine allgemeine Einladung. Menschen
