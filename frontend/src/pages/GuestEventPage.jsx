@@ -17,7 +17,6 @@ import EventItemsCard from '../components/EventItemsCard';
 import '../components/GuestAccess.css';
 
 const APP_NAME = 'BeeQu';
-const RSVP_LABEL = { yes: 'Zugesagt', no: 'Abgesagt' };
 const EVENT_COLOR = '#007AFF';
 const MOBILE_QUERY = '(max-width: 1024px)'; // gleiche Grenze wie TaskDetailModal
 
@@ -533,23 +532,7 @@ export default function GuestEventPage() {
           {!isMobile && itemsCard}
 
           {perms.view_participants && Array.isArray(view.participants) && (
-            <div className="task-detail-section gv-people-section">
-              <div className="task-detail-description-header">
-                <Users size={16} /><span>Teilnehmer</span>
-                <span className="gv-count-pill">{view.participants.length}</span>
-              </div>
-              <ul className="gv-people">
-                {view.participants.map((p) => (
-                  <li key={p.key}>
-                    <AvatarBadge name={p.name} color={p.color} size={28} />
-                    <span className="gv-person-name">{p.name}{p.is_me ? ' (du)' : ''}</span>
-                    {p.kind === 'organizer' && <span className="ga-pill">Organisator</span>}
-                    {p.is_guest && <span className="ga-guest-badge">Gast</span>}
-                    {p.rsvp && <span className={`ga-rsvp ga-rsvp-${p.rsvp}`}>{RSVP_LABEL[p.rsvp]}</span>}
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <GuestParticipants participants={view.participants} />
           )}
 
           {perms.invite_guests && (
@@ -577,6 +560,73 @@ export default function GuestEventPage() {
           {isMobile && <MarketingFooter />}
         </div>
       </div>
+    </div>
+  );
+}
+
+// Teilnehmer als Karte im Stil der App. Zu-/Absagen stehen bewusst nur in der
+// Abstimmung. Bei vielen Personen zuerst nur die ersten zeigen.
+const PEOPLE_PREVIEW = 4;
+const KIND_ORDER = { organizer: 0, member: 1, guest: 2 };
+
+function GuestParticipants({ participants }) {
+  const [showAll, setShowAll] = useState(false);
+  const sorted = [...participants].sort((a, b) => {
+    if (a.kind === 'organizer' || b.kind === 'organizer') return (KIND_ORDER[a.kind] ?? 9) - (KIND_ORDER[b.kind] ?? 9);
+    if (a.is_me !== b.is_me) return a.is_me ? -1 : 1;
+    return (KIND_ORDER[a.kind] ?? 9) - (KIND_ORDER[b.kind] ?? 9)
+      || String(a.name).localeCompare(String(b.name), 'de');
+  });
+  const total = sorted.length;
+  const guestCount = sorted.filter((p) => p.is_guest).length;
+  const visible = showAll ? sorted : sorted.slice(0, PEOPLE_PREVIEW);
+  const hidden = total - visible.length;
+  const subtitle = [
+    total === 1 ? '1 Person' : `${total} Personen`,
+    guestCount ? (guestCount === 1 ? '1 Gast' : `${guestCount} Gäste`) : null,
+  ].filter(Boolean).join(' · ');
+
+  return (
+    <div className="task-detail-section rsvp-card ev-guests-card gv-people-card">
+      <div className="rsvp-head">
+        <span className="rsvp-head-ic ev-guests-ic" aria-hidden><Users size={15} /></span>
+        <div className="rsvp-head-text">
+          <strong>Teilnehmer</strong>
+          <span>{subtitle}</span>
+        </div>
+        {total > 1 && (
+          <span className="rsvp-stack gv-people-stack" aria-hidden>
+            {sorted.slice(0, 4).map((p, i) => (
+              <span key={p.key} className="rsvp-stack-item" style={{ zIndex: 5 - i }}>
+                <AvatarBadge name={p.name} color={p.color} size={24} />
+              </span>
+            ))}
+            {total > 4 && <span className="rsvp-stack-item rsvp-stack-more">+{total - 4}</span>}
+          </span>
+        )}
+      </div>
+
+      <ul className="ev-guests-list">
+        {visible.map((p) => (
+          <li key={p.key} className={`ev-guest-row${p.is_me ? ' is-me' : ''}`}>
+            <AvatarBadge name={p.name} color={p.color} size={30} />
+            <div className="ev-guest-text">
+              <span className="ev-guest-name">{p.name}{p.is_me ? ' (du)' : ''}</span>
+              <span className="ev-guest-sub">
+                {p.kind === 'organizer' ? 'Organisiert den Termin' : p.is_guest ? 'Per Link eingeladen' : 'Mitglied'}
+              </span>
+            </div>
+            {p.kind === 'organizer' && <span className="gv-role-pill">Organisator</span>}
+            {p.is_guest && <span className="ga-guest-badge">Gast</span>}
+          </li>
+        ))}
+      </ul>
+
+      {total > PEOPLE_PREVIEW && (
+        <button type="button" className="gv-people-more" onClick={() => setShowAll((s) => !s)} aria-expanded={showAll}>
+          {showAll ? 'Weniger anzeigen' : `Alle anzeigen (+${hidden})`}
+        </button>
+      )}
     </div>
   );
 }
