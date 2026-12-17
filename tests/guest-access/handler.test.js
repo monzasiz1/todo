@@ -261,12 +261,20 @@ test('Gast kann nur EIGENE Aufgaben abhaken', async () => {
 
 test('Gast beantwortet Umfrage nur mit erlaubtem Wert', async () => {
   const token = ga.generateToken();
-  currentPool = fakePool([guestSession(token, ga.DEFAULT_PERMISSIONS)]);
+  currentPool = fakePool([guestSession(token, ga.DEFAULT_PERMISSIONS, { enable_group_rsvp: true })]);
   const bad = await invoke(handler, { method: 'POST', path: 'me/vote', body: { status: 'maybe; DROP TABLE' }, headers: { authorization: `Guest ${token}` } });
   assert.equal(bad.statusCode, 400);
   await invoke(handler, { method: 'POST', path: 'me/vote', body: { status: 'yes' }, headers: { authorization: `Guest ${token}` } });
   const ins = currentPool.calls.find((c) => /INSERT INTO task_votes/.test(c.text));
   assert.deepEqual(ins.params, [42, 7, 'yes', null]);
+});
+
+test('Gast kann nicht abstimmen, wenn die Abstimmung am Termin aus ist', async () => {
+  const token = ga.generateToken();
+  currentPool = fakePool([guestSession(token, ga.DEFAULT_PERMISSIONS, { enable_group_rsvp: false })]);
+  const res = await invoke(handler, { method: 'POST', path: 'me/vote', body: { status: 'yes' }, headers: { authorization: `Guest ${token}` } });
+  assert.equal(res.statusCode, 409);
+  assert.equal(currentPool.ran(/INSERT INTO task_votes/), false);
 });
 
 test('Weitere Gaeste: Rechte und Ablauf werden auf den Einladenden begrenzt', async () => {

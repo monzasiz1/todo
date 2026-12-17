@@ -82,6 +82,28 @@ async function resolveTaskForVotes(pool, rawTaskId, userId) {
   };
 }
 
+// Stimmberechtigte eines Termins ($1 = Task-ID): bei Gruppen-Tasks die
+// (Unter-)Gruppenmitglieder, sonst Ersteller plus per Freigabe eingeladene Nutzer.
+const ELIGIBLE_VOTERS_SQL = `
+  SELECT gm.user_id
+    FROM group_tasks gt
+    JOIN group_members gm ON gm.group_id = gt.group_id
+    LEFT JOIN group_subgroup_members gsm
+      ON gsm.subgroup_id = gt.subgroup_id
+     AND gsm.user_id = gm.user_id
+   WHERE gt.task_id = $1
+     AND (gt.subgroup_id IS NULL OR gsm.user_id IS NOT NULL)
+  UNION ALL
+  SELECT t.user_id
+    FROM tasks t
+   WHERE t.id = $1
+     AND NOT EXISTS (SELECT 1 FROM group_tasks gx WHERE gx.task_id = $1)
+  UNION ALL
+  SELECT tp.user_id
+    FROM task_permissions tp
+   WHERE tp.task_id = $1 AND tp.can_view = true
+     AND NOT EXISTS (SELECT 1 FROM group_tasks gx WHERE gx.task_id = $1)`;
+
 async function loadVotes(pool, voteTaskId, occurrenceDate, userId) {
   // Gaeste (ohne Account) stimmen in derselben Tabelle ab (guest_id) und
   // erscheinen gemeinsam mit den Mitgliedern, gekennzeichnet als Gast.
@@ -128,33 +150,22 @@ async function loadVotes(pool, voteTaskId, occurrenceDate, userId) {
   // Wenn der Group-Task einer Untergruppe zugeordnet ist, zaehlen nur
   // Mitglieder dieser Untergruppe als stimmberechtigt (Owner/Admin sind
   // dann nicht automatisch Voter, da der Task nicht fuer sie ist).
+  // Ohne Gruppe stimmen Ersteller und per Freigabe eingeladene Nutzer ab
+  // (Gaeste per Link kommen ueber yes_users/no_users dazu).
   const memberResult = await pool.query(
-    `SELECT COUNT(DISTINCT gm.user_id) AS member_count
-       FROM group_tasks gt
-       JOIN group_members gm ON gm.group_id = gt.group_id
-       LEFT JOIN group_subgroup_members gsm
-         ON gsm.subgroup_id = gt.subgroup_id
-        AND gsm.user_id = gm.user_id
-      WHERE gt.task_id = $1
-        AND (gt.subgroup_id IS NULL OR gsm.user_id IS NOT NULL)`,
+    `SELECT COUNT(DISTINCT user_id) AS member_count FROM (${ELIGIBLE_VOTERS_SQL}) voters`,
     [voteTaskId]
   );
 
   const unansweredResult = await pool.query(
     `SELECT u.name, u.avatar_color, u.avatar_url
-       FROM group_tasks gt
-       JOIN group_members gm ON gm.group_id = gt.group_id
-       JOIN users u ON u.id = gm.user_id
-       LEFT JOIN group_subgroup_members gsm
-         ON gsm.subgroup_id = gt.subgroup_id
-        AND gsm.user_id = gm.user_id
+       FROM (SELECT DISTINCT user_id FROM (${ELIGIBLE_VOTERS_SQL}) e) voters
+       JOIN users u ON u.id = voters.user_id
        LEFT JOIN task_votes v
-         ON v.task_id = gt.task_id
-        AND v.user_id = gm.user_id
+         ON v.task_id = $1
+        AND v.user_id = voters.user_id
         AND (($2::date IS NULL AND v.occurrence_date IS NULL) OR v.occurrence_date = $2::date)
-      WHERE gt.task_id = $1
-        AND v.id IS NULL
-        AND (gt.subgroup_id IS NULL OR gsm.user_id IS NOT NULL)
+      WHERE v.id IS NULL
       ORDER BY LOWER(COALESCE(u.name, '')) ASC, u.id ASC`,
     [voteTaskId, occurrenceDate]
   );

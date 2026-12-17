@@ -870,7 +870,7 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
         )}
 
         {voteNeedsAction && (
-          <p className="rsvp-cta">Bist du dabei? Stimme ab, damit die Gruppe planen kann.</p>
+          <p className="rsvp-cta">Bist du dabei? Stimme ab, damit alle planen können.</p>
         )}
 
         <div className="rsvp-choices" role="group" aria-label="Deine Stimme">
@@ -1395,7 +1395,7 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
           document.body
         )}
 
-        {isMobile && task.group_id && task.enable_group_rsvp === true && isGroupMember && renderVoteSection()}
+        {isMobile && task.enable_group_rsvp === true && (!task.group_id || isGroupMember) && renderVoteSection()}
 
         {isMobile && isEvent && (
           <EventItemsSection
@@ -1740,7 +1740,7 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
           </div>
         )}
 
-        {!isMobile && task.group_id && task.enable_group_rsvp === true && isGroupMember && renderVoteSection()}
+        {!isMobile && task.enable_group_rsvp === true && (!task.group_id || isGroupMember) && renderVoteSection()}
 
         {!isMobile && isEvent && (
           <EventItemsSection

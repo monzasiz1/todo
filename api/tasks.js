@@ -663,7 +663,7 @@ function getTaskVoteContext(task) {
 async function enrichTaskVoteStats(pool, tasks, userId = null) {
   if (!Array.isArray(tasks) || tasks.length === 0) return tasks;
 
-  const eligible = tasks.filter((t) => t && t.group_id && t.enable_group_rsvp === true);
+  const eligible = tasks.filter((t) => t && t.enable_group_rsvp === true);
   if (eligible.length === 0) {
     return tasks.map((t) => ({
       ...t,
@@ -689,16 +689,29 @@ async function enrichTaskVoteStats(pool, tasks, userId = null) {
   // Bei Untergruppen-Tasks zaehlen nur Mitglieder der Untergruppe als
   // stimmberechtigt - sonst wuerden alle Gruppen-Member als "unbeantwortet"
   // angezeigt, obwohl der Task nur fuer die Untergruppe ist.
+  // Ohne Gruppe stimmen Ersteller und per Freigabe eingeladene Nutzer ab.
   const memberCountsRes = await pool.query(
-    `SELECT gt.task_id, COUNT(DISTINCT gm.user_id)::int AS member_count
-     FROM group_tasks gt
-     JOIN group_members gm ON gm.group_id = gt.group_id
-     LEFT JOIN group_subgroup_members gsm
-       ON gsm.subgroup_id = gt.subgroup_id
-      AND gsm.user_id = gm.user_id
-     WHERE gt.task_id = ANY($1::int[])
-       AND (gt.subgroup_id IS NULL OR gsm.user_id IS NOT NULL)
-     GROUP BY gt.task_id`,
+    `SELECT task_id, COUNT(DISTINCT user_id)::int AS member_count FROM (
+       SELECT gt.task_id, gm.user_id
+         FROM group_tasks gt
+         JOIN group_members gm ON gm.group_id = gt.group_id
+         LEFT JOIN group_subgroup_members gsm
+           ON gsm.subgroup_id = gt.subgroup_id
+          AND gsm.user_id = gm.user_id
+        WHERE gt.task_id = ANY($1::int[])
+          AND (gt.subgroup_id IS NULL OR gsm.user_id IS NOT NULL)
+       UNION ALL
+       SELECT t.id AS task_id, t.user_id
+         FROM tasks t
+        WHERE t.id = ANY($1::int[])
+          AND NOT EXISTS (SELECT 1 FROM group_tasks gx WHERE gx.task_id = t.id)
+       UNION ALL
+       SELECT tp.task_id, tp.user_id
+         FROM task_permissions tp
+        WHERE tp.task_id = ANY($1::int[]) AND tp.can_view = true
+          AND NOT EXISTS (SELECT 1 FROM group_tasks gx WHERE gx.task_id = tp.task_id)
+     ) voters
+     GROUP BY task_id`,
     [baseTaskIds]
   );
 
@@ -750,7 +763,7 @@ async function enrichTaskVoteStats(pool, tasks, userId = null) {
   }
 
   return tasks.map((task) => {
-    if (!task || !(task.group_id && task.enable_group_rsvp === true)) {
+    if (!task || task.enable_group_rsvp !== true) {
       return {
         ...task,
         vote_yes_count: Number(task?.vote_yes_count || 0),

@@ -239,7 +239,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
         group_id: groupId || null,
         group_category_id: groupId ? (groupCategoryId || null) : null,
         subgroup_id: groupId ? (subgroupId || null) : null,
-        enable_group_rsvp: groupId ? enableGroupRsvp : false,
+        enable_group_rsvp: enableGroupRsvp === true,
         visibility,
         permissions: visibility === 'selected_users'
           ? permissions.map((permission) => ({
@@ -748,21 +748,20 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
               </div>
             )}
 
-            {groupId && (
-              <div className="task-edit-field" style={{ marginBottom: 0 }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none' }}>
-                  <ThumbsUp size={14} style={{ color: '#1f8a47' }} />
-                  <span style={{ flex: 1 }}>Abstimmung (Zu-/Absage) aktivieren</span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={enableGroupRsvp}
-                    className={`manual-task-allday-btn${enableGroupRsvp ? ' on' : ''}`}
-                    onClick={() => setEnableGroupRsvp((v) => !v)}
-                  />
-                </label>
-              </div>
-            )}
+            {/* Abstimmung geht auch ohne Gruppe (Freigaben, Gaeste per Link) */}
+            <div className="task-edit-field" style={{ marginBottom: 0 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none' }}>
+                <ThumbsUp size={14} style={{ color: '#1f8a47' }} />
+                <span style={{ flex: 1 }}>Abstimmung (Zu-/Absage) aktivieren</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={enableGroupRsvp}
+                  className={`manual-task-allday-btn${enableGroupRsvp ? ' on' : ''}`}
+                  onClick={() => setEnableGroupRsvp((v) => !v)}
+                />
+              </label>
+            </div>
 
             {taskType === 'event' && (
               <div className="task-edit-field" style={{ marginBottom: 0 }}>

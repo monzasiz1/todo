@@ -369,7 +369,8 @@ async function buildGuestView(pool, guest) {
   if (perms.view_participants || perms.vote) {
     const participants = await loadParticipants(pool, taskId, occ, { forGuestId: guest.id });
     const me = participants.find((p) => p.is_me);
-    view.rsvp = {
+    // Abstimmung nur, wenn sie am Termin aktiviert ist (wie in der App).
+    if (perms.vote && t.enable_group_rsvp === true) view.rsvp = {
       my_vote: me?.rsvp || null,
       yes_count: participants.filter((p) => p.rsvp === 'yes').length,
       no_count: participants.filter((p) => p.rsvp === 'no').length,
@@ -646,6 +647,7 @@ module.exports = async function handler(req, res) {
       // POST /me/vote
       if (s1 === 'vote' && req.method === 'POST') {
         if (!perms.vote) return sendError(res, 403, 'Du darfst an dieser Umfrage nicht teilnehmen.');
+        if (guest.enable_group_rsvp !== true) return sendError(res, 409, 'Die Abstimmung ist für diesen Termin nicht aktiviert.');
         const status = body.status == null ? null : String(body.status).toLowerCase();
         if (status !== null && status !== 'yes' && status !== 'no') return sendError(res, 400, 'Ungültiger Status');
         await pool.query(`DELETE FROM task_votes WHERE guest_id = $1`, [guest.id]);
