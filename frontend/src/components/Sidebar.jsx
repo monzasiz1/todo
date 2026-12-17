@@ -41,6 +41,7 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
   const [sourcesCollapsed, setSourcesCollapsed] = useState(true);
   const [categoriesCollapsed, setCategoriesCollapsed] = useState(true);
   const location = useLocation();
+  const isDashboard = /^\/app\/?$/.test(location.pathname);
 
   useEffect(() => {
     fetchCategories();
@@ -171,7 +172,8 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
         </p>
       </div>
 
-      {/* Categories */}
+      {/* Quellen & Kategorien filtern nur die Dashboard-Liste */}
+      {isDashboard && (<>
       <div className="sidebar-section-title sidebar-section-head">
         <span>Quellen</span>
         <div className="sidebar-section-actions">
@@ -255,6 +257,7 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
         ))}
         </div>
       </div>
+      </>)}
 
       {/* User */}
       <div className="sidebar-bottom">
