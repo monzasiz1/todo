@@ -719,7 +719,7 @@ export default function GuestEventPage() {
           )}
 
           <div className="gv-leave">
-            <button type="button" className="ga-link-btn" onClick={leave}><LogOut size={14} /> Gastzugang beenden & meine Daten löschen</button>
+            <button type="button" className="ga-link-btn gv-leave-btn" onClick={leave}><LogOut size={14} /> Gastzugang beenden & meine Daten löschen</button>
           </div>
 
           {isMobile && <MarketingFooter />}
