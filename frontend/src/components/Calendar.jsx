@@ -450,6 +450,9 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
   const desktopWeekWrapRef = useRef(null);
   const mobileWeekScrollRef = useRef(null);
   const calendarWrapperRef = useRef(null);
+  const monthGridRef = useRef(null);
+  // Wie viele Termin-Zeilen passen in eine Monatszelle (Desktop, gemessen).
+  const [monthLaneFit, setMonthLaneFit] = useState(4);
   const resizeInfoRef = useRef(null);
   const wkHRef = useRef(WK_H); // dynamic hour height, updated by ResizeObserver
   const [wkHState, setWkHState] = useState(WK_H);
@@ -880,95 +883,62 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
     };
   }, []);
 
-  // Desktop-Resize: User kann den Kalender-Wrapper unten rechts diagonal
-  // ziehen (CSS `resize: both`). Wir merken uns Hoehe + Breite pro User in
-  // localStorage und stellen sie beim naechsten Besuch wieder her.
-  // Nur ab 1025px aktiv (siehe CSS-Media-Query).
+  // Der Kalender passt sich immer dem Bildschirm an (kein manuelles Ziehen
+  // mehr). Alte, gespeicherte Wunschgroessen aus localStorage aufraeumen,
+  // damit sie den Wrapper nicht mehr ueber den Rand druecken.
   useEffect(() => {
     const wrapper = calendarWrapperRef.current;
-    if (!wrapper || typeof window === 'undefined') return;
+    if (wrapper) {
+      wrapper.style.width = '';
+      wrapper.style.height = '';
+    }
+    try {
+      localStorage.removeItem(getUserSpecificKey('beequ_calendar_desktop_h'));
+      localStorage.removeItem(getUserSpecificKey('beequ_calendar_desktop_w'));
+    } catch {
+      // ignore
+    }
+  }, []);
 
-    // Muss zur CSS-Media-Query passen, ab der `resize: both` aktiv ist.
-    const RESIZE_MIN_VIEWPORT = 1025;
-    const hKey = getUserSpecificKey('beequ_calendar_desktop_h');
-    const wKey = getUserSpecificKey('beequ_calendar_desktop_w');
-    const isResizableViewport = () => window.innerWidth >= RESIZE_MIN_VIEWPORT;
-
-    // Maximal verfuegbare Breite (Parent-Container), damit eine auf einem
-    // grossen Monitor gespeicherte Breite nie ueber den Rand ragt.
-    const getMaxWidth = () => {
-      const parent = wrapper.parentElement;
-      const parentW = parent ? parent.clientWidth : window.innerWidth;
-      return Math.max(0, parentW - 4);
-    };
-
-    // Inline-Groesse nur auf Desktop setzen. Auf Tablet/Handy (oder nach
-    // Drehen/Verkleinern des Fensters) immer entfernen, sonst bleibt eine
-    // feste Desktop-Breite haengen und rechts entsteht ein leerer Streifen.
-    let applying = false;
-    const applySize = () => {
-      applying = true;
-      try {
-        if (!isResizableViewport()) {
-          wrapper.style.width = '';
-          wrapper.style.height = '';
-          return;
-        }
-        const ph = parseInt(localStorage.getItem(hKey) || '', 10);
-        wrapper.style.height = Number.isFinite(ph) && ph >= 480 && ph <= 8000 ? `${ph}px` : '';
-        const pw = parseInt(localStorage.getItem(wKey) || '', 10);
-        const maxW = getMaxWidth();
-        // Gespeicherte Breite >= verfuegbare Breite → einfach volle Breite (CSS 100%).
-        wrapper.style.width = Number.isFinite(pw) && pw >= 640 && pw < maxW ? `${pw}px` : '';
-      } catch {
-        // ignore
-      } finally {
-        requestAnimationFrame(() => { applying = false; });
-      }
-    };
-
-    applySize();
-    let resizeRaf = 0;
-    const onWindowResize = () => {
-      if (resizeRaf) cancelAnimationFrame(resizeRaf);
-      resizeRaf = requestAnimationFrame(applySize);
-    };
-    window.addEventListener('resize', onWindowResize);
-
-    // Nur echte Groessenaenderungen durch den User (Ziehen am Griff) merken –
-    // nicht, wenn sich das Fenster aendert oder wir selbst die Groesse setzen.
+  // Monatsansicht (Desktop): messen, wie viele Termin-Zeilen in eine Zelle
+  // passen, damit grosse Bildschirme mehr zeigen und kleine sauber mit
+  // "+N" abschneiden statt zu ueberlaufen.
+  useEffect(() => {
+    if (view !== 'month' || !viewportState.isDesktop) return undefined;
+    const grid = monthGridRef.current;
+    if (!grid || typeof ResizeObserver === 'undefined') return undefined;
     let raf = 0;
-    let didMount = false;
-    let lastWindowW = window.innerWidth;
-    const ro = new ResizeObserver((entries) => {
-      if (!didMount) { didMount = true; return; }
-      const windowChanged = window.innerWidth !== lastWindowW;
-      lastWindowW = window.innerWidth;
-      if (applying || windowChanged || !isResizableViewport()) return;
-      if (!wrapper.style.width && !wrapper.style.height) return; // kein User-Resize
-      const entry = entries[0];
-      if (!entry) return;
-      const h = Math.round(entry.contentRect.height);
-      const w = Math.round(entry.contentRect.width);
+    const measure = () => {
+      const cell = grid.querySelector('.calendar-day');
+      if (!cell) return;
+      const cs = getComputedStyle(cell);
+      const numberEl = cell.querySelector('.calendar-day-number');
+      const pill = grid.querySelector('.calendar-day-task');
+      const list = grid.querySelector('.calendar-day-tasks');
+      const listCs = list ? getComputedStyle(list) : null;
+      const pillH = pill ? pill.getBoundingClientRect().height : 22;
+      const gap = listCs ? (parseFloat(listCs.rowGap) || 0) : 4;
+      const top = listCs ? (parseFloat(listCs.marginTop) || 0) : 4;
+      const avail = cell.clientHeight
+        - (parseFloat(cs.paddingTop) || 0)
+        - (parseFloat(cs.paddingBottom) || 0)
+        - (numberEl ? numberEl.getBoundingClientRect().height : 28)
+        - top;
+      const fit = Math.max(1, Math.floor((avail + gap) / (pillH + gap)));
+      setMonthLaneFit((prev) => (prev === fit ? prev : fit));
+    };
+    const schedule = () => {
       if (raf) cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        try {
-          if (h >= 480 && h <= 8000) localStorage.setItem(hKey, String(h));
-          if (w >= 640 && w <= 12000) localStorage.setItem(wKey, String(w));
-        } catch {
-          // ignore quota errors
-        }
-      });
-    });
-    ro.observe(wrapper);
-
+      raf = requestAnimationFrame(measure);
+    };
+    schedule();
+    const ro = new ResizeObserver(schedule);
+    ro.observe(grid);
     return () => {
       ro.disconnect();
-      window.removeEventListener('resize', onWindowResize);
       if (raf) cancelAnimationFrame(raf);
-      if (resizeRaf) cancelAnimationFrame(resizeRaf);
     };
-  }, []);
+  }, [view, viewportState.isDesktop, monthViewData]);
 
   useEffect(() => {
     let mounted = true;
@@ -1608,7 +1578,9 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
           const isCurrentMonth = isSameMonth(d, currentDate);
           const isSelected = selectedDate && isSameDay(d, selectedDate);
           const isHoliday = holidaysByVisibleDate.has(dayKey);
-          const maxVisiblePerCell = viewportState.isDesktop ? 4 : 2;
+          const maxVisiblePerCell = viewportState.isDesktop
+            ? (decoratedDayTasks.length <= monthLaneFit ? monthLaneFit : Math.max(1, monthLaneFit - 1))
+            : 2;
 
           return (
             <div
@@ -2988,7 +2960,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
       />
 
       {view === 'month' ? (
-        <div className="calendar-grid">{renderMonthView()}</div>
+        <div className="calendar-grid" ref={monthGridRef}>{renderMonthView()}</div>
       ) : view === 'day' ? (
         renderMobileDayView()
       ) : (
