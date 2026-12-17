@@ -723,11 +723,7 @@ html[data-theme="dark"] .gv-seg-btn.is-active { background: color-mix(in srgb, v
 }
 .gv-brand img { width: 28px; height: 28px; border-radius: 8px; }
 .gv-brandbar .gv-guest-tag { align-self: center; }
-.gv-footer-brand {
-  display: inline-flex; align-items: center; gap: 7px;
-  margin-bottom: 4px; color: inherit; text-decoration: none; font-size: 15px;
-}
-.gv-footer-brand img { width: 22px; height: 22px; border-radius: 6px; }
+.gv-footer-site { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
 .gv-legal {
   display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px;
   margin-top: 10px; font-size: 12px;
