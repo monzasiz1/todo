@@ -1,6 +1,32 @@
 ﻿import { useState, useRef, useEffect } from 'react';
-import { MessageCircleQuestion, X, Send, Loader2 } from 'lucide-react';
+import { MessageCircleQuestion, X, Send, Loader2, Mail, Zap } from 'lucide-react';
 import { api } from '../utils/api';
+import { usePlan } from '../hooks/usePlan';
+import { useAuthStore } from '../store/authStore';
+
+const SUPPORT_EMAIL = 'support@beequ.de';
+const PLAN_NAMES = { free: 'Free', pro: 'Pro', team: 'Team' };
+
+// Mail an den Support. Team-Plan = Prioritaets-Support: Betreff mit
+// "[PRIORITÄT]" markiert, damit die Anfrage im Postfach bevorzugt wird.
+function openSupportMail({ priority, planId, user, lastQuestion }) {
+  const subject = priority
+    ? '[PRIORITÄT] BeeQu Support – Team-Plan'
+    : 'BeeQu Support';
+  const body = [
+    'Hallo BeeQu-Team,',
+    '',
+    lastQuestion ? `mein Anliegen: ${lastQuestion}` : 'mein Anliegen:',
+    '',
+    '',
+    '— Bitte nicht löschen —',
+    `Plan: ${PLAN_NAMES[planId] || planId || 'Free'}${priority ? ' (Prioritäts-Support)' : ''}`,
+    user?.id ? `Konto-ID: ${user.id}` : null,
+    user?.email ? `E-Mail: ${user.email}` : null,
+    `Gerät: ${typeof navigator !== 'undefined' ? navigator.userAgent : '-'}`,
+  ].filter((line) => line !== null).join('\n');
+  window.location.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
 
 // Minimaler Formatter: **fett** als <strong> rendern statt rohe Sternchen
 // anzuzeigen (die KI soll zwar kein Markdown liefern, aber sicher ist sicher).
@@ -19,6 +45,10 @@ export default function HelpChat({ hideFab = false }) {
   const [loading, setLoading] = useState(false);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+  const { planId, can } = usePlan();
+  const user = useAuthStore((s) => s.user);
+  const hasPrioritySupport = typeof can === 'function' ? can('prioritySupport') : planId === 'team';
+  const lastQuestion = [...messages].reverse().find((m) => m.role === 'user')?.content || '';
 
   // Listen for open event from profile page (mobile)
   useEffect(() => {
@@ -148,6 +178,31 @@ export default function HelpChat({ hideFab = false }) {
             )}
 
             <div ref={messagesEndRef} />
+          </div>
+
+          {/* Mensch kontaktieren – Team-Plan mit Prioritaets-Support */}
+          <div className={`help-contact-bar${hasPrioritySupport ? ' is-priority' : ''}`}>
+            <div className="help-contact-text">
+              {hasPrioritySupport ? (
+                <>
+                  <strong><Zap size={13} /> Prioritäts-Support</strong>
+                  <span>Deine Anfrage wird bevorzugt bearbeitet.</span>
+                </>
+              ) : (
+                <>
+                  <strong>Nicht weitergekommen?</strong>
+                  <span>Schreib unserem Support-Team.</span>
+                </>
+              )}
+            </div>
+            <button
+              type="button"
+              className="help-contact-btn"
+              onClick={() => openSupportMail({ priority: hasPrioritySupport, planId, user, lastQuestion })}
+            >
+              <Mail size={14} />
+              {hasPrioritySupport ? 'Kontaktieren' : 'Support'}
+            </button>
           </div>
 
           <div className="help-chat-input">
