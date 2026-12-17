@@ -713,3 +713,25 @@ html[data-theme="dark"] .gv-seg-btn.is-active { background: color-mix(in srgb, v
   overflow-wrap: anywhere;
   color: var(--text);
 }
+
+/* ── Marke + Rechtliches auf der Gastseite ── */
+.gv-brandbar { width: 100%; }
+.gv-brand {
+  display: inline-flex; align-items: center; gap: 8px;
+  color: inherit; text-decoration: none;
+  font-size: 17px; font-weight: 800; letter-spacing: -0.01em;
+}
+.gv-brand img { width: 28px; height: 28px; border-radius: 8px; }
+.gv-brandbar .gv-guest-tag { align-self: center; }
+.gv-footer-brand {
+  display: inline-flex; align-items: center; gap: 7px;
+  margin-bottom: 4px; color: inherit; text-decoration: none; font-size: 15px;
+}
+.gv-footer-brand img { width: 22px; height: 22px; border-radius: 6px; }
+.gv-legal {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px;
+  margin-top: 10px; font-size: 12px;
+}
+.gv-legal a, .gv-inline-link { color: var(--text-secondary, #8e8e93); text-decoration: underline; text-underline-offset: 2px; }
+.gv-legal a:hover, .gv-inline-link:hover { color: var(--text, #1c1c1e); }
+html[data-theme="dark"] .gv-legal a:hover, html[data-theme="dark"] .gv-inline-link:hover { color: #fff; }

@@ -76,6 +76,15 @@ export default function TermsPage() {
           dass du die erforderlichen Rechte und Berechtigungen für von dir eingestellte Inhalte
           besitzt.
         </p>
+        <p>
+          <strong>Gastzugänge:</strong> In den Tarifen Pro und Team kannst du Termine per
+          Einladungslink mit Personen ohne BeeQu-Konto teilen. Du entscheidest, welche Inhalte
+          und Rechte Gäste erhalten, und teilst über den Link nur Inhalte, die diese Personen sehen
+          dürfen. Wer den Link besitzt, kann ihn bis zum Ablauf nutzen. Du kannst ihn jederzeit
+          widerrufen. Gäste nutzen BeeQu ohne Konto und ohne Vertrag über einen Tarif. Für
+          ihre Beiträge (z. B. Kommentare) gilt Abschnitt 7 entsprechend. Bei Missbrauch können wir
+          Gastzugänge sperren.
+        </p>
       </LegalSection>
 
       <LegalSection title="6. KI-Funktionen">
