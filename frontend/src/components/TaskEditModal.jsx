@@ -14,6 +14,8 @@ import { format, parseISO } from 'date-fns';
 import AvatarBadge from './AvatarBadge';
 import TaskAttachments from './TaskAttachments';
 import LocationAutocomplete from './LocationAutocomplete';
+import UpgradeModal from './UpgradeModal';
+import { usePlan } from '../hooks/usePlan';
 
 const PRIORITIES = [
   { value: 'low', label: 'Niedrig', color: 'var(--success)' },
@@ -226,6 +228,10 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
 
   // Recurrence state
   const [recurrenceRule, setRecurrenceRule] = useState(task.recurrence_rule || '');
+  // Wiederholung ist Pro: Free sieht ein gesperrtes Feld (wie im Erstellen-Formular)
+  const { can: canPlan } = usePlan();
+  const canRecurring = canPlan('recurringTasks');
+  const [showRecurUpgrade, setShowRecurUpgrade] = useState(false);
   const [recurrenceEnd, setRecurrenceEnd] = useState(task.recurrence_end ? task.recurrence_end.substring(0, 10) : '');
 
   // Sharing state
@@ -812,17 +818,34 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
 
           {/* Recurrence */}
           <div className="task-edit-field">
-            <label><Repeat size={14} /> Wiederholung</label>
-            <select
-              value={recurrenceRule}
-              onChange={(e) => setRecurrenceRule(e.target.value)}
-              className="task-edit-input task-edit-select"
-            >
-              {RECURRENCE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
-            {recurrenceRule && (
+            <label>
+              <Repeat size={14} /> Wiederholung
+              {!canRecurring && <span className="pro-lock-badge"><Lock size={10} /> PRO</span>}
+            </label>
+            {canRecurring ? (
+              <select
+                value={recurrenceRule}
+                onChange={(e) => setRecurrenceRule(e.target.value)}
+                className="task-edit-input task-edit-select"
+              >
+                {RECURRENCE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            ) : (
+              <button
+                type="button"
+                className="task-edit-input task-edit-select pro-locked-field"
+                onClick={() => setShowRecurUpgrade(true)}
+              >
+                <span>{RECURRENCE_OPTIONS.find((o) => o.value === recurrenceRule)?.label || 'Keine Wiederholung'}</span>
+                <span className="pro-locked-field-cta">Freischalten</span>
+              </button>
+            )}
+            {showRecurUpgrade && (
+              <UpgradeModal feature="recurringTasks" onClose={() => setShowRecurUpgrade(false)} />
+            )}
+            {canRecurring && recurrenceRule && (
               <div style={{ marginTop: 8 }}>
                 <label style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Wiederholen bis (optional)</label>
                 <input

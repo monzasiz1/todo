@@ -573,7 +573,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
                 <label>
                   <Repeat size={14} /> Wiederholung
                   {!canRecurring && (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, marginInlineStart: 6, padding: '1px 7px', borderRadius: 999, fontSize: 11, fontWeight: 700, background: 'var(--primary)', color: '#fff' }}><Lock size={11} /> Pro</span>
+                    <span className="pro-lock-badge"><Lock size={10} /> PRO</span>
                   )}
                 </label>
                 {canRecurring ? (
@@ -593,11 +593,11 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
                 ) : (
                   <button
                     type="button"
-                    className="task-edit-input task-edit-select"
+                    className="task-edit-input task-edit-select pro-locked-field"
                     onClick={() => setShowRecurUpgrade(true)}
-                    style={{ textAlign: 'left', color: 'var(--text-tertiary)', cursor: 'pointer' }}
                   >
-                    Keine Wiederholung · Pro freischalten
+                    <span>Keine Wiederholung</span>
+                    <span className="pro-locked-field-cta">Freischalten</span>
                   </button>
                 )}
               </div>
