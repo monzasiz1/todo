@@ -75,9 +75,9 @@ function isHolidayEntry(task) {
   return task?.isHoliday === true;
 }
 
-export default function DayCreateModal({ date, tasks, onClose, onTaskCreated, portalTarget }) {
+export default function DayCreateModal({ date, tasks, onClose, onTaskCreated, portalTarget, initialMode = null, defaultType = 'task' }) {
   const navigate = useNavigate();
-  const [mode, setMode] = useState(null); // null | 'ai' | 'manual'
+  const [mode, setMode] = useState(initialMode); // null | 'ai' | 'manual'
   const [aiInput, setAiInput] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [preview, setPreview] = useState(null);
@@ -499,6 +499,7 @@ export default function DayCreateModal({ date, tasks, onClose, onTaskCreated, po
               </button>
               <ManualTaskForm
                 key={format(date, 'yyyy-MM-dd')}
+                defaultType={defaultType}
                 onTaskCreated={handleManualCreated}
                 defaultDate={format(date, 'yyyy-MM-dd')}
                 embedded
