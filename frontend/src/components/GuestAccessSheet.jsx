@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence, useDragControls } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
+import { usePullToClose } from '../hooks/usePullToClose';
 import {
   UserPlus, Link as LinkIcon, Copy, Check, Share2, MessageCircle, Send, Mail, Smartphone,
   Trash2, RefreshCw, ChevronDown, ChevronUp, Lock, Clock, Users, X, ShieldCheck,
@@ -105,8 +106,6 @@ function ShareLinkPanel({ url, title, organizerName, onDone }) {
 }
 
 export default function GuestAccessSheet({ task, open, onClose }) {
-  // Handy: Sheet am Griff/Kopf nach unten ziehen zum Schliessen.
-  const dragControls = useDragControls();
   const addToast = useTaskStore((s) => s.addToast);
   const [loading, setLoading] = useState(true);
   const [invites, setInvites] = useState([]);
@@ -248,8 +247,10 @@ export default function GuestAccessSheet({ task, open, onClose }) {
     } finally { setBusyId(null); }
   };
 
-  if (!task || typeof document === 'undefined') return null;
   const isSheet = typeof window !== 'undefined' && window.innerWidth < 720;
+  // Handy: ueberall nach unten ziehen schliesst – wie Termin-Details.
+  const { pullOffset, isPulling, pullHandlers } = usePullToClose({ enabled: open && isSheet, onClose });
+  if (!task || typeof document === 'undefined') return null;
 
   return createPortal(
     <>
@@ -262,27 +263,16 @@ export default function GuestAccessSheet({ task, open, onClose }) {
             onClick={onClose}
           >
             <motion.div
-              className="share-sheet ga-sheet"
+              className={`share-sheet ga-sheet${isPulling ? ' is-pulling' : ''}`}
+              style={isSheet ? { '--pull': Math.min(1, pullOffset / 420) } : undefined}
               initial={isSheet ? { y: '100%' } : { opacity: 0, y: 16, scale: 0.97 }}
-              animate={isSheet ? { y: 0 } : { opacity: 1, y: 0, scale: 1 }}
+              animate={isSheet ? { y: pullOffset } : { opacity: 1, y: 0, scale: 1 }}
               exit={isSheet ? { y: '100%' } : { opacity: 0, y: 16, scale: 0.97 }}
-              transition={{ type: 'spring', damping: 30, stiffness: 320, mass: 0.8 }}
+              transition={isPulling ? { duration: 0 } : { type: 'spring', damping: 30, stiffness: 320, mass: 0.8 }}
               onClick={(e) => e.stopPropagation()}
               role="dialog" aria-modal="true" aria-label="Gast einladen"
-              drag={isSheet ? 'y' : false}
-              dragListener={false}
-              dragControls={dragControls}
-              dragConstraints={{ top: 0, bottom: 0 }}
-              dragElastic={{ top: 0, bottom: 1 }}
-              dragMomentum={false}
-              onDragEnd={(_, info) => {
-                if (info.offset.y > 110 || info.velocity.y > 600) onClose?.();
-              }}
+              {...pullHandlers}
             >
-              <div
-                className="ga-sheet-drag-zone"
-                onPointerDown={isSheet ? (e) => dragControls.start(e) : undefined}
-              >
               <div className="share-sheet-handle" aria-hidden="true" />
               <div className="share-sheet-head">
                 <div className="share-sheet-head-left">
@@ -293,7 +283,6 @@ export default function GuestAccessSheet({ task, open, onClose }) {
                   </div>
                 </div>
                 <button type="button" className="ga-icon-btn" onClick={onClose} aria-label="Schließen"><X size={18} /></button>
-              </div>
               </div>
 
               {createdUrl ? (
