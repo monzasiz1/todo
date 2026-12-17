@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { UserPlus, Users } from 'lucide-react';
+import { UserPlus, Users, ThumbsUp, ThumbsDown, Clock } from 'lucide-react';
 import { api } from '../utils/api';
 import { useTaskStore } from '../store/taskStore';
 import AvatarBadge from './AvatarBadge';
@@ -25,31 +25,56 @@ export default function EventGuestsSection({ taskId, isOwner, onInviteGuest, ref
     return () => { alive = false; };
   }, [taskId, refreshKey]);
 
+  const yes = guests.filter((g) => g.rsvp === 'yes').length;
+  const no = guests.filter((g) => g.rsvp === 'no').length;
+  const subtitle = guests.length === 0
+    ? 'Ohne Account, nur per Link'
+    : [
+      guests.length === 1 ? '1 Gast' : `${guests.length} Gäste`,
+      yes ? `${yes} zugesagt` : null,
+      no ? `${no} abgesagt` : null,
+    ].filter(Boolean).join(' · ');
+
+  // Karte im Stil von Abstimmung und Aufgaben (rsvp-card)
   return (
-    <div className="task-detail-section ga-detail-section">
-      <div className="task-detail-description-header">
-        <Users size={16} /><span>Gäste</span>
+    <div className="task-detail-section rsvp-card ev-guests-card">
+      <div className="rsvp-head">
+        <span className="rsvp-head-ic ev-guests-ic" aria-hidden><Users size={15} /></span>
+        <div className="rsvp-head-text">
+          <strong>Gäste</strong>
+          <span>{subtitle}</span>
+        </div>
         {isOwner && (
-          <button type="button" className="ga-btn ga-btn-small ga-btn-ghost ga-header-action" onClick={onInviteGuest}>
-            <UserPlus size={14} /> Gast einladen
+          <button type="button" className="ev-guests-invite" onClick={onInviteGuest}>
+            <UserPlus size={13} /> Einladen
           </button>
         )}
       </div>
+
       {guests.length === 0 ? (
-        <div className="ga-muted ga-small">
-          {isOwner ? 'Lade Personen ohne Account per Link ein – sie brauchen keine App.' : 'Keine Gäste eingeladen.'}
+        <div className="ev-guests-empty">
+          {isOwner
+            ? 'Lade Familie oder Freunde ohne Account per Link ein – sie brauchen keine App und können zu- oder absagen.'
+            : 'Zu diesem Termin wurden keine Gäste eingeladen.'}
         </div>
       ) : (
-        <div className="ga-guest-chips">
-          {guests.map((g) => (
-            <span key={g.key} className="ga-guest-chip">
-              <AvatarBadge name={g.name} color={g.color} size={22} />
-              <span>{g.name}</span>
-              <span className="ga-guest-badge">Gast</span>
-              {g.rsvp && <span className={`ga-rsvp ga-rsvp-${g.rsvp}`}>{RSVP_LABEL[g.rsvp]}</span>}
-            </span>
-          ))}
-        </div>
+        <ul className="ev-guests-list">
+          {guests.map((g) => {
+            const RsvpIcon = g.rsvp === 'yes' ? ThumbsUp : g.rsvp === 'no' ? ThumbsDown : Clock;
+            return (
+              <li key={g.key} className="ev-guest-row">
+                <AvatarBadge name={g.name} color={g.color} size={30} />
+                <div className="ev-guest-text">
+                  <span className="ev-guest-name">{g.name}</span>
+                  <span className="ev-guest-sub">Gast ohne Account</span>
+                </div>
+                <span className={`ev-guest-rsvp is-${g.rsvp || 'open'}`}>
+                  <RsvpIcon size={11} /> {g.rsvp ? RSVP_LABEL[g.rsvp] : 'Offen'}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );
