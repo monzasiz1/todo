@@ -2424,9 +2424,13 @@ body.spending-modal-open .bottom-nav {
   position: absolute;
   inset: 0;
   background-image: url("data:image/svg+xml;utf8,<svg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.45 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
-  background-size: 280px 280px;
-  opacity: 0.06;
-  mix-blend-mode: overlay;
+  background-size: 200px 200px;
+  /* Dithering gegen Farbstufen (Banding) in den dunklen Verlaeufen: feines,
+     statisches Korn mit normalem Blend. overlay wirkte auf fast schwarzem
+     Grund nicht und kostete mehr (Blend-Compositing). Statisch = keine
+     Laufzeitkosten, wird einmal gerastert. */
+  opacity: 0.05;
+  mix-blend-mode: normal;
 }
 
 /* (Cursor-Spotlight entfernt — Hintergrund am Zeiger nicht erwuenscht) */
