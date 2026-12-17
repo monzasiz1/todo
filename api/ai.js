@@ -169,6 +169,52 @@ function shiftDate(dateValue, days) {
   return formatDateOnly(d);
 }
 
+const RECURRENCE_WORDS = /wiederhol|wiederkehr|jährlich|jaehrlich|jedes jahr|jede woche|wöchentlich|woechentlich|täglich|taeglich|jeden (tag|monat|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)|monatlich|werktags|alle \d+ (tage|wochen|monate)|serie|einmal im jahr|zweiwöchentlich/;
+
+const EXTEND_NUMBERS = { ein: 1, einen: 1, eine: 1, zwei: 2, drei: 3, vier: 4, 'fünf': 5, fuenf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10 };
+
+// "verlaengere Urlaub um 2 Tage", "Urlaub eine Woche laenger", "kuerze Reise um 1 Tag"
+// -> Anzahl Tage (negativ = kuerzer), sonst null.
+function detectExtendDays(input) {
+  const s = String(input || '').toLowerCase();
+  if (!/verläng|verlaeng|erweiter|verkürz|verkuerz|kürz|kuerz|länger|laenger|kürzer|kuerzer/.test(s)) return null;
+  const m = s.match(/(?:um\s+|noch\s+)?(\d{1,3}|einen|eine|ein|zwei|drei|vier|fünf|fuenf|sechs|sieben|acht|neun|zehn)\s*(tag|tage|tagen|woche|wochen)(?![a-zäöüß])/);
+  if (!m) return null;
+  const n = (/^\d+$/.test(m[1]) ? Number(m[1]) : EXTEND_NUMBERS[m[1]]) * (m[2].startsWith('woche') ? 7 : 1);
+  if (!n) return null;
+  return /verkürz|verkuerz|kürz|kuerz/.test(s) ? -n : n;
+}
+
+const MONTH_INDEX = [/januar|jänner|\bjan\b/, /februar|\bfeb\b/, /märz|maerz/, /april/, /\bmai\b/, /juni/, /juli/, /august/, /september/, /oktober/, /november/, /dezember/];
+
+// Mehrere Eintraege mit passendem Titel: den nehmen, den der Satz meint
+// (genannter Monat), sonst den naechsten anstehenden, sonst den juengsten.
+function pickBestTaskMatch(candidates, input, today) {
+  if (!candidates || candidates.length === 0) return null;
+  if (candidates.length === 1) return candidates[0];
+  const s = String(input || '').toLowerCase();
+  let list = candidates;
+  const month = MONTH_INDEX.findIndex((re) => re.test(s));
+  if (month >= 0) {
+    const inMonth = list.filter((t) => {
+      const start = normalizeDateString(t.date);
+      const end = normalizeDateString(t.date_end) || start;
+      if (!start) return false;
+      const m1 = Number(start.slice(5, 7)) - 1;
+      const m2 = Number(end.slice(5, 7)) - 1;
+      return m1 === month || m2 === month;
+    });
+    if (inMonth.length > 0) list = inMonth;
+  }
+  const withDate = list.filter((t) => normalizeDateString(t.date));
+  const upcoming = withDate
+    .filter((t) => (normalizeDateString(t.date_end) || normalizeDateString(t.date)) >= today)
+    .sort((a, b) => normalizeDateString(a.date).localeCompare(normalizeDateString(b.date)));
+  if (upcoming.length > 0) return upcoming[0];
+  const past = withDate.sort((a, b) => normalizeDateString(b.date).localeCompare(normalizeDateString(a.date)));
+  return past[0] || list[0];
+}
+
 function normalizeDateString(value) {
   if (!value) return null;
   if (value instanceof Date) return formatDateOnly(value);
@@ -945,7 +991,8 @@ module.exports = async function handler(req, res) {
            task_ids AS (
              SELECT DISTINCT id FROM visible_ids
            )
-           SELECT t.id, t.title, t.date, t.time, t.time_end, t.priority, t.completed, t.category_id, t.recurrence_parent_id,
+           SELECT t.id, t.title, t.date, t.date_end, t.time, t.time_end, t.priority, t.completed, t.category_id,
+                  t.recurrence_parent_id, t.recurrence_rule,
                   CASE
                     WHEN t.user_id = $1 THEN true
                     ELSE EXISTS (
@@ -963,7 +1010,7 @@ module.exports = async function handler(req, res) {
         userTasks = taskResult.rows;
       } else {
         const taskResult = await pool.query(
-          `SELECT id, title, date, time, time_end, priority, completed, category_id, recurrence_parent_id,
+          `SELECT id, title, date, date_end, time, time_end, priority, completed, category_id, recurrence_parent_id, recurrence_rule,
                   true AS can_edit
            FROM tasks WHERE user_id = $1 AND completed = false
            ORDER BY date DESC NULLS LAST LIMIT 150`,
@@ -974,9 +1021,28 @@ module.exports = async function handler(req, res) {
 
       const intent = await classifyIntentWithAI(input, userTasks.map(t => ({
         title: t.title,
-        date: t.date,
-        time: t.time,
+        date: normalizeDateString(t.date),
+        date_end: normalizeDateString(t.date_end),
+        time: t.time ? String(t.time).slice(0, 5) : null,
+        recurring: !!(t.recurrence_rule || t.recurrence_parent_id),
       })), { tz });
+
+      // "Urlaub um 2 Tage verlaengern" sicher erkennen, auch wenn die KI es als
+      // neuen Eintrag deuten wuerde.
+      const extendDaysFromText = detectExtendDays(input);
+      if (extendDaysFromText != null && ['create', 'move'].includes(intent.intent)) {
+        if (!intent.task_title) {
+          const lower = input.toLowerCase();
+          const hit = userTasks
+            .filter((t) => t.title && t.title.length >= 3 && lower.includes(t.title.toLowerCase()))
+            .sort((a, b) => b.title.length - a.title.length)[0];
+          if (hit) intent.task_title = hit.title;
+        }
+        if (intent.task_title) {
+          intent.intent = 'update';
+          intent.scope = 'single';
+        }
+      }
 
       // Sicherheitsnetz: Eine Frage darf nie als neue Aufgabe angelegt werden
       // (sonst entsteht ein Eintrag "Wann war der Zahnarzt?").
@@ -1076,7 +1142,8 @@ module.exports = async function handler(req, res) {
         // If scope=single and target_date provided: prefer matching by title + exact date
         if (intent.scope === 'single' && intent.target_date) {
           matchedTask = userTasks.find(t =>
-            normalizeDateString(t.date) === intent.target_date && (
+            normalizeDateString(t.date) <= intent.target_date
+            && (normalizeDateString(t.date_end) || normalizeDateString(t.date)) >= intent.target_date && (
               t.title.toLowerCase() === search ||
               t.title.toLowerCase().includes(search) ||
               search.includes(t.title.toLowerCase())
@@ -1086,9 +1153,10 @@ module.exports = async function handler(req, res) {
 
         // Fallback: match by title only
         if (!matchedTask) {
-          matchedTask = userTasks.find(t => t.title.toLowerCase() === search)
-            || userTasks.find(t => t.title.toLowerCase().includes(search))
-            || userTasks.find(t => search.includes(t.title.toLowerCase()));
+          const exact = userTasks.filter(t => t.title.toLowerCase() === search);
+          const partial = exact.length > 0 ? exact : userTasks.filter(t => t.title.toLowerCase().includes(search));
+          const candidates = partial.length > 0 ? partial : userTasks.filter(t => search.includes(t.title.toLowerCase()));
+          matchedTask = pickBestTaskMatch(candidates, input, nowInZone(tz).date);
         }
       }
 
@@ -1243,6 +1311,41 @@ module.exports = async function handler(req, res) {
           }
         }
 
+        // Wiederholung nur, wenn der Satz sie wirklich verlangt (die KI hat sonst
+        // z.B. aus "Urlaub im Januar verlaengern" eine jaehrliche Serie gemacht).
+        if (!RECURRENCE_WORDS.test(input.toLowerCase())) {
+          delete updates.recurrence_rule;
+          delete updates.recurrence_interval;
+          delete updates.recurrence_end;
+        }
+
+        // Verlaengern/Verkuerzen und Beginn verschieben werden hier berechnet, nicht von der KI.
+        const rawExtend = extendDaysFromText != null ? extendDaysFromText : Number(intent.updates?.extend_days);
+        const rawShift = Number(intent.updates?.start_shift_days);
+        const curStart = normalizeDateString(matchedTask.date);
+        const curEnd = normalizeDateString(matchedTask.date_end) || curStart;
+        if (curStart && Number.isInteger(rawExtend) && rawExtend !== 0 && Math.abs(rawExtend) <= 366) {
+          const newEnd = addDays(curEnd, rawExtend);
+          if (newEnd < curStart) {
+            return res.json({ intent: 'update', success: false, message: `So stark kann "${matchedTask.title}" nicht gekürzt werden.` });
+          }
+          delete updates.date;
+          updates.date_end = newEnd === curStart ? null : newEnd;
+        }
+        if (curStart && Number.isInteger(rawShift) && rawShift !== 0 && Math.abs(rawShift) <= 366) {
+          const newStart = addDays(curStart, rawShift);
+          const end = updates.date_end !== undefined ? (updates.date_end || curStart) : curEnd;
+          if (newStart > end) {
+            return res.json({ intent: 'update', success: false, message: 'Der Beginn kann nicht nach dem Ende liegen.' });
+          }
+          updates.date = newStart;
+          if (updates.date_end === undefined && normalizeDateString(matchedTask.date_end)) updates.date_end = curEnd;
+        }
+        if (updates.date_end && (updates.date || curStart) && updates.date_end <= (updates.date || curStart)) {
+          updates.date_end = null;
+        }
+        const changesDates = 'date' in updates || 'date_end' in updates;
+
         // Plan-Gate: Free darf bestehende Tasks nicht nachtraeglich wiederkehrend machen.
         if (!canUseFeature(smartPlanId, 'recurringTasks')) {
           delete updates.recurrence_rule;
@@ -1250,7 +1353,8 @@ module.exports = async function handler(req, res) {
           delete updates.recurrence_end;
         }
 
-        if (Object.keys(updates).length === 0) {
+        const hasUpdates = Object.keys(updates).length > 0;
+        if (!hasUpdates) {
           return res.json({
             intent: 'update',
             success: false,
@@ -1297,10 +1401,12 @@ module.exports = async function handler(req, res) {
             for (let i = 0; i < extraDates.length; i++) {
               const oDate = extraDates[i];
               await pool.query(
-                `INSERT INTO tasks (user_id, title, description, date, time, time_end, priority, category_id, sort_order, visibility,
-                 recurrence_rule, recurrence_interval, recurrence_end, recurrence_parent_id, type)
-                 SELECT user_id, title, description, $2, time, time_end, priority, category_id, sort_order + $3, visibility,
-                 $4, $5, $6, $1, type FROM tasks WHERE id = $1`,
+                `INSERT INTO tasks (user_id, title, description, date, date_end, time, time_end, priority, category_id, sort_order, visibility,
+                 recurrence_rule, recurrence_interval, recurrence_end, recurrence_parent_id, type, location)
+                 SELECT user_id, title, description, $2::date,
+                        CASE WHEN date_end IS NOT NULL AND date IS NOT NULL THEN $2::date + (date_end - date) END,
+                        time, time_end, priority, category_id, sort_order + $3, visibility,
+                        $4, $5, $6, $1, type, location FROM tasks WHERE id = $1`,
                 [matchedTask.id, oDate, i + 1, rule, interval, recEnd]
               );
               createdCount++;
@@ -1317,8 +1423,9 @@ module.exports = async function handler(req, res) {
           }
         }
 
-        // scope=all → update all occurrences (parent + children)
-        if (intent.scope === 'all') {
+        // scope=all → update all occurrences (parent + children).
+        // Absolute Datumsaenderungen gelten immer nur fuer den einen Eintrag.
+        if (intent.scope === 'all' && !changesDates) {
           const parentId = matchedTask.recurrence_parent_id || matchedTask.id;
 
           if (collabEnabled) {
@@ -1365,12 +1472,19 @@ module.exports = async function handler(req, res) {
           [matchedTask.id, ...values]
         );
 
+        const finalStart = updates.date || curStart;
+        const finalEnd = 'date_end' in updates ? updates.date_end : normalizeDateString(matchedTask.date_end);
+        const message = changesDates && finalStart
+          ? (finalEnd
+            ? `"${matchedTask.title}" geht jetzt vom ${formatDateDe(finalStart)} bis ${formatDateDe(finalEnd)}`
+            : `"${matchedTask.title}" ist jetzt am ${formatDateDe(finalStart)}`)
+          : `"${matchedTask.title}" wurde aktualisiert`;
         return res.json({
           intent: 'update',
           success: true,
           task: { id: matchedTask.id, title: matchedTask.title, ...updates },
           scope: 'single',
-          message: `"${matchedTask.title}" wurde aktualisiert`,
+          message,
         });
       }
 

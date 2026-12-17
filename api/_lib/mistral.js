@@ -386,7 +386,7 @@ Nächste Woche: ${dc.nextWeek[0]} bis ${dc.nextWeek[1]}
 Ein Wochentag allein ("Freitag", "auf Freitag") = der nächste Freitag nach heute laut Tabelle.
 
 Vorhandene Aufgaben/Termine des Nutzers:
-${taskTitles.length > 0 ? taskTitles.map((t, i) => `${i + 1}. "${t.title}" (Datum: ${t.date || 'keins'}, Zeit: ${t.time || 'keine'})`).join('\n') : '(keine)'}
+${taskTitles.length > 0 ? taskTitles.map((t, i) => `${i + 1}. "${t.title}" (Datum: ${t.date ? (t.date_end && t.date_end !== t.date ? `${t.date} bis ${t.date_end}` : t.date) : 'keins'}, Zeit: ${t.time || 'keine'}${t.recurring ? ', wiederkehrend' : ''})`).join('\n') : '(keine)'}
 
 INTENT ERKENNUNG:
 1. "create" - Neue Aufgabe/Termin erstellen (Standard wenn nichts anderes erkannt)
@@ -420,6 +420,14 @@ INTENT ERKENNUNG:
      "werktags" / "jeden Werktag" / "Montag bis Freitag" → "weekdays"
    - recurrence_interval: Zahl (Standard 1, bei "alle 2 Wochen" → 2, bei "alle 3 Monate" → 3)
    - recurrence_end: Enddatum falls angegeben (YYYY-MM-DD), sonst null (kein Ende)
+   - recurrence_rule NUR setzen, wenn der Satz eines der Wiederholungs-Signalwörter enthält. NIE von selbst.
+   - VERLÄNGERN / VERKÜRZEN (mehrtägige Einträge wie Urlaub, Reise, Kur, Messe):
+     "verlängere den Urlaub um 2 Tage", "erweitere Urlaub im Januar um 2 Tage", "Urlaub 2 Tage länger" → intent "update", updates: {"extend_days": 2}
+     "Urlaub eine Woche länger" → {"extend_days": 7}; "kürze die Reise um 1 Tag" → {"extend_days": -1}
+     "Urlaub bis Freitag verlängern" → {"date_end": "<Freitag>"}
+     "Urlaub einen Tag früher anfangen lassen" → {"start_shift_days": -1}
+     Dabei NIE recurrence_rule, date oder time setzen. scope: "single".
+   - Ein Monat/Zeitraum im Satz ("den Urlaub im Januar") dient nur dazu, den richtigen Eintrag zu finden: target_date = Startdatum dieses Eintrags aus der Liste, scope "single".
 5. "attach" - Datei an Aufgabe anhängen
    - "Hänge Datei an Rechnung bezahlen", "Datei anhängen an Meeting", "Bild an Einkaufsliste", "Foto zu Zahnarzt hinzufügen"
    - Erkenne den Aufgabentitel aus der Liste
@@ -475,7 +483,7 @@ Antworte NUR mit validem JSON:
   "task_title": "Erkannter Aufgabentitel aus der Liste (oder null bei create)",
   "new_date": "YYYY-MM-DD oder null (nur bei move)",
   "new_time": "HH:MM oder null (nur bei move)",
-  "updates": {} oder null (nur bei update: z.B. {"time": "08:30", "recurrence_rule": "yearly", "recurrence_interval": 1, "recurrence_end": null}),
+  "updates": {} oder null (nur bei update: z.B. {"time": "08:30"} oder {"extend_days": 2} oder {"recurrence_rule": "yearly", "recurrence_interval": 1, "recurrence_end": null}),
   "scope": "single oder all",
   "target_date": "YYYY-MM-DD oder null (das Datum des spezifischen Vorkommens bei scope=single)",
   "search_terms": ["Stichwort"] oder null (nur bei query),
