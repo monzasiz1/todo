@@ -10,6 +10,7 @@ import NotificationBell from './NotificationBell';
 import ReminderChecker from './ReminderChecker';
 import FocusTimerPin from './FocusTimerPin';
 import { lockScroll, unlockScroll } from '../utils/scrollLock';
+import { useOpenTask } from '../hooks/useOpenTask';
 import { useGroupStore } from '../store/groupStore';
 import { useNotificationStore } from '../store/notificationStore';
 import { useNotesStore } from '../store/notesStore';
@@ -17,6 +18,7 @@ import '../styles/shared-spending.css';
 
 // On-Demand: erst beim Oeffnen laden, reduziert initiales App-Bundle.
 const DayCreateModal = lazy(() => import('./DayCreateModal'));
+const TaskDetailModal = lazy(() => import('./TaskDetailModal'));
 const GroupChatPanel = lazy(() => import('./GroupChatPanel'));
 const HelpChat = lazy(() => import('./HelpChat'));
 
@@ -45,6 +47,8 @@ export default function Layout() {
   // erst beim ersten Klick.
   const [chatEverOpened, setChatEverOpened] = useState(false);
   const [showQuickAdd, setShowQuickAdd] = useState(false);
+  // Neu erstellte Aufgaben/Termine (Plus-Knopf, v. a. Handy) direkt im Detail oeffnen.
+  const { detailTask: createdTask, openTask: openCreatedTask, closeTask: closeCreatedTask } = useOpenTask();
   const [dragGhost, setDragGhost] = useState(null);
   const aiInputRef = useRef(null);
 
@@ -204,11 +208,20 @@ export default function Layout() {
               date={new Date()}
               tasks={[]}
               onClose={() => setShowQuickAdd(false)}
-              onTaskCreated={() => setShowQuickAdd(false)}
+              onTaskCreated={(created) => {
+                setShowQuickAdd(false);
+                if (created?.id) openCreatedTask(created);
+              }}
             />
           </Suspense>
         )}
       </AnimatePresence>
+
+      {createdTask && (
+        <Suspense fallback={null}>
+          <TaskDetailModal task={createdTask} onClose={closeCreatedTask} />
+        </Suspense>
+      )}
 
       {/* Toast Notifications */}
       <FeedbackToast />
