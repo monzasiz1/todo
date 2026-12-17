@@ -34,6 +34,10 @@ import { isRecurringTask, getSeriesParentId, getRecurrenceLabel } from '../lib/t
 // damit erneutes Oeffnen ohne Wartezeit den letzten Stand zeigt.
 const EMPTY_TASK_VOTES = { yes_count: 0, no_count: 0, yes_users: [], no_users: [], unanswered_users: [], my_vote: null, member_count: null, unanswered_count: null };
 const taskVoteCache = new Map();
+// Kommentare ebenso: erneutes Oeffnen zeigt sofort den letzten Stand.
+const commentCache = new Map();
+// Offene Termine still aktualisieren (Stimmen, Aufgaben, Kommentare anderer).
+const LIVE_REFRESH_MS = 15000;
 
 function normalizeTaskVotes(res) {
   return {
@@ -159,8 +163,14 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
   const mapBtnRef = useRef(null);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [commentText, setCommentText] = useState('');
-  const [comments, setComments] = useState([]);
+  const [comments, setComments] = useState(() => (task?.id ? commentCache.get(String(task.id)) || [] : []));
   const [taskVotes, setTaskVotes] = useState(() => seedTaskVotes(task));
+  const [liveTick, setLiveTick] = useState(0);
+  // Lokale Aenderungen erhoehen den Zaehler; aeltere Abrufe werden dann verworfen,
+  // damit nichts kurz zurueckspringt.
+  const voteSeqRef = useRef(0);
+  const votePendingRef = useRef(false);
+  const commentSeqRef = useRef(0);
   const [voting, setVoting] = useState(false);
   const [votesOpen, setVotesOpen] = useState(null);
   const menuRef = useRef(null);
@@ -615,12 +625,39 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
     : (Number.isFinite(Number(task?.vote_unanswered_count)) ? Math.max(0, Number(task.vote_unanswered_count)) : null);
   const voteNeedsAction = taskVotes.my_vote !== 'yes' && taskVotes.my_vote !== 'no';
 
+  // Lokale Kommentar-Aenderung: Zustand + Cache gemeinsam, laufende Abrufe verwerfen
+  const updateComments = (updater) => {
+    commentSeqRef.current += 1;
+    const cacheKey = task?.id ? String(task.id) : null;
+    setComments((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      if (cacheKey) commentCache.set(cacheKey, next);
+      return next;
+    });
+  };
+
+  // Anderer Termin: sofort dessen bekannte Kommentare zeigen
   useEffect(() => {
-    if (!task?.id) { setComments([]); return; }
-    api.getComments(task.id)
-      .then((res) => { if (res.comments && Array.isArray(res.comments)) setComments(res.comments); })
-      .catch(() => setComments([]));
+    setComments(task?.id ? commentCache.get(String(task.id)) || [] : []);
   }, [task?.id]);
+
+  useEffect(() => {
+    if (!task?.id) return undefined;
+    let cancelled = false;
+    const key = String(task.id);
+    const seq = commentSeqRef.current;
+    api.getComments(task.id)
+      .then((res) => {
+        if (cancelled || seq !== commentSeqRef.current) return;
+        if (Array.isArray(res?.comments)) {
+          commentCache.set(key, res.comments);
+          setComments(res.comments);
+        }
+      })
+      // Netzfehler: vorhandene Kommentare stehen lassen statt sie zu leeren
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [task?.id, liveTick]);
 
   useEffect(() => {
     if (!task?.id || task?.enable_group_rsvp !== true) {
@@ -628,19 +665,42 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
       setVotesOpen(null);
       return;
     }
-    // Sofort mit dem bekannten Stand fuellen, dann im Hintergrund aktualisieren.
+    // Sofort mit dem bekannten Stand fuellen; aktualisiert wird unten.
     setTaskVotes(seedTaskVotes(task));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task?.id, task?.enable_group_rsvp]);
+
+  useEffect(() => {
+    if (!task?.id || task?.enable_group_rsvp !== true || votePendingRef.current) return undefined;
     let cancelled = false;
     const voteTaskId = task.id;
+    const seq = voteSeqRef.current;
     api.getTaskVotes(voteTaskId)
       .then((res) => {
+        // Inzwischen selbst abgestimmt? Dann ist dieser Stand veraltet.
+        if (cancelled || seq !== voteSeqRef.current || votePendingRef.current) return;
         const next = normalizeTaskVotes(res);
         taskVoteCache.set(String(voteTaskId), next);
-        if (!cancelled) setTaskVotes(next);
+        setTaskVotes(next);
       })
-      .catch(() => { /* Stand aus der Liste bleiben lassen */ });
+      .catch(() => { /* bekannten Stand stehen lassen */ });
     return () => { cancelled = true; };
-  }, [task?.id, task?.enable_group_rsvp]);
+  }, [task?.id, task?.enable_group_rsvp, liveTick]);
+
+  // Solange der Termin offen ist: still aktualisieren, und sofort beim
+  // Zurueckkehren in den Tab / die App.
+  useEffect(() => {
+    if (!task?.id) return undefined;
+    const tick = () => { if (document.visibilityState === 'visible') setLiveTick((t) => t + 1); };
+    const iv = setInterval(tick, LIVE_REFRESH_MS);
+    document.addEventListener('visibilitychange', tick);
+    window.addEventListener('focus', tick);
+    return () => {
+      clearInterval(iv);
+      document.removeEventListener('visibilitychange', tick);
+      window.removeEventListener('focus', tick);
+    };
+  }, [task?.id]);
 
   useEffect(() => {
     setShareVisibility(task?.visibility || 'private');
@@ -714,15 +774,15 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
       user_id: currentUser?.id || null,
     };
     setCommentText('');
-    setComments((prev) => [...prev, optimistic]);
+    updateComments((prev) => [...prev, optimistic]);
     try {
       const res = await api.addComment(task.id, '💬', text);
       if (res.comment) {
-        setComments((prev) => prev.map((c) => (c.id === optimistic.id ? res.comment : c)));
+        updateComments((prev) => prev.map((c) => (c.id === optimistic.id ? res.comment : c)));
         addToast('Kommentar hinzugefügt');
       }
     } catch {
-      setComments((prev) => prev.filter((c) => c.id !== optimistic.id));
+      updateComments((prev) => prev.filter((c) => c.id !== optimistic.id));
       addToast('Kommentar konnte nicht gespeichert werden');
     }
   };
@@ -798,6 +858,8 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
   const handleVote = async (status) => {
     if (!task?.id || voting) return;
     setVoting(true);
+    voteSeqRef.current += 1;
+    votePendingRef.current = true;
     try {
       const next = taskVotes.my_vote === status ? null : status;
       // Optimistisch: eigene Stimme + Zahlen sofort umstellen.
@@ -821,6 +883,8 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
       setTaskVotes(seedTaskVotes(task));
       addToast('Abstimmung konnte nicht gespeichert werden');
     } finally {
+      votePendingRef.current = false;
+      voteSeqRef.current += 1;
       setVoting(false);
     }
   };
@@ -1400,8 +1464,9 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
         {isMobile && isEvent && (
           <EventItemsSection
             taskId={task.id}
+            enabledHint={task.enable_event_items === true}
             isOwner={isOwnerResolved}
-            refreshKey={guestRefreshKey}
+            refreshKey={guestRefreshKey + liveTick}
             onEnabledChange={setEventItemsEnabled}
           />
         )}
@@ -1745,8 +1810,9 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
         {!isMobile && isEvent && (
           <EventItemsSection
             taskId={task.id}
+            enabledHint={task.enable_event_items === true}
             isOwner={isOwnerResolved}
-            refreshKey={guestRefreshKey}
+            refreshKey={guestRefreshKey + liveTick}
             onEnabledChange={setEventItemsEnabled}
           />
         )}
@@ -1755,7 +1821,7 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
           <EventGuestsSection
             taskId={task.id}
             isOwner={isOwnerResolved}
-            refreshKey={guestRefreshKey}
+            refreshKey={guestRefreshKey + liveTick}
             onInviteGuest={() => setGuestSheetOpen(true)}
           />
         )}
@@ -1781,11 +1847,16 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
                   <span className="task-detail-comment-time">{format(parseISO(c.created_at), 'd. MMM, HH:mm', { locale: de })}</span>
                   {currentUser?.id === c.user_id && (
                     <button type="button" className="task-detail-comment-delete" onClick={async () => {
+                      // Sofort ausblenden; bei Fehler an alter Stelle zurueck
+                      let before = null;
+                      updateComments((prev) => { before = prev; return prev.filter((item) => item.id !== c.id); });
                       try {
                         await api.deleteComment(c.id);
-                        setComments((prev) => prev.filter((item) => item.id !== c.id));
                         addToast('Kommentar gelöscht');
-                      } catch { addToast('Kommentar konnte nicht gelöscht werden'); }
+                      } catch {
+                        if (before) updateComments(before);
+                        addToast('Kommentar konnte nicht gelöscht werden');
+                      }
                     }} title="Löschen"><Trash2 size={14} /></button>
                   )}
                 </div>

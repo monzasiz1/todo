@@ -108,7 +108,8 @@ async function loadVotes(pool, voteTaskId, occurrenceDate, userId) {
   // Gaeste (ohne Account) stimmen in derselben Tabelle ab (guest_id) und
   // erscheinen gemeinsam mit den Mitgliedern, gekennzeichnet als Gast.
   const withGuests = await guestColumnsReady(pool);
-  const result = await pool.query(
+  // Alle Abfragen parallel: spuerbar schnellere Antwort beim Abstimmen/Oeffnen.
+  const [result, memberResult, unansweredResult, guestResult] = await Promise.all([pool.query(
     withGuests
       ? `SELECT v.status, v.user_id, v.guest_id,
                 COALESCE(u.name, g.name) AS name,
@@ -128,7 +129,43 @@ async function loadVotes(pool, voteTaskId, occurrenceDate, userId) {
             AND (($2::date IS NULL AND v.occurrence_date IS NULL) OR v.occurrence_date = $2::date)
           ORDER BY v.updated_at ASC`,
     [voteTaskId, occurrenceDate]
-  );
+  ),
+  // Wenn der Group-Task einer Untergruppe zugeordnet ist, zaehlen nur
+  // Mitglieder dieser Untergruppe als stimmberechtigt (Owner/Admin sind
+  // dann nicht automatisch Voter, da der Task nicht fuer sie ist).
+  // Ohne Gruppe stimmen Ersteller und per Freigabe eingeladene Nutzer ab
+  // (Gaeste per Link kommen ueber yes_users/no_users dazu).
+  pool.query(
+    `SELECT COUNT(DISTINCT user_id) AS member_count FROM (${ELIGIBLE_VOTERS_SQL}) voters`,
+    [voteTaskId]
+  ),
+  pool.query(
+    `SELECT u.name, u.avatar_color, u.avatar_url
+       FROM (SELECT DISTINCT user_id FROM (${ELIGIBLE_VOTERS_SQL}) e) voters
+       JOIN users u ON u.id = voters.user_id
+       LEFT JOIN task_votes v
+         ON v.task_id = $1
+        AND v.user_id = voters.user_id
+        AND (($2::date IS NULL AND v.occurrence_date IS NULL) OR v.occurrence_date = $2::date)
+      WHERE v.id IS NULL
+      ORDER BY LOWER(COALESCE(u.name, '')) ASC, u.id ASC`,
+    [voteTaskId, occurrenceDate]
+  ),
+  // Per Link beigetretene Gaeste stehen unter "Offen", bis sie abstimmen.
+  withGuests
+    ? pool.query(
+      `SELECT g.name, g.avatar_color, (v.id IS NOT NULL) AS voted
+         FROM task_guests g
+         JOIN task_guest_invites i ON i.id = g.invite_id
+         LEFT JOIN task_votes v ON v.guest_id = g.id
+        WHERE g.task_id = $1
+          AND g.expires_at > NOW() AND i.expires_at > NOW()
+          AND i.occurrence_date IS NOT DISTINCT FROM $2::date
+        ORDER BY g.created_at ASC`,
+      [voteTaskId, occurrenceDate]
+    )
+    : Promise.resolve({ rows: [] }),
+  ]);
 
   const yesUsers = [];
   const noUsers = [];
@@ -147,29 +184,6 @@ async function loadVotes(pool, voteTaskId, occurrenceDate, userId) {
     if (Number(row.user_id) === Number(userId)) myVote = row.status;
   }
 
-  // Wenn der Group-Task einer Untergruppe zugeordnet ist, zaehlen nur
-  // Mitglieder dieser Untergruppe als stimmberechtigt (Owner/Admin sind
-  // dann nicht automatisch Voter, da der Task nicht fuer sie ist).
-  // Ohne Gruppe stimmen Ersteller und per Freigabe eingeladene Nutzer ab
-  // (Gaeste per Link kommen ueber yes_users/no_users dazu).
-  const memberResult = await pool.query(
-    `SELECT COUNT(DISTINCT user_id) AS member_count FROM (${ELIGIBLE_VOTERS_SQL}) voters`,
-    [voteTaskId]
-  );
-
-  const unansweredResult = await pool.query(
-    `SELECT u.name, u.avatar_color, u.avatar_url
-       FROM (SELECT DISTINCT user_id FROM (${ELIGIBLE_VOTERS_SQL}) e) voters
-       JOIN users u ON u.id = voters.user_id
-       LEFT JOIN task_votes v
-         ON v.task_id = $1
-        AND v.user_id = voters.user_id
-        AND (($2::date IS NULL AND v.occurrence_date IS NULL) OR v.occurrence_date = $2::date)
-      WHERE v.id IS NULL
-      ORDER BY LOWER(COALESCE(u.name, '')) ASC, u.id ASC`,
-    [voteTaskId, occurrenceDate]
-  );
-
   for (const row of unansweredResult.rows) {
     unansweredUsers.push({
       name: row.name,
@@ -178,28 +192,13 @@ async function loadVotes(pool, voteTaskId, occurrenceDate, userId) {
     });
   }
 
-  // Per Link beigetretene Gaeste stehen unter "Offen", bis sie abstimmen.
   let openGuestCount = 0;
   let votedGuestCount = 0;
-  if (withGuests) {
-    const guestResult = await pool.query(
-      `SELECT g.name, g.avatar_color, (v.id IS NOT NULL) AS voted
-         FROM task_guests g
-         JOIN task_guest_invites i ON i.id = g.invite_id
-         LEFT JOIN task_votes v ON v.guest_id = g.id
-        WHERE g.task_id = $1
-          AND g.expires_at > NOW() AND i.expires_at > NOW()
-          AND i.occurrence_date IS NOT DISTINCT FROM $2::date
-        ORDER BY g.created_at ASC`,
-      [voteTaskId, occurrenceDate]
-    );
-    for (const row of guestResult.rows) {
-      if (row.voted) { votedGuestCount += 1; continue; }
-      openGuestCount += 1;
-      unansweredUsers.push({ name: row.name, avatar_color: row.avatar_color, avatar_url: null, is_guest: true });
-    }
+  for (const row of guestResult.rows) {
+    if (row.voted) { votedGuestCount += 1; continue; }
+    openGuestCount += 1;
+    unansweredUsers.push({ name: row.name, avatar_color: row.avatar_color, avatar_url: null, is_guest: true });
   }
-
   const memberCount = Number(memberResult.rows?.[0]?.member_count || 0) + openGuestCount + votedGuestCount;
   const unansweredCount = memberCount > 0 ? unansweredUsers.length : null;
 

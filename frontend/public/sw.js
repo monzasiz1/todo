@@ -1,5 +1,5 @@
 ﻿const CACHE_NAME = 'beequ-v14';
-const API_CACHE_NAME = 'beequ-api-v3';
+const API_CACHE_NAME = 'beequ-api-v4';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
@@ -40,6 +40,10 @@ const API_CACHE_BLOCKLIST = [
   '/note-connections',
   '/canvas-texts',
   '/task-votes',
+  // Gastzugang + Aufgaben zum Termin: aendern sich laufend durch andere
+  // (Gaeste/Mitglieder) - ein alter Cache-Stand liess Stimmen, Aufgaben und
+  // Kommentare kurz verschwinden und wieder auftauchen.
+  '/guest-access',
   '/friends',
   '/groups',
   '/teams',

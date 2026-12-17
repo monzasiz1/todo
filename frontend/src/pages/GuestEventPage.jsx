@@ -163,8 +163,15 @@ export default function GuestEventPage() {
 
   usePrivatePageMeta(view?.event?.title || invite?.title);
 
+  // Jede lokale Aenderung erhoeht die Version. Ein Abruf, der vorher
+  // gestartet wurde, darf den neueren Stand danach nicht mehr ueberschreiben
+  // (sonst springt eine Stimme/Aufgabe kurz zurueck und wieder vor).
+  const versionRef = useRef(0);
+  const pendingRef = useRef(0);
+  const bump = () => { versionRef.current += 1; };
+
   const flash = (msg) => { setNotice(msg); setTimeout(() => setNotice(null), 3000); };
-  const setItems = (r) => setView((v) => ({ ...v, items: r.items }));
+  const setItems = (r) => { if (Array.isArray(r?.items)) { bump(); setView((v) => ({ ...v, items: r.items })); } };
 
   const handleSessionLost = useCallback(async () => {
     await clearGuestSession(token);
@@ -174,9 +181,11 @@ export default function GuestEventPage() {
   }, [token]);
 
   const refresh = useCallback(async (gt = guestToken) => {
-    if (!gt) return;
+    if (!gt || pendingRef.current > 0) return;
+    const startedAt = versionRef.current;
     try {
       const data = await guestApi.getView(gt);
+      if (versionRef.current !== startedAt || pendingRef.current > 0) return; // inzwischen neuer
       setView(data);
       setPhase('ready');
     } catch (err) {
@@ -215,13 +224,21 @@ export default function GuestEventPage() {
     return () => { cancelled = true; };
   }, [token]);
 
-  // Leichtes Polling, solange die Seite sichtbar ist (neue Kommentare/Zusagen).
+  // Leichtes Polling, solange die Seite sichtbar ist (neue Kommentare/Zusagen),
+  // und sofort aktualisieren, wenn der Gast zur Seite zurueckkehrt.
   useEffect(() => {
     if (phase !== 'ready' || !guestToken) return undefined;
     pollRef.current = setInterval(() => {
       if (document.visibilityState === 'visible') refresh(guestToken);
-    }, 30000);
-    return () => clearInterval(pollRef.current);
+    }, 12000);
+    const onVisible = () => { if (document.visibilityState === 'visible') refresh(guestToken); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      clearInterval(pollRef.current);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
   }, [phase, guestToken, refresh]);
 
   const join = async (e) => {
@@ -247,14 +264,60 @@ export default function GuestEventPage() {
   // Gemeinsamer Wrapper fuer Gast-Aktionen
   const act = async (fn, apply) => {
     setBusy(true);
+    pendingRef.current += 1;
     try {
       const res = await fn();
+      bump();
       apply?.(res);
     } catch (err) {
       if (err.status === 401) handleSessionLost();
       else flash(err.message);
-    } finally { setBusy(false); }
+    } finally { pendingRef.current -= 1; setBusy(false); }
   };
+
+  // Sofort sichtbar (optimistisch), Server bestaetigt im Hintergrund.
+  // Schlaegt es fehl, wird der echte Stand neu geladen.
+  const actNow = async (optimistic, fn, apply) => {
+    bump();
+    setView((v) => (v ? optimistic(v) : v));
+    pendingRef.current += 1;
+    try {
+      const res = await fn();
+      bump();
+      apply?.(res);
+    } catch (err) {
+      if (err.status === 401) { handleSessionLost(); return; }
+      flash(err.message);
+      pendingRef.current -= 1;
+      refresh(guestToken);
+      return;
+    }
+    pendingRef.current -= 1;
+  };
+
+  const voteNow = (status) => actNow(
+    (v) => {
+      if (!v.rsvp) return v;
+      const prev = v.rsvp.my_vote || null;
+      const next = prev === status ? null : status;
+      const count = (key, n) => Math.max(0, Number(n || 0) - (prev === key ? 1 : 0) + (next === key ? 1 : 0));
+      return {
+        ...v,
+        rsvp: { ...v.rsvp, my_vote: next, yes_count: count('yes', v.rsvp.yes_count), no_count: count('no', v.rsvp.no_count) },
+        participants: Array.isArray(v.participants)
+          ? v.participants.map((p) => (p.is_me ? { ...p, rsvp: next } : p))
+          : v.participants,
+      };
+    },
+    () => guestApi.vote(guestToken, view.rsvp.my_vote === status ? null : status),
+    (res) => { if (res?.event) setView(res); },
+  );
+
+  const patchItem = (it, change) => (v) => ({
+    ...v,
+    items: (v.items || []).map((x) => (x.id === it.id ? { ...x, ...change } : x)),
+  });
+  const me = view?.guest ? { name: view.guest.name, color: view.guest.color, is_guest: true } : null;
 
   const leave = async () => {
     if (!window.confirm('Gastzugang beenden? Dein Name, deine Kommentare und Zusagen werden gelöscht.')) return;
@@ -340,8 +403,8 @@ export default function GuestEventPage() {
     <GuestVoteCard
       rsvp={view.rsvp}
       participants={perms.view_participants ? view.participants : null}
-      busy={busy}
-      onVote={(status) => act(() => guestApi.vote(guestToken, view.rsvp.my_vote === status ? null : status), setView)}
+      busy={false}
+      onVote={voteNow}
     />
   ) : null;
 
@@ -349,13 +412,13 @@ export default function GuestEventPage() {
   const itemsCard = perms.view_items && Array.isArray(view.items) ? (
     <EventItemsCard
       items={view.items}
-      busy={busy}
+      busy={false}
       canClaim={perms.claim_items === true}
       canCheck={(it) => it.is_mine && perms.complete_own_items === true}
       canRelease={(it) => it.is_mine && perms.claim_items === true}
-      onToggleDone={(it) => act(() => guestApi.updateItem(guestToken, it.id, { done: !it.done }), setItems)}
-      onClaim={(it) => act(() => guestApi.updateItem(guestToken, it.id, { claim: true }), setItems)}
-      onRelease={(it) => act(() => guestApi.updateItem(guestToken, it.id, { claim: false }), setItems)}
+      onToggleDone={(it) => actNow(patchItem(it, { done: !it.done }), () => guestApi.updateItem(guestToken, it.id, { done: !it.done }), setItems)}
+      onClaim={(it) => actNow(patchItem(it, { assignee: me, is_mine: true }), () => guestApi.updateItem(guestToken, it.id, { claim: true }), setItems)}
+      onRelease={(it) => actNow(patchItem(it, { assignee: null, is_mine: false, done: false }), () => guestApi.updateItem(guestToken, it.id, { claim: false }), setItems)}
     />
   ) : null;
 
@@ -570,9 +633,25 @@ export default function GuestEventPage() {
           {perms.comment && Array.isArray(view.comments) && (
             <GuestComments
               comments={view.comments}
-              busy={busy}
-              onAdd={(text, done) => act(() => guestApi.addComment(guestToken, text), (r) => { done(); setView((v) => ({ ...v, comments: r.comments })); })}
-              onDelete={(id) => act(() => guestApi.deleteComment(guestToken, id), (r) => setView((v) => ({ ...v, comments: r.comments })))}
+              busy={false}
+              onAdd={(text, done) => {
+                done(); // Feld sofort leeren, Kommentar erscheint direkt
+                const temp = {
+                  id: `tmp_${Date.now()}`, text, created_at: new Date().toISOString(),
+                  author: view.guest.name, author_color: view.guest.color || '#8E8E93',
+                  author_avatar_url: null, is_guest: true, is_mine: false,
+                };
+                actNow(
+                  (v) => ({ ...v, comments: [...(v.comments || []), temp] }),
+                  () => guestApi.addComment(guestToken, text),
+                  (r) => { if (Array.isArray(r?.comments)) setView((v) => ({ ...v, comments: r.comments })); },
+                );
+              }}
+              onDelete={(id) => actNow(
+                (v) => ({ ...v, comments: (v.comments || []).filter((c) => c.id !== id) }),
+                () => guestApi.deleteComment(guestToken, id),
+                (r) => { if (Array.isArray(r?.comments)) setView((v) => ({ ...v, comments: r.comments })); },
+              )}
             />
           )}
 

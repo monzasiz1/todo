@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { UserPlus, Users } from 'lucide-react';
 import { api } from '../utils/api';
 import { useTaskStore } from '../store/taskStore';
+import { useAuthStore } from '../store/authStore';
 import AvatarBadge from './AvatarBadge';
 import EventItemsCard from './EventItemsCard';
 import './GuestAccess.css';
@@ -68,43 +69,74 @@ export default function EventGuestsSection({ taskId, isOwner, onInviteGuest, ref
   );
 }
 
+// Letzter bekannter Stand je Termin: beim erneuten Oeffnen sofort sichtbar,
+// aktualisiert wird still im Hintergrund.
+const itemsCache = new Map();
+
 /**
  * "Aufgaben zum Termin" fuer registrierte Teilnehmer. Wie die Abstimmung
  * optional: erscheint nur, wenn sie fuer den Termin aktiviert wurde
  * (Schalter beim Erstellen/Bearbeiten). Meldet den Zustand nach oben, damit
  * der Bearbeiten-Dialog den Schalter korrekt vorbelegt.
  */
-export function EventItemsSection({ taskId, isOwner, refreshKey = 0, onEnabledChange, className = '' }) {
+export function EventItemsSection({ taskId, isOwner, enabledHint, refreshKey = 0, onEnabledChange, className = '' }) {
   const addToast = useTaskStore((s) => s.addToast);
-  const [state, setState] = useState({ enabled: false, items: [] });
-  const [busy, setBusy] = useState(false);
+  const me = useAuthStore((s) => s.user);
+  const cacheKey = String(taskId || '');
+  const [state, setState] = useState(() => itemsCache.get(cacheKey)
+    || { enabled: enabledHint === true, items: [] });
+  const versionRef = useRef(0);
+  const pendingRef = useRef(0);
+
+  // Anderer Termin: sofort dessen bekannten Stand zeigen
+  useEffect(() => {
+    setState(itemsCache.get(cacheKey) || { enabled: enabledHint === true, items: [] });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cacheKey]);
+
+  const commit = useCallback((next) => {
+    itemsCache.set(cacheKey, next);
+    setState(next);
+  }, [cacheKey]);
 
   const load = useCallback(async () => {
-    if (!taskId) return;
+    if (!taskId || pendingRef.current > 0) return;
+    const startedAt = versionRef.current;
     try {
       const res = await api.getEventItems(taskId);
+      // Waehrend des Ladens geaendert? Dann gilt der neuere lokale Stand.
+      if (versionRef.current !== startedAt || pendingRef.current > 0) return;
       const enabled = res?.enabled === true;
-      setState({ enabled, items: Array.isArray(res?.items) ? res.items : [] });
+      commit({ enabled, items: Array.isArray(res?.items) ? res.items : [] });
       onEnabledChange?.(enabled);
     } catch {
-      // Funktion nicht verfuegbar: Karte bleibt ausgeblendet
+      // Netzfehler: bisherigen Stand stehen lassen (nicht ausblenden)
     }
-  }, [taskId, onEnabledChange]);
+  }, [taskId, onEnabledChange, commit]);
 
   useEffect(() => { load(); }, [load, refreshKey]);
 
-  const run = async (fn, fallbackMsg) => {
-    setBusy(true);
+  // Sofort anzeigen, Server bestaetigt im Hintergrund.
+  const run = async (optimistic, fn, fallbackMsg) => {
+    versionRef.current += 1;
+    pendingRef.current += 1;
+    if (optimistic) setState((s) => { const n = { ...s, items: optimistic(s.items) }; itemsCache.set(cacheKey, n); return n; });
+    let failed = false;
     try {
       const res = await fn();
-      if (Array.isArray(res?.items)) setState((s) => ({ ...s, items: res.items }));
+      versionRef.current += 1;
+      if (Array.isArray(res?.items)) setState((s) => { const n = { ...s, items: res.items }; itemsCache.set(cacheKey, n); return n; });
     } catch (err) {
+      failed = true;
       addToast?.(err?.message || fallbackMsg);
-      load();
     } finally {
-      setBusy(false);
+      pendingRef.current -= 1;
     }
+    if (failed) load(); // echten Stand wiederherstellen
   };
+
+  const patch = (it, change) => (items) => items.map((x) => (x.id === it.id ? { ...x, ...change } : x));
+  const myAssignee = me ? { name: me.name, color: me.avatar_color || '#007AFF', avatar_url: me.avatar_url || null, is_guest: false } : null;
 
   if (!state.enabled) return null;
 
@@ -112,16 +144,20 @@ export function EventItemsSection({ taskId, isOwner, refreshKey = 0, onEnabledCh
     <EventItemsCard
       className={className}
       items={state.items}
-      busy={busy}
+      busy={false}
       canClaim
       canCheck={(it) => it.is_mine || isOwner}
       canRelease={(it) => it.is_mine || isOwner}
       canDelete={(it) => it.can_delete === true}
-      onToggleDone={(it) => run(() => api.updateEventItem(it.id, { done: !it.done }), 'Konnte nicht gespeichert werden')}
-      onClaim={(it) => run(() => api.updateEventItem(it.id, { claim: true }), 'Konnte nicht übernommen werden')}
-      onRelease={(it) => run(() => api.updateEventItem(it.id, { claim: false }), 'Konnte nicht gespeichert werden')}
-      onDelete={(it) => run(() => api.deleteEventItem(it.id), 'Konnte nicht gelöscht werden')}
-      onAdd={(title) => run(() => api.addEventItem(taskId, title), 'Aufgabe konnte nicht angelegt werden')}
+      onToggleDone={(it) => run(patch(it, { done: !it.done }), () => api.updateEventItem(it.id, { done: !it.done }), 'Konnte nicht gespeichert werden')}
+      onClaim={(it) => run(patch(it, { assignee: myAssignee, is_mine: true }), () => api.updateEventItem(it.id, { claim: true }), 'Konnte nicht übernommen werden')}
+      onRelease={(it) => run(patch(it, { assignee: null, is_mine: false, done: false }), () => api.updateEventItem(it.id, { claim: false }), 'Konnte nicht gespeichert werden')}
+      onDelete={(it) => run((items) => items.filter((x) => x.id !== it.id), () => api.deleteEventItem(it.id), 'Konnte nicht gelöscht werden')}
+      onAdd={(title) => run(
+        (items) => [...items, { id: `tmp_${Date.now()}`, title, done: false, assignee: null, is_mine: false, can_delete: false }],
+        () => api.addEventItem(taskId, title),
+        'Aufgabe konnte nicht angelegt werden',
+      )}
     />
   );
 }
