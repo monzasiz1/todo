@@ -750,3 +750,12 @@ button.gv-people-more {
   border-radius: 14px; line-height: 1.2; letter-spacing: 0.01em;
   font-size: 13.5px;
 }
+
+/* Handy: Griff + Kopf sind die Zieh-Zone (nach unten ziehen = schliessen) */
+.ga-sheet-drag-zone {
+  display: flex; flex-direction: column; gap: 12px; flex-shrink: 0;
+}
+@media (max-width: 719px) {
+  .ga-sheet-drag-zone { touch-action: none; cursor: grab; }
+  .ga-sheet-drag-zone:active { cursor: grabbing; }
+}
