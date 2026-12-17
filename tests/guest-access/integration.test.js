@@ -32,7 +32,7 @@ test('Gastzugaenge: Abnahmeszenarien 1–13 (echte DB)', { skip }, async (t) => 
   // Minimales Bestands-Schema (wie in Produktion: user_id NOT NULL auf Kommentaren/Stimmen)
   await admin.query(`SET search_path TO ${schema}`);
   await admin.query(`
-    CREATE TABLE users (id SERIAL PRIMARY KEY, name TEXT, email TEXT, avatar_color TEXT DEFAULT '#007AFF', avatar_url TEXT,
+    CREATE TABLE users (id SERIAL PRIMARY KEY, name TEXT, email TEXT, avatar_color TEXT DEFAULT '#007AFF', avatar_url TEXT, profile_visibility TEXT DEFAULT 'everyone',
       plan TEXT DEFAULT 'free', plan_expires_at TIMESTAMPTZ, plan_comp BOOLEAN NOT NULL DEFAULT FALSE,
       plan_cancel_at_period_end BOOLEAN NOT NULL DEFAULT FALSE);
     CREATE TABLE tasks (id SERIAL PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
