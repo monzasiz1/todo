@@ -39006,6 +39006,7 @@ section.smart-insights .smart-insight-badge { font-size: 11.5px; }
   .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-mp-wrap > .cal-settings-trigger {
     width: 30px;
     height: 30px;
+    margin-left: 10px;
     flex-shrink: 0;
     border-radius: 999px !important;
     border: none !important;
