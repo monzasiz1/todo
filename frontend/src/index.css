@@ -39081,3 +39081,78 @@ html[data-theme="dark"] .calendar-wrapper:-webkit-full-screen {
 html:not([data-theme="dark"]) .calendar-wrapper.calendar-is-fullscreen > .spending-bg {
   display: none;
 }
+
+/* Kalender: groessere Quell-Avatare (Gruppe/Person) auf Tablet + Desktop */
+@media (min-width: 769px) {
+  /* Monats-Pills + Ganztags-Leiste: Avatar mittig rechts */
+  .calendar-day-task .calendar-source-badges,
+  .desktop-week-all-day-event .calendar-source-badges {
+    top: 50%;
+    right: 3px;
+    transform: translateY(-50%);
+  }
+  .calendar-day-task .calendar-source-avatar,
+  .desktop-week-all-day-event .calendar-source-avatar {
+    width: 15px !important;
+    height: 15px !important;
+    min-width: 15px;
+    font-size: 8px !important;
+  }
+  .calendar-page-wrap .calendar-day-task.has-calendar-source,
+  .calendar-day-task.has-calendar-source,
+  .desktop-week-all-day-event.has-calendar-source {
+    padding-right: 21px;
+  }
+  .calendar-page-wrap .calendar-day-task.has-multiple-calendar-sources,
+  .calendar-day-task.has-multiple-calendar-sources,
+  .desktop-week-all-day-event.has-multiple-calendar-sources {
+    padding-right: 32px;
+  }
+
+  /* Wochen-/Tagesansicht: Avatar oben rechts, groesser */
+  .desktop-week-event .calendar-source-badges,
+  .mobile-week-event .calendar-source-badges,
+  .mobile-day-event .calendar-source-badges {
+    top: 3px;
+    right: 3px;
+  }
+  .desktop-week-event .calendar-source-avatar,
+  .mobile-week-event .calendar-source-avatar,
+  .mobile-day-event .calendar-source-avatar {
+    width: 18px !important;
+    height: 18px !important;
+    min-width: 18px;
+    font-size: 9px !important;
+  }
+  .desktop-week-event.has-calendar-source,
+  .mobile-week-event.has-calendar-source,
+  .mobile-day-event.has-calendar-source {
+    padding-right: 25px;
+  }
+  .desktop-week-event.has-multiple-calendar-sources,
+  .mobile-week-event.has-multiple-calendar-sources,
+  .mobile-day-event.has-multiple-calendar-sources {
+    padding-right: 38px;
+  }
+  .calendar-source-avatar + .calendar-source-avatar {
+    margin-left: -4px;
+  }
+}
+@media (min-width: 1025px) {
+  .calendar-day-task .calendar-source-avatar,
+  .desktop-week-all-day-event .calendar-source-avatar {
+    width: 17px !important;
+    height: 17px !important;
+    min-width: 17px;
+  }
+  .calendar-page-wrap .calendar-day-task.has-calendar-source,
+  .calendar-day-task.has-calendar-source,
+  .desktop-week-all-day-event.has-calendar-source {
+    padding-right: 23px;
+  }
+  .calendar-page-wrap .calendar-day-task.has-multiple-calendar-sources,
+  .calendar-day-task.has-multiple-calendar-sources,
+  .desktop-week-all-day-event.has-multiple-calendar-sources {
+    padding-right: 36px;
+  }
+}
