@@ -57,6 +57,29 @@ function sanitizeParsedTask(parsed, input, ctx) {
   };
   if (out.share_with && out.share_with.length === 0) out.share_with = null;
 
+  // Personen sind kein Ort: "Melanie Altmayer teilen" wurde als Ort erkannt.
+  if (out.location) {
+    const loc = out.location.toLowerCase();
+    const esc = loc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const shareVerb = new RegExp(`${esc}\\s+(?:teilen|freigeben|zeigen|schicken|senden|einladen)|(?:teilen|freigeben|zeigen|schicken|einladen)\\s+(?:mit|für|an)\\s+${esc}|(?:mit|für|an)\\s+${esc}\\s+(?:teilen|freigeben)`, 'i');
+    const sameAsShare = (out.share_with || []).some((n) => {
+      const name = n.toLowerCase();
+      return loc === name || loc.includes(name) || name.includes(loc) || loc.split(/\s+/)[0] === name.split(/\s+/)[0];
+    });
+    if (shareVerb.test(String(input))) {
+      if (!out.share_with) out.share_with = [out.location];
+      out.location = null;
+    } else if (sameAsShare) {
+      out.location = null;
+    }
+  }
+
+  // Kategorie nur aus der erlaubten Liste (sonst landeten Namen wie "Melanie" dort).
+  if (Array.isArray(ctx.categories) && ctx.categories.length > 0) {
+    const hit = ctx.categories.find((cat) => cat.toLowerCase() === out.category.toLowerCase());
+    out.category = hit || (ctx.categories.includes('Persönlich') ? 'Persönlich' : ctx.categories[0]);
+  }
+
   // Explizites Datum ohne Jahr, das die KI in die Vergangenheit gelegt hat
   // (z.B. "am 3.1." im Dezember) -> naechstes Jahr.
   const mentionsPast = /gestern|vorgestern|letzte[nmrs]?\b|vergangen|war\b/i.test(input);
@@ -180,7 +203,7 @@ Gruppenkontext: Der Eintrag entsteht in der Gruppe "${groupContext.groupName}" m
   "erinnere mich morgen Mama anrufen" → "Mama anrufen". "Zahnarzt morgen 10 Uhr bei Dr. Weber" → "Zahnarzt".
 - description: zusätzliche Infos, die nicht in andere Felder passen (Notizen, Namen, Gründe, Telefonnummern, Links). Aufzählungen/Einkaufslisten als "• Milch\\n• Eier\\n• Brot". Sonst null.
 - location: Ort/Adresse/Treffpunkt, wenn genannt – erkennbar an "in", "im", "bei", "beim", "am"/"an der" + Ort, "auf dem", "@", Adressen mit Straße/PLZ, Lokalnamen, Städte. Bei Online-Terminen: "Zoom", "Teams", "Google Meet", "online".
-  Nicht als Ort: Wochentage/Datum ("am Montag"), Personen ohne Ort ("mit Lisa"), Firmen-/Arztnamen nur dann, wenn sie als Ort gemeint sind ("bei Dr. Weber" → location "Praxis Dr. Weber").
+  Nicht als Ort: Wochentage/Datum ("am Montag"), Personen ("mit Lisa", "Melanie Altmayer teilen"), Firmen-/Arztnamen nur dann, wenn sie als Ort gemeint sind ("bei Dr. Weber" → location "Praxis Dr. Weber").
   ${locations.length > 0 ? `Bekannte Orte des Nutzers – passt einer, schreibe ihn GENAU so: ${locations.join(' | ')}` : ''}
   Kein Ort → null.
 
@@ -205,7 +228,7 @@ Gruppenkontext: Der Eintrag entsteht in der Gruppe "${groupContext.groupName}" m
 - Sonst recurrence_rule: null.
 
 ═══ 8. TEILEN & GRUPPE ═══
-- share_with: Namen bei "mit X teilen", "für Anna", "zeig das Lisa", "schick das Max". "privat"/"nur für mich" → null. "mit Lisa essen gehen" ist KEIN Teilen (Lisa gehört in description).
+- share_with: Namen bei "mit X teilen", "X teilen", "Melanie Altmayer teilen", "für Anna freigeben", "zeig das Lisa", "schick das Max". Vor- und Nachname zusammen als EIN Name. Diese Personen sind NIE location und NIE category. "privat"/"nur für mich" → null. "mit Lisa essen gehen" ist KEIN Teilen (Lisa gehört in description).
 ${groupNames.length > 0 ? `- group_name: Der Nutzer ist in diesen Gruppen: ${groupNames.join(', ')}. Wird eine davon genannt (auch klein geschrieben oder ungefähr), setze group_name auf den exakten Gruppennamen und lass ihn aus dem Titel weg. Sonst null.` : '- group_name: null.'}
 
 ═══ BEISPIELE (heute = ${today}) ═══
@@ -291,9 +314,9 @@ NUR valides JSON, kein anderer Text:
   }
 
   if (!parsed || typeof parsed !== 'object') {
-    return applyDateHints(sanitizeParsedTask({ title: input, confidence: 0.3 }, input, { today, addDays }), hints);
+    return applyDateHints(sanitizeParsedTask({ title: input, confidence: 0.3 }, input, { today, addDays, categories: categoryList }), hints);
   }
-  return applyDateHints(sanitizeParsedTask(parsed, input, { today, addDays }), hints);
+  return applyDateHints(sanitizeParsedTask(parsed, input, { today, addDays, categories: categoryList }), hints);
 }
 
 async function parsePermissionsWithAI(input, friendNames) {
