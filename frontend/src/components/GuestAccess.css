@@ -741,12 +741,13 @@ html[data-theme="dark"] .gv-legal a:hover, html[data-theme="dark"] .gv-inline-li
   text-decoration: underline;
 }
 
-/* Gastzugang als kleine Unterzeile rechtsbuendig unter "BeeQu" (unter Q/u) */
-.gv-brand-name { position: relative; display: inline-block; line-height: 1.1; }
+/* Gastzugang als kleine Unterzeile unter "BeeQu", beginnt unter dem Q */
+.gv-brand-name { display: inline-block; line-height: 1.1; }
+.gv-brand-q { position: relative; }
 .gv-brandbar:has(.gv-brand-sub) { padding-bottom: 10px; }
 html[data-theme="dark"] .gv-brand-sub { color: #ffb340; }
 .gv-brand-sub {
-  position: absolute; right: 0; top: 100%; margin-top: 1px;
+  position: absolute; left: 1px; top: 100%; margin-top: 1px;
   font-size: 10px; font-weight: 700; letter-spacing: 0.02em; line-height: 1;
   white-space: nowrap; color: #c76a00;
 }

@@ -10,6 +10,16 @@ import { htmlToPlain } from '../lib/noteFormat';
 import NoteEditorModal from './NoteEditorModal';
 import { lockScroll, unlockScroll } from '../utils/scrollLock';
 import { api } from '../utils/api';
+
+// Im Kalender-Vollbild ist nur das Vollbild-Element sichtbar: Fenster dort
+// einhaengen, sonst oeffnen sie unsichtbar "im Hintergrund".
+function getPortalRoot() {
+  if (typeof document === 'undefined') return null;
+  return document.fullscreenElement
+    || document.webkitFullscreenElement
+    || document.querySelector('.calendar-is-fullscreen')
+    || document.body;
+}
 import {
   X, ArrowLeft, Calendar, CalendarCheck, Clock, Tag, Flag, CheckCircle2, Circle,
   Trash2, AlertTriangle, Repeat, Bell, FileText, ListChecks,
@@ -1464,7 +1474,7 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
                   </a>
             </motion.div>
           </>,
-          document.body
+          getPortalRoot()
         )}
 
         {isMobile && task.enable_group_rsvp === true && (!task.group_id || isGroupMember) && renderVoteSection()}
@@ -1903,7 +1913,7 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
         }}
       />
     </Suspense>,
-    document.body
+    getPortalRoot()
   );
 
   const deleteChoicePortal = (
@@ -1935,7 +1945,7 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
             onClose={() => setShareSheetOpen(false)}
           />
         </Suspense>,
-        document.body
+        getPortalRoot()
       )}
       {guestSheetOpen && (
         <Suspense fallback={null}>
@@ -1966,7 +1976,7 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
       }}
       onComplete={async (id) => { try { await completeNoteStore?.(id); setOpenNoteId(null); } catch (e) { console.error(e); } }}
     />,
-    document.body
+    getPortalRoot()
   );
 
   if (pageMode) {
@@ -1980,7 +1990,7 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
       <>
         {createPortal(
           <AnimatePresence>{content}</AnimatePresence>,
-          document.body
+          getPortalRoot()
         )}
         {editPortal}
         {deleteChoicePortal}
@@ -2007,7 +2017,7 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
             {content}
           </motion.div>
         </AnimatePresence>,
-        document.body
+        getPortalRoot()
       )}
       {editPortal}
       {deleteChoicePortal}
@@ -2224,7 +2234,7 @@ function LinkedNotesSection({ task, notesAll, updateNoteStore, onOpenNote, picke
               </motion.div>
             )}
           </AnimatePresence>,
-          document.body
+          getPortalRoot()
         )}
       </div>
     </div>
