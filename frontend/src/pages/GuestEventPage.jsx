@@ -968,9 +968,11 @@ function GuestBrandBar({ showTag = false }) {
     <div className="gv-topbar gv-brandbar">
       <a className="gv-brand" href={SITE_URL} target="_blank" rel="noopener noreferrer" aria-label={`${APP_NAME} – Website öffnen`}>
         <img src="/icons/icon-192.png" alt="" width="28" height="28" />
-        <span>{APP_NAME}</span>
+        <span className="gv-brand-name">
+          {APP_NAME}
+          {showTag && <span className="gv-brand-sub">Gastzugang</span>}
+        </span>
       </a>
-      {showTag && <div className="gv-guest-tag"><ShieldCheck size={13} /> Gastzugang</div>}
     </div>
   );
 }
