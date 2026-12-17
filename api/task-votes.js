@@ -1,6 +1,7 @@
 const { getPool } = require('./_lib/db');
 const { verifyToken, cors } = require('./_lib/auth');
 const { cacheManager } = require('./_lib/cache');
+const { guestColumnsReady } = require('./_lib/guestAccess');
 
 function parseVirtualId(id) {
   if (typeof id !== 'string' || !id.startsWith('v_')) return null;
@@ -82,13 +83,28 @@ async function resolveTaskForVotes(pool, rawTaskId, userId) {
 }
 
 async function loadVotes(pool, voteTaskId, occurrenceDate, userId) {
+  // Gaeste (ohne Account) stimmen in derselben Tabelle ab (guest_id) und
+  // erscheinen gemeinsam mit den Mitgliedern, gekennzeichnet als Gast.
+  const withGuests = await guestColumnsReady(pool);
   const result = await pool.query(
-    `SELECT v.status, v.user_id, u.name, u.avatar_color, u.avatar_url
-       FROM task_votes v
-       JOIN users u ON u.id = v.user_id
-      WHERE v.task_id = $1
-        AND (($2::date IS NULL AND v.occurrence_date IS NULL) OR v.occurrence_date = $2::date)
-      ORDER BY v.updated_at ASC`,
+    withGuests
+      ? `SELECT v.status, v.user_id, v.guest_id,
+                COALESCE(u.name, g.name) AS name,
+                COALESCE(u.avatar_color, g.avatar_color) AS avatar_color,
+                u.avatar_url
+           FROM task_votes v
+           LEFT JOIN users u ON u.id = v.user_id
+           LEFT JOIN task_guests g ON g.id = v.guest_id AND g.expires_at > NOW()
+          WHERE v.task_id = $1
+            AND (($2::date IS NULL AND v.occurrence_date IS NULL) OR v.occurrence_date = $2::date)
+            AND (u.id IS NOT NULL OR g.id IS NOT NULL)
+          ORDER BY v.updated_at ASC`
+      : `SELECT v.status, v.user_id, u.name, u.avatar_color, u.avatar_url
+           FROM task_votes v
+           JOIN users u ON u.id = v.user_id
+          WHERE v.task_id = $1
+            AND (($2::date IS NULL AND v.occurrence_date IS NULL) OR v.occurrence_date = $2::date)
+          ORDER BY v.updated_at ASC`,
     [voteTaskId, occurrenceDate]
   );
 
@@ -102,6 +118,7 @@ async function loadVotes(pool, voteTaskId, occurrenceDate, userId) {
       name: row.name,
       avatar_color: row.avatar_color,
       avatar_url: row.avatar_url,
+      ...(row.guest_id ? { is_guest: true } : {}),
     };
     if (row.status === 'yes') yesUsers.push(user);
     if (row.status === 'no') noUsers.push(user);

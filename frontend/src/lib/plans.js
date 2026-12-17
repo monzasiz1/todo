@@ -35,6 +35,7 @@ export const PLANS = {
       attachments: false,
       statistics: false,
       prioritySupport: false,
+      guestAccess: false,  // Gastzugänge für Termine (ohne Account)
     },
   },
 
@@ -66,6 +67,7 @@ export const PLANS = {
       attachments: true,
       statistics: true,
       prioritySupport: false,
+      guestAccess: true,   // Gäste ohne Account zu Terminen einladen
     },
   },
 
@@ -97,6 +99,7 @@ export const PLANS = {
       attachments: true,
       statistics: true,
       prioritySupport: true,
+      guestAccess: true,
     },
   },
 };

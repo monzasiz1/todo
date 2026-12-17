@@ -9,6 +9,19 @@ const API_URL = isBundledNativeBuild
   ? (hasValidNativeApiUrl ? configuredApiUrl : 'https://www.beequ.de/api')
   : (configuredApiUrl || '/api');
 
+export const API_BASE_URL = API_URL;
+
+// Oeffentliche Web-Adresse fuer teilbare Links (z. B. Gast-Einladungen).
+// In der nativen App ist window.location.origin capacitor://localhost –
+// dann die Domain des API-Servers verwenden.
+export function getPublicAppOrigin() {
+  if (/^https?:\/\//i.test(API_URL)) return API_URL.replace(/\/api$/i, '');
+  const envOrigin = (import.meta.env?.VITE_APP_URL || '').trim().replace(/\/+$/, '');
+  const origin = typeof window !== 'undefined' ? window.location?.origin : '';
+  if (origin && /^https?:\/\//i.test(origin)) return origin;
+  return envOrigin || 'https://www.beequ.de';
+}
+
 import { enqueueRequest } from './offlineQueue';
 import { ensureAiConsent, isAiEndpoint } from '../lib/aiConsent';
 
@@ -874,6 +887,34 @@ export const api = {
 
   deleteComment: (commentId) =>
     request(`/comments?commentId=${commentId}`, { method: 'DELETE' }),
+
+  // Gastzugaenge (Organisator) – Termin mit Personen ohne Account teilen
+  getGuestInvites: (taskId) =>
+    request(`/guest-access/invites?taskId=${encodeURIComponent(taskId)}`, { cache: 'no-store' }),
+  createGuestInvite: (payload) =>
+    request('/guest-access/invites', { method: 'POST', body: JSON.stringify(payload) }),
+  updateGuestInvite: (inviteId, payload) =>
+    request(`/guest-access/invites/${inviteId}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  rotateGuestInvite: (inviteId) =>
+    request(`/guest-access/invites/${inviteId}/rotate`, { method: 'POST' }),
+  revokeGuestInvite: (inviteId) =>
+    request(`/guest-access/invites/${inviteId}`, { method: 'DELETE' }),
+  updateGuestPermissions: (guestId, permissions) =>
+    request(`/guest-access/guests/${guestId}`, { method: 'PATCH', body: JSON.stringify({ permissions }) }),
+  removeGuest: (guestId) =>
+    request(`/guest-access/guests/${guestId}`, { method: 'DELETE' }),
+  getTaskGuests: (taskId) =>
+    request(`/guest-access/participants?taskId=${encodeURIComponent(taskId)}`),
+
+  // Aufgaben zum Termin (Mitglieder und Gaeste koennen uebernehmen)
+  getEventItems: (taskId) =>
+    request(`/guest-access/items?taskId=${encodeURIComponent(taskId)}`),
+  addEventItem: (taskId, title) =>
+    request('/guest-access/items', { method: 'POST', body: JSON.stringify({ taskId, title }) }),
+  updateEventItem: (itemId, payload) =>
+    request(`/guest-access/items/${itemId}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deleteEventItem: (itemId) =>
+    request(`/guest-access/items/${itemId}`, { method: 'DELETE' }),
 
   // Task Votes (TaskDetailModal)
   getTaskVotes: (taskId) =>

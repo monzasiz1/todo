@@ -81,6 +81,7 @@ const FEATURE_ROWS = [
   { key: 'attachments',     label: 'Anhänge',                 type: 'feature' },
   { key: 'calendarSync',    label: 'Kalender-Sync',           type: 'feature' },
   { key: 'statistics',      label: 'Statistiken',             type: 'feature' },
+  { key: 'guestAccess',     label: 'Gastzugänge für Termine', type: 'feature' },
   { key: 'prioritySupport', label: 'Prioritäts-Support',      type: 'feature' },
 ];
 

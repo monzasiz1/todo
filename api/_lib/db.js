@@ -211,7 +211,8 @@ function getPool() {
 
     pool = new Pool({
       connectionString: process.env.DATABASE_URL,
-      ssl: { rejectUnauthorized: false },
+      // DB_SSL=disable nur fuer lokale Test-Datenbanken ohne TLS (Standard: TLS an).
+      ssl: process.env.DB_SSL === 'disable' ? false : { rejectUnauthorized: false },
       max: poolMax,
       idleTimeoutMillis: poolIdleTimeoutMs,
       connectionTimeoutMillis: poolConnTimeoutMs,

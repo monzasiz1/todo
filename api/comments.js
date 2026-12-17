@@ -1,6 +1,7 @@
 const { getPool } = require('./_lib/db');
 const { verifyToken, cors } = require('./_lib/auth');
 const { notifyTaskComment } = require('./_lib/commentNotify');
+const { guestColumnsReady } = require('./_lib/guestAccess');
 
 function parseVirtualId(id) {
   if (typeof id !== 'string' || !id.startsWith('v_')) return null;
@@ -117,23 +118,44 @@ module.exports = async (req, res) => {
         return res.status(404).json({ error: 'Task not found' });
       }
 
-      // Fetch comments
+      // Fetch comments – inkl. Kommentaren von Gaesten (ohne Account), die
+      // ueber guest_id in derselben Tabelle liegen und als Gast markiert werden.
+      const withGuests = await guestColumnsReady(pool);
       const result = await pool.query(
-        `SELECT 
-          c.id,
-          c.task_id,
-          c.user_id,
-          c.emoji,
-          c.text,
-          c.created_at,
-          u.name as author,
-          u.avatar_color as author_color,
-          u.avatar_url as author_avatar_url
-        FROM task_comments c
-        JOIN users u ON c.user_id = u.id
-        WHERE c.task_id = $1
-          AND (($2::date IS NULL AND c.occurrence_date IS NULL) OR c.occurrence_date = $2::date)
-        ORDER BY c.created_at ASC`,
+        withGuests
+          ? `SELECT
+              c.id,
+              c.task_id,
+              c.user_id,
+              c.emoji,
+              c.text,
+              c.created_at,
+              COALESCE(u.name, g.name) as author,
+              COALESCE(u.avatar_color, g.avatar_color) as author_color,
+              u.avatar_url as author_avatar_url,
+              (c.guest_id IS NOT NULL) as is_guest
+            FROM task_comments c
+            LEFT JOIN users u ON c.user_id = u.id
+            LEFT JOIN task_guests g ON g.id = c.guest_id AND g.expires_at > NOW()
+            WHERE c.task_id = $1
+              AND (($2::date IS NULL AND c.occurrence_date IS NULL) OR c.occurrence_date = $2::date)
+              AND (u.id IS NOT NULL OR g.id IS NOT NULL)
+            ORDER BY c.created_at ASC`
+          : `SELECT
+              c.id,
+              c.task_id,
+              c.user_id,
+              c.emoji,
+              c.text,
+              c.created_at,
+              u.name as author,
+              u.avatar_color as author_color,
+              u.avatar_url as author_avatar_url
+            FROM task_comments c
+            JOIN users u ON c.user_id = u.id
+            WHERE c.task_id = $1
+              AND (($2::date IS NULL AND c.occurrence_date IS NULL) OR c.occurrence_date = $2::date)
+            ORDER BY c.created_at ASC`,
         [resolved.commentTaskId, resolved.occurrenceDate]
       );
 
