@@ -146,8 +146,8 @@ export default function DayCreateModal({ date, tasks, onClose, onTaskCreated, po
     setAiLoading(false);
   };
 
-  const handleManualCreated = () => {
-    onTaskCreated?.();
+  const handleManualCreated = (created) => {
+    onTaskCreated?.(created);
     onClose();
   };
 

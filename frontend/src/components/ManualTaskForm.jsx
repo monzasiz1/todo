@@ -296,6 +296,8 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
             // Meeting creation failure should not block task creation
           }
         }
+        // Typ sicher mitgeben: Aufrufer oeffnen neue Termine direkt im Detail.
+        if (createdTask?.id && !createdTask.type) createdTask = { ...createdTask, type: taskType };
         resetForm();
         setIsOpen(false);
         onTaskCreated?.(createdTask);

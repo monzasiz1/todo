@@ -6,6 +6,8 @@ import AIInput from '../components/AIInput';
 import ManualTaskForm from '../components/ManualTaskForm';
 import DashboardFilter from '../components/DashboardFilter';
 import TaskCard from '../components/TaskCard';
+import TaskDetailModal from '../components/TaskDetailModal';
+import { useOpenTask } from '../hooks/useOpenTask';
 import FocusTimer from '../components/FocusTimer';
 import { CheckCircle2, Circle, Clock, ChevronDown, CalendarDays, AlertTriangle, Target, Plus, X, ChevronsDown, Flame, Zap, TrendingUp, CheckCheck, Coffee, Sunset, Moon, Cake, Repeat } from 'lucide-react';
 import { isToday, isTomorrow, isThisWeek, isPast, parseISO, format, startOfDay, compareAsc } from 'date-fns';
@@ -501,6 +503,8 @@ export default function Dashboard() {
   const [groupVisibleCounts, setGroupVisibleCounts] = useState({});
   const [showTaskLimitModal, setShowTaskLimitModal] = useState(false);
   const [showManualModal, setShowManualModal] = useState(false);
+  // Neu erstellte Termine direkt im Detail oeffnen (wie beim Antippen einer Karte).
+  const { detailTask: createdDetailTask, openTask: openCreatedTask, closeTask: closeCreatedTask } = useOpenTask();
   const [manualType, setManualType] = useState('task');
   const openManual = (type = 'task') => {
     setManualType(type === 'event' ? 'event' : 'task');
@@ -1008,8 +1012,9 @@ export default function Dashboard() {
                   key={manualType}
                   defaultType={manualType}
                   embedded
-                  onTaskCreated={() => {
+                  onTaskCreated={(created) => {
                     setShowManualModal(false);
+                    if (created?.id && created.type === 'event') openCreatedTask(created);
                     fetchTasks({
                       lite: 'true',
                       limit: DASHBOARD_FETCH_LIMIT,
@@ -1089,6 +1094,10 @@ export default function Dashboard() {
 
       {/* Wiederkehrende Eintraege gesammelt (eine Karte pro Serie) */}
       {recurringGroup && renderSection(recurringGroup)}
+
+      {createdDetailTask && (
+        <TaskDetailModal task={createdDetailTask} onClose={closeCreatedTask} />
+      )}
     </div>
   );
 }

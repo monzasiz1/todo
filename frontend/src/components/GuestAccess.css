@@ -326,6 +326,9 @@ html[data-theme="dark"] .gv-card, html[data-theme="dark"] .gv-section { backgrou
   .ev-item { flex-wrap: wrap; }
   .ev-item-title { flex-basis: calc(100% - 30px); }
   .ev-item-assignee, .ev-item-claim, .ev-item-open { margin-left: 27px; }
+  /* Zweite Zeile: Name nutzt die volle Breite, Aktionen rechts */
+  .ev-item-assignee { flex: 1 1 auto; min-width: 0; max-width: none; }
+  .ev-item-claim, .ev-item-open { margin-right: auto; }
 }
 
 /* Gastseite: Karte steht ausserhalb des Detail-Modals */
