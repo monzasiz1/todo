@@ -1,5 +1,6 @@
 ﻿const MISTRAL_API_URL = 'https://api.mistral.ai/v1/chat/completions';
 const { buildDateContext, addDays } = require('./aiTime');
+const { extractDateTimeHints, describeHints, applyDateHints } = require('./aiDateHints');
 
 const DEFAULT_TASK_CATEGORIES = ['Arbeit', 'Persönlich', 'Gesundheit', 'Finanzen', 'Einkaufen', 'Haushalt', 'Bildung', 'Soziales'];
 const VALID_PRIORITIES = new Set(['low', 'medium', 'high', 'urgent']);
@@ -109,11 +110,17 @@ async function parseTaskWithAI(input, options = {}) {
     groupContext = null,
     categoryNames = [],
     knownLocations = [],
+    habits = [],
     tz,
   } = options;
 
   const dc = buildDateContext(tz, 21);
   const today = dc.now.date;
+  // Fester Datums-/Uhrzeit-Erkenner: was er sicher findet, gilt (siehe applyDateHints).
+  const hints = extractDateTimeHints(input, { today, nowTime: dc.now.time });
+  const hintText = describeHints(hints);
+  const exDate = (phrase) => extractDateTimeHints(phrase, { today, nowTime: dc.now.time }).date || '<Datum>';
+  const habitLines = (habits || []).filter(Boolean).slice(0, 25);
   const userCategories = (categoryNames || []).filter(Boolean).slice(0, 40);
   const categoryList = userCategories.length > 0 ? userCategories : DEFAULT_TASK_CATEGORIES;
   const locations = (knownLocations || []).filter(Boolean).slice(0, 20);
@@ -128,6 +135,14 @@ ${dc.table}
 Diese Woche (Mo–So): ${dc.thisWeek[0]} bis ${dc.thisWeek[1]}
 Nächste Woche: ${dc.nextWeek[0]} bis ${dc.nextWeek[1]}
 Übernächste Woche: ${dc.weekAfterNext[0]} bis ${dc.weekAfterNext[1]}
+${hintText ? `
+═══ VOM SYSTEM IM SATZ ERKANNT ═══
+${hintText}
+Als „sicher erkannt“ markierte Werte NICHT ändern – sie wurden exakt berechnet.` : ''}
+${habitLines.length > 0 ? `
+═══ GEWOHNHEITEN DES NUTZERS (aus früheren Einträgen) ═══
+${habitLines.map((l) => `- ${l}`).join('\n')}
+Passt der Eintrag zu einer Gewohnheit (gleicher oder sehr ähnlicher Titel), übernimm Typ, Kategorie, Ort und Dauer von dort, wenn der Satz nichts anderes sagt. Uhrzeit und Datum NIE aus Gewohnheiten erfinden.` : ''}
 ${groupContext ? `
 Gruppenkontext: Der Eintrag entsteht in der Gruppe "${groupContext.groupName}" mit ${groupContext.memberCount || '?'} Mitgliedern. Berücksichtige das (Ort, Dauer, Kategorie).` : ''}
 
@@ -196,15 +211,20 @@ ${groupNames.length > 0 ? `- group_name: Der Nutzer ist in diesen Gruppen: ${gro
 ═══ BEISPIELE (heute = ${today}) ═══
 - "Zahnarzt morgen 10 Uhr bei Dr. Weber" → {"type":"event","title":"Zahnarzt","date":"${dc.tomorrow}","time":"10:00","location":"Praxis Dr. Weber","category":"Gesundheit"}
 - "erinnere mich morgen früh Mama anrufen" → {"type":"task","title":"Mama anrufen","date":"${dc.tomorrow}","time":"08:00","hasReminder":true,"reminder_at":"${dc.tomorrow}T08:00:00"}
-- "Meeting nächste Woche Dienstag 14-15:30 im Büro, wichtig" → {"type":"event","title":"Meeting","date":"<Dienstag der nächsten Woche>","time":"14:00","time_end":"15:30","location":"Büro","priority":"high"}
+- "Meeting nächste Woche Dienstag 14-15:30 im Büro, wichtig" → {"type":"event","title":"Meeting","date":"${exDate('nächste Woche Dienstag')}","time":"14:00","time_end":"15:30","location":"Büro","priority":"high"}
 - "halb 4 Kaffee mit Lisa im Café Central" → {"type":"event","title":"Kaffee mit Lisa","date":"${today}","time":"15:30","location":"Café Central"}
 - "Einkaufen Milch Eier Brot" → {"type":"task","title":"Einkaufen","description":"• Milch\\n• Eier\\n• Brot","date":null,"category":"Einkaufen"}
-- "Steuererklärung bis Monatsende dringend" → {"type":"task","title":"Steuererklärung","date":"<letzter Tag des Monats>","priority":"urgent"}
-- "Fußball jeden Dienstag 19 Uhr Sportplatz bis Ende März" → {"type":"event","title":"Fußball","date":"<nächster Dienstag>","time":"19:00","location":"Sportplatz","recurrence_rule":"weekly","recurrence_end":"<letzter Tag im März>"}
-- "Urlaub Mallorca 3.-10. August" → {"type":"event","title":"Urlaub","location":"Mallorca","date":"<3. August>","date_end":"<10. August>","all_day":true}
-- "Call mit Kunde Freitag 11 Uhr 45 Minuten, 15 min vorher erinnern" → {"type":"event","title":"Call mit Kunde","date":"<nächster Freitag>","time":"11:00","time_end":"11:45","hasReminder":true,"reminder_at":"<Freitag>T10:45:00"}
-- "Papas Geburtstag 14. Februar" → {"type":"event","title":"Papas Geburtstag","date":"<nächster 14.02.>","all_day":true,"recurrence_rule":"yearly","category":"Persönlich"}
-- "Müll rausbringen jeden Donnerstag abends" → {"type":"task","title":"Müll rausbringen","date":"<nächster Donnerstag>","time":"19:00","recurrence_rule":"weekly","category":"Haushalt"}
+- "Steuererklärung bis Monatsende dringend" → {"type":"task","title":"Steuererklärung","date":"${exDate('Monatsende')}","priority":"urgent"}
+- "Fußball jeden Dienstag 19 Uhr Sportplatz bis Ende März" → {"type":"event","title":"Fußball","date":"${exDate('Dienstag')}","time":"19:00","location":"Sportplatz","recurrence_rule":"weekly","recurrence_end":"${exDate('31. März')}"}
+- "Urlaub Mallorca 3.-10. August" → {"type":"event","title":"Urlaub","location":"Mallorca","date":"${exDate('3. August')}","date_end":"${exDate('10. August')}","all_day":true}
+- "Call mit Kunde Freitag 11 Uhr 45 Minuten, 15 min vorher erinnern" → {"type":"event","title":"Call mit Kunde","date":"${exDate('Freitag')}","time":"11:00","time_end":"11:45","hasReminder":true,"reminder_at":"${exDate('Freitag')}T10:45:00"}
+- "Papas Geburtstag 14. Februar" → {"type":"event","title":"Papas Geburtstag","date":"${exDate('14. Februar')}","all_day":true,"recurrence_rule":"yearly","category":"Persönlich"}
+- "Müll rausbringen jeden Donnerstag abends" → {"type":"task","title":"Müll rausbringen","date":"${exDate('Donnerstag')}","time":"19:00","recurrence_rule":"weekly","category":"Haushalt"}
+- "morgn nachmitag mit lukas fussball im park" (Tippfehler) → {"type":"event","title":"Fußball mit Lukas","date":"${dc.tomorrow}","time":"15:00","location":"Park"}
+- "Rechnung Telekom überweisen nicht vergessen bis 5." → {"type":"task","title":"Telekom-Rechnung überweisen","date":"${exDate('am 5.')}","priority":"high","hasReminder":true,"reminder_at":"${exDate('am 5.')}T09:00:00","category":"Finanzen"}
+- "Lisa abholen Bahnhof wenn sie ankommt ca 17:40" → {"type":"task","title":"Lisa abholen","date":"${today}","time":"17:40","location":"Bahnhof"}
+- "dentist appointment tuesday 3pm" → {"type":"event","title":"Dentist appointment","date":"${exDate('Dienstag')}","time":"15:00"}
+- "Elternabend Schule Mittwoch 19.30, Thema Klassenfahrt" → {"type":"event","title":"Elternabend","date":"${exDate('Mittwoch')}","time":"19:30","location":"Schule","description":"Thema: Klassenfahrt"}
 
 ═══ ANTWORT ═══
 NUR valides JSON, kein anderer Text:
@@ -271,9 +291,9 @@ NUR valides JSON, kein anderer Text:
   }
 
   if (!parsed || typeof parsed !== 'object') {
-    return sanitizeParsedTask({ title: input, confidence: 0.3 }, input, { today, addDays });
+    return applyDateHints(sanitizeParsedTask({ title: input, confidence: 0.3 }, input, { today, addDays }), hints);
   }
-  return sanitizeParsedTask(parsed, input, { today, addDays });
+  return applyDateHints(sanitizeParsedTask(parsed, input, { today, addDays }), hints);
 }
 
 async function parsePermissionsWithAI(input, friendNames) {

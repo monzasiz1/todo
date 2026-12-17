@@ -35,6 +35,45 @@ function formatDateOnly(dateObj) {
   return dateObj.toISOString().split('T')[0];
 }
 
+// Gewohnheiten aus frueheren Eintraegen ("Training: meist Kategorie Sport,
+// Ort Fitnessstudio, Dauer 90 Min"), damit die KI fehlende Felder so fuellt,
+// wie der Nutzer es sonst auch tut. Best effort: Fehler liefern [].
+async function loadUserHabits(pool, userId) {
+  try {
+    const { rows } = await pool.query(
+      `SELECT MIN(t.title) AS title,
+              COUNT(*)::int AS n,
+              MODE() WITHIN GROUP (ORDER BY c.name) AS category,
+              MODE() WITHIN GROUP (ORDER BY NULLIF(TRIM(t.location), '')) AS location,
+              MODE() WITHIN GROUP (ORDER BY t.type) AS type,
+              PERCENTILE_DISC(0.5) WITHIN GROUP (
+                ORDER BY CASE WHEN t.time IS NOT NULL AND t.time_end > t.time
+                              THEN (EXTRACT(EPOCH FROM (t.time_end - t.time)) / 60)::int END
+              ) AS duration
+         FROM tasks t
+         LEFT JOIN categories c ON c.id = t.category_id
+        WHERE t.user_id = $1
+          AND t.created_at > NOW() - INTERVAL '365 days'
+          AND LENGTH(TRIM(t.title)) BETWEEN 2 AND 60
+        GROUP BY LOWER(TRIM(t.title))
+       HAVING COUNT(*) >= 2
+        ORDER BY COUNT(*) DESC, MAX(t.created_at) DESC
+        LIMIT 25`,
+      [userId]
+    );
+    return rows.map((r) => {
+      const parts = [];
+      if (r.type) parts.push(r.type === 'event' ? 'Termin' : 'Aufgabe');
+      if (r.category) parts.push(`Kategorie ${r.category}`);
+      if (r.location) parts.push(`Ort ${r.location}`);
+      if (r.duration && r.duration > 0 && r.duration <= 720) parts.push(`Dauer ${r.duration} Min`);
+      return parts.length > 0 ? `„${r.title}“ (${r.n}×): ${parts.join(', ')}` : null;
+    }).filter(Boolean);
+  } catch (e) {
+    return [];
+  }
+}
+
 // Fuer Kalenderfragen der KI-Eingabe: alle Eintraege, die der Nutzer sehen darf
 // (eigene, geteilte, Gruppen), optional nach Zeitraum und Stichwoertern gefiltert.
 async function fetchTasksForQuery(pool, userId, collabEnabled, { from = null, to = null, terms = null, completed = null, order = 'asc', limit = 40 } = {}) {
@@ -369,7 +408,10 @@ module.exports = async function handler(req, res) {
       } catch (e) { /* locations optional */ }
       const categoryNames = categoryRows.map(c => c.name);
 
-      const parsed = await parseTaskWithAI(input, { groupNames, categoryNames, knownLocations, tz });
+      const parsed = await parseTaskWithAI(input, {
+        groupNames, categoryNames, knownLocations, tz,
+        habits: await loadUserHabits(pool, user.id),
+      });
 
       // Kategorie auf eine bestehende category_id mappen (exakt, sonst fuzzy).
       if (parsed.category && categoryRows.length > 0) {
@@ -632,6 +674,7 @@ module.exports = async function handler(req, res) {
         groupContext,
         categoryNames: categories.rows.map((c) => c.name),
         knownLocations,
+        habits: await loadUserHabits(pool, user.id),
         tz,
       });
       if (!parsed || !parsed.title) {
