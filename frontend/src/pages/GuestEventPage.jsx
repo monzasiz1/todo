@@ -14,6 +14,7 @@ import { getPublicAppOrigin } from '../utils/api';
 import { GUEST_DURATIONS, formatRemaining, buildGuestInviteText } from '../lib/guestAccess';
 import AvatarBadge from '../components/AvatarBadge';
 import EventItemsCard from '../components/EventItemsCard';
+import PeekingBuddies from '../components/PeekingBuddies';
 import AttachmentViewer from '../components/AttachmentViewer';
 import '../components/GuestAccess.css';
 
@@ -289,7 +290,8 @@ export default function GuestEventPage() {
     return (
       <div className="gv-page">
         <div className="gv-guest-tag"><ShieldCheck size={13} /> Gastzugang</div>
-        <div className="gv-card">
+        <div className="gv-card gv-join-card">
+          <PeekingBuddies only={['bee']} positions={['80%']} />
           <p className="ga-muted gv-eyebrow">{invite?.organizer_name} lädt dich ein</p>
           <h1 className="gv-title">{invite?.title}</h1>
           {(dateLine || invite?.time) && (
