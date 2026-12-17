@@ -82,7 +82,7 @@ export default function EventItemsCard({
                 <span className="ev-item-title">{it.title}</span>
                 {it.assignee ? (
                   <span className="ev-item-assignee">
-                    <AvatarBadge name={it.assignee.name} color={it.assignee.color} size={20} />
+                    <AvatarBadge name={it.assignee.name} color={it.assignee.color} avatarUrl={it.assignee.avatar_url} size={20} />
                     <span>{it.is_mine ? 'Du' : it.assignee.name}</span>
                     {it.assignee.is_guest && !it.is_mine && <span className="ga-guest-badge">Gast</span>}
                   </span>

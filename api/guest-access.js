@@ -265,7 +265,7 @@ async function loadItems(pool, taskId, occurrenceDate, viewer) {
   const { rows } = await pool.query(
     `SELECT it.id, it.title, it.done, it.done_at, it.created_at,
             it.assigned_user_id, it.assigned_guest_id, it.created_by_user_id, it.created_by_guest_id,
-            au.name AS assigned_user_name, au.avatar_color AS assigned_user_color,
+            au.name AS assigned_user_name, au.avatar_color AS assigned_user_color, au.avatar_url AS assigned_user_avatar_url,
             ag.name AS assigned_guest_name, ag.avatar_color AS assigned_guest_color
        FROM task_event_items it
        LEFT JOIN users au ON au.id = it.assigned_user_id
@@ -276,7 +276,11 @@ async function loadItems(pool, taskId, occurrenceDate, viewer) {
   );
   return rows.map((it) => {
     const assignee = it.assigned_user_id
-      ? { name: it.assigned_user_name || 'Mitglied', color: it.assigned_user_color || '#007AFF', is_guest: false }
+      ? {
+        name: it.assigned_user_name || 'Mitglied', color: it.assigned_user_color || '#007AFF', is_guest: false,
+        // Profilbild nur fuer registrierte Betrachter; Gaeste bekommen keine Avatar-URLs.
+        ...(viewer.guestId ? {} : { avatar_url: it.assigned_user_avatar_url || null }),
+      }
       : it.assigned_guest_id
         ? { name: it.assigned_guest_name, color: it.assigned_guest_color, is_guest: true }
         : null;
