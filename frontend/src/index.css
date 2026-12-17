@@ -36817,7 +36817,7 @@ html[data-theme="dark"] .pricing-cta-btn.current,
 
 /* Glas-Kopf gilt fuer Handy UND Tablet + Desktop, damit beide gleich aussehen */
 @media (min-width: 0px) {
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-header {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-header {
     margin: 6px 10px 8px !important;
     padding: 0 !important;
     border-radius: 22px !important;
@@ -36829,7 +36829,7 @@ html[data-theme="dark"] .pricing-cta-btn.current,
       0 10px 28px -12px rgba(15, 23, 42, 0.25),
       inset 0 1px 0 rgba(255, 255, 255, 0.8) !important;
   }
-  html[data-theme="dark"] .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-header {
+  html[data-theme="dark"] .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-header {
     background: linear-gradient(160deg, rgba(40, 48, 78, 0.62), rgba(24, 30, 50, 0.62)) !important;
     border: 1px solid rgba(255, 255, 255, 0.08) !important;
     box-shadow:
@@ -36838,7 +36838,7 @@ html[data-theme="dark"] .pricing-cta-btn.current,
   }
 
   /* Zeile 1 */
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-row1 {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .cal-header-row1 {
     padding: 10px 10px 10px 14px !important;
     align-items: center;
     gap: 8px;
@@ -36846,31 +36846,31 @@ html[data-theme="dark"] .pricing-cta-btn.current,
     min-width: 0;
   }
   /* Titel darf schrumpfen (mit …), Navigation bleibt immer voll sichtbar */
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-mp-wrap {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .cal-mp-wrap {
     flex: 1 1 auto;
     width: auto !important;
     min-width: 0;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-mp-trigger {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .cal-mp-trigger {
     max-width: 100%;
     min-width: 0;
     overflow: hidden;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-mp-trigger span {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .cal-mp-trigger span {
     min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-controls {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .cal-header-controls {
     flex: 0 0 auto;
     margin-left: auto;
   }
-  .calendar-page-wrap .calendar-wrapper.calendar-view-day:not(.calendar-is-fullscreen) .cal-mp-trigger,
-  .calendar-page-wrap .calendar-wrapper.calendar-view-week:not(.calendar-is-fullscreen) .cal-mp-trigger {
+  .calendar-page-wrap .calendar-wrapper.calendar-view-day:is(.calendar-wrapper) .cal-mp-trigger,
+  .calendar-page-wrap .calendar-wrapper.calendar-view-week:is(.calendar-wrapper) .cal-mp-trigger {
     font-size: 17px !important;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-mp-trigger {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .cal-mp-trigger {
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
@@ -36880,7 +36880,7 @@ html[data-theme="dark"] .pricing-cta-btn.current,
     letter-spacing: -0.4px;
     color: var(--text) !important;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-mp-chevron {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .cal-mp-chevron {
     width: 22px;
     height: 22px;
     padding: 4px;
@@ -36892,16 +36892,16 @@ html[data-theme="dark"] .pricing-cta-btn.current,
   }
 
   /* Navigation als Pille: ‹ Heute › */
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-nav {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-nav {
     gap: 2px;
     padding: 3px;
     border-radius: 999px;
     background: rgba(120, 120, 128, 0.12);
   }
-  html[data-theme="dark"] .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-nav {
+  html[data-theme="dark"] .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-nav {
     background: rgba(255, 255, 255, 0.06);
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-nav-btn {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-nav-btn {
     width: 30px;
     height: 30px;
     border-radius: 999px !important;
@@ -36910,11 +36910,11 @@ html[data-theme="dark"] .pricing-cta-btn.current,
     color: var(--text-secondary) !important;
     transition: background 0.2s ease, transform 0.15s ease;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-nav-btn:active {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-nav-btn:active {
     transform: scale(0.9);
     background: rgba(120, 120, 128, 0.18) !important;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-nav-today-btn {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .cal-nav-today-btn {
     width: auto;
     height: 30px;
     padding: 0 13px;
@@ -36926,18 +36926,18 @@ html[data-theme="dark"] .pricing-cta-btn.current,
   }
 
   /* Zeile 2: Kalenderquellen + Einblenden */
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-row2 {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .cal-header-row2 {
     padding: 0 10px 10px !important;
     border-top: none !important;
     background: transparent !important;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-source-switchbar {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-source-switchbar {
     padding: 0 !important;
     border-top: none !important;
     background: transparent !important;
     gap: 6px;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-source-switch-btn {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-source-switch-btn {
     height: 30px;
     padding: 0 11px 0 6px;
     border-radius: 999px;
@@ -36948,27 +36948,27 @@ html[data-theme="dark"] .pricing-cta-btn.current,
     font-weight: 700;
     box-shadow: none;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-source-switch-btn.active {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-source-switch-btn.active {
     color: #fff !important;
     background: linear-gradient(135deg, #1a8cff, #007AFF 55%, #4f6bff) !important;
     box-shadow: 0 4px 12px rgba(0, 122, 255, 0.32);
   }
-  html[data-theme="dark"] .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-source-switch-btn:not(.active) {
+  html[data-theme="dark"] .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-source-switch-btn:not(.active) {
     background: rgba(255, 255, 255, 0.06) !important;
   }
 
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-own-include-row {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-own-include-row {
     padding: 8px 0 0 !important;
     margin: 0 !important;
     border: none !important;
     background: transparent !important;
     gap: 8px;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-own-include-list {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-own-include-list {
     background: transparent !important;
     border: none !important;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-own-include-label {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-own-include-label {
     font-size: 10.5px;
     font-weight: 700;
     letter-spacing: 0.5px;
@@ -36976,7 +36976,7 @@ html[data-theme="dark"] .pricing-cta-btn.current,
     color: var(--text-tertiary, var(--text-secondary)) !important;
     white-space: nowrap;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-own-include-chip {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-own-include-chip {
     height: 26px;
     border-radius: 999px;
   }
@@ -36984,24 +36984,24 @@ html[data-theme="dark"] .pricing-cta-btn.current,
 
 /* Tablet + Desktop (ab 769px): Monat/Woche-Umschalter + Vollbild passend zum Glas-Kopf */
 @media (min-width: 1025px) {
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-header {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-header {
     margin: 8px 12px 10px !important;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-row1 {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .cal-header-row1 {
     padding: 12px 12px 10px 18px !important;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-row2 {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .cal-header-row2 {
     padding: 0 14px 12px !important;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-mp-trigger {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .cal-mp-trigger {
     font-size: 21px !important;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-controls {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .cal-header-controls {
     display: flex;
     align-items: center;
     gap: 8px;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-view-toggle {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-view-toggle {
     display: inline-flex;
     gap: 2px;
     padding: 3px;
@@ -37010,7 +37010,7 @@ html[data-theme="dark"] .pricing-cta-btn.current,
     background: rgba(120, 120, 128, 0.12) !important;
     box-shadow: none !important;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-view-btn {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-view-btn {
     height: 30px;
     padding: 0 14px !important;
     border: none !important;
@@ -37022,12 +37022,12 @@ html[data-theme="dark"] .pricing-cta-btn.current,
     box-shadow: none !important;
     transition: background 0.2s ease, color 0.2s ease;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-view-btn.active {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-view-btn.active {
     color: #fff !important;
     background: linear-gradient(135deg, #1a8cff, #007AFF 55%, #4f6bff) !important;
     box-shadow: 0 4px 12px rgba(0, 122, 255, 0.32) !important;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-controls > .calendar-fs-btn {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .cal-header-controls > .calendar-fs-btn {
     width: 36px;
     height: 36px;
     border-radius: 999px !important;
@@ -37036,8 +37036,8 @@ html[data-theme="dark"] .pricing-cta-btn.current,
     color: var(--text-secondary) !important;
     box-shadow: none !important;
   }
-  html[data-theme="dark"] .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-view-toggle,
-  html[data-theme="dark"] .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-controls > .calendar-fs-btn {
+  html[data-theme="dark"] .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-view-toggle,
+  html[data-theme="dark"] .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .cal-header-controls > .calendar-fs-btn {
     background: rgba(255, 255, 255, 0.06) !important;
   }
   /* Monatsraster mit gleichem seitlichem Abstand wie die Kopf-Karte */
@@ -38956,11 +38956,11 @@ section.smart-insights .smart-insight-badge { font-size: 11.5px; }
      scrollt bei vielen Chips seitlich statt die Hoehe zu aendern
    =========================================================== */
 @media (min-width: 1025px) {
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-header {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-header {
     flex-shrink: 0;
   }
   /* Einblenden-Gruppe mit Abstand zu den Kalenderquellen, mittig auf einer Linie */
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-own-include-row {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-own-include-row {
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
@@ -38977,43 +38977,43 @@ section.smart-insights .smart-insight-badge { font-size: 11.5px; }
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-controls {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .cal-header-controls {
     flex: 0 0 auto;
     flex-wrap: nowrap !important;
     white-space: nowrap;
     min-width: max-content;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-controls > *,
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-view-btn,
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-nav-btn {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .cal-header-controls > *,
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-view-btn,
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-nav-btn {
     flex-shrink: 0;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-nav {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-nav {
     display: inline-flex;
     align-items: center;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-nav-btn {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-nav-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-row2 {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .cal-header-row2 {
     flex-wrap: nowrap !important;
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: none;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-row2::-webkit-scrollbar {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .cal-header-row2::-webkit-scrollbar {
     display: none;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-source-switchbar,
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-own-include-row,
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-own-include-list {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-source-switchbar,
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-own-include-row,
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-own-include-list {
     flex-wrap: nowrap !important;
     flex-shrink: 0;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-source-switch-btn,
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-own-include-chip {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-source-switch-btn,
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .calendar-own-include-chip {
     flex-shrink: 0;
     white-space: nowrap;
   }
@@ -39021,7 +39021,7 @@ section.smart-insights .smart-insight-badge { font-size: 11.5px; }
 
 /* Desktop: Zahnrad (Feiertage) neben dem Monat passend als runder Glas-Knopf */
 @media (min-width: 1025px) {
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-mp-wrap > .cal-settings-trigger {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .cal-mp-wrap > .cal-settings-trigger {
     width: 30px;
     height: 30px;
     margin-left: 10px;
@@ -39032,10 +39032,19 @@ section.smart-insights .smart-insight-badge { font-size: 11.5px; }
     color: var(--text-secondary) !important;
     box-shadow: none !important;
   }
-  html[data-theme="dark"] .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-mp-wrap > .cal-settings-trigger {
+  html[data-theme="dark"] .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .cal-mp-wrap > .cal-settings-trigger {
     background: rgba(255, 255, 255, 0.06) !important;
   }
-  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-mp-trigger span {
+  .calendar-page-wrap .calendar-wrapper:is(.calendar-wrapper) .cal-mp-trigger span {
     font-size: 22px;
   }
+}
+
+/* Glas-Kopf gilt auch im Vollbild (:is(.calendar-wrapper) haelt die Spezifitaet des frueheren :not(.calendar-is-fullscreen)).
+   Im Vollbild Abstand zur Notch / Statusleiste. */
+.calendar-page-wrap .calendar-wrapper.calendar-is-fullscreen .calendar-header {
+  margin-top: calc(env(safe-area-inset-top, 0px) + 10px) !important;
+  margin-left: calc(env(safe-area-inset-left, 0px) + 12px) !important;
+  margin-right: calc(env(safe-area-inset-right, 0px) + 12px) !important;
+  flex-shrink: 0;
 }
