@@ -159,6 +159,31 @@ test('Rate Limit gegen automatisierte Zugriffsversuche (429)', async () => {
   assert.equal(res2.statusCode, 429);
 });
 
+// ── Link-Vorschau (WhatsApp & Co.) ──
+test('Link-Vorschau: Einladungstext mit Termin, ohne Gastnamen, HTML escaped', async () => {
+  const token = ga.generateToken();
+  currentPool = fakePool([[/FROM task_guest_invites i/, () => [{
+    id: 3, task_id: 42, label: 'Sarah', task_title: 'Grillen <script>', task_date: '2026-06-20', task_time: '18:00:00',
+    organizer_name: 'Max Muster', occurrence_date: null, max_guests: 1, guest_count: 0, expires_at: new Date(Date.now() + 1e7),
+  }]]]);
+  const res = await invoke(handler, { path: `preview/${token}` });
+  assert.equal(res.statusCode, 200);
+  assert.match(res.body, /<meta property="og:title" content="Einladung: Grillen &lt;script&gt;">/);
+  assert.match(res.body, /Max lädt dich ein/);
+  assert.match(res.body, /18:00 Uhr/);
+  assert.match(res.body, /Tritt als Gast bei/);
+  assert.ok(!res.body.includes('<script>'));
+  assert.ok(!res.body.includes('Sarah'), 'Label des Links bleibt privat');
+  assert.ok(!res.body.includes('Muster'), 'nur Vorname');
+});
+
+test('Link-Vorschau: ungueltiger Link zeigt allgemeine Einladung', async () => {
+  currentPool = fakePool();
+  const res = await invoke(handler, { path: 'preview/kaputt' });
+  assert.equal(res.statusCode, 200);
+  assert.match(res.body, /og:title" content="Du bist eingeladen/);
+});
+
 test('Beitritt: Name ist Pflicht', async () => {
   const token = ga.generateToken();
   currentPool = fakePool([[/FROM task_guest_invites i/, () => [{ id: 3, task_id: 42, permissions: {}, max_guests: 1, guest_count: 0, expires_at: new Date(Date.now() + 1e7) }]]]);

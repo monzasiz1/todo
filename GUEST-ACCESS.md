@@ -51,6 +51,17 @@ Ein Gast bleibt nur über die Sitzung auf seinem Gerät angemeldet.
 Wer sie verliert (anderes Gerät, Browserdaten gelöscht), bittet den Organisator, ihn zu entfernen und neu einzuladen.
 Danach ist sein Name wieder frei. Namen abgelaufener Gäste werden beim nächsten Beitritt sofort frei.
 
+## Link-Vorschau
+
+Messenger (WhatsApp, iMessage, Telegram, Slack …) holen sich für die Vorschau
+kein JavaScript. `vercel.json` leitet `/gast/:token` deshalb **nur für
+Vorschau-Bots** (User-Agent) an `GET /api/guest-access/preview/:token`. Die
+Antwort ist ein kleines HTML mit Open-Graph-Tags: „Einladung: <Titel>“, Vorname
+des Organisators, Datum/Uhrzeit und „Tritt als Gast bei – ohne Account und ohne
+App.“ Das Label des Links (z. B. der Name des Gasts) erscheint nie. Bei
+ungültigen oder abgelaufenen Links kommt eine allgemeine Einladung. Menschen
+bekommen wie bisher die App.
+
 ## Berechtigungen
 
 Werden pro Einladung vergeben und können pro Gast angepasst werden. Jede Aktion wird **serverseitig**
