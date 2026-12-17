@@ -499,7 +499,11 @@ Antworte NUR mit validem JSON:
       scope: ['single', 'all'].includes(parsed.scope) ? parsed.scope : 'all',
       target_date: parsed.target_date || null,
       search_terms: Array.isArray(parsed.search_terms)
-        ? parsed.search_terms.map((t) => String(t || '').trim()).filter((t) => t.length >= 2).slice(0, 5)
+        ? parsed.search_terms
+          // "ET Termin"/"Zahnarzttermin" -> "ET"/"Zahnarzt": Gattungswoerter stehen selten im Titel.
+          .map((t) => String(t || '').replace(/\b(termine?|aufgaben?|events?|eintrag|einträge)\b/gi, ' ').replace(/termine?$/i, '').replace(/\s+/g, ' ').trim())
+          .filter((t) => t.length >= 2)
+          .slice(0, 5)
         : null,
       date_from: /^\d{4}-\d{2}-\d{2}$/.test(String(parsed.date_from || '')) ? parsed.date_from : null,
       date_to: /^\d{4}-\d{2}-\d{2}$/.test(String(parsed.date_to || '')) ? parsed.date_to : null,
@@ -542,6 +546,7 @@ async function answerCalendarQueryWithAI(question, calendarContext) {
   const past = ctx.matches?.past || [];
   const upcoming = ctx.matches?.upcoming || [];
   const range = ctx.range || null;
+  const nearby = ctx.nearby || null;
   const terms = ctx.terms || [];
 
   const systemPrompt = `Du bist der Kalender-Assistent der App BeeQu. Der Nutzer fragt nach seinen eigenen Aufgaben und Terminen: wann etwas war oder ist, was ansteht, wie oft etwas vorkam, wann er Zeit hat.
@@ -553,6 +558,7 @@ REGELN
 - Ist nichts Passendes dabei, sag das klar (z.B. "Ich finde keinen Termin mit Zahnarzt") und schlag ggf. ein anderes Stichwort vor.
 - "Wann war ..." → der letzte passende Eintrag VOR jetzt (Abschnitt "Vergangene Treffer"). "Wann ist/hab ich ... (wieder)" → der nächste ab heute ("Kommende Treffer").
 - Nenne Wochentag, Datum und Uhrzeit, z.B. "am Dienstag, 12. Mai 2026 um 10:00 Uhr". Bei Bedarf relativ ergänzen ("vor 3 Wochen", "übermorgen").
+- Keine Treffer zum Stichwort? Prüfe "Weitere Einträge" auf ähnliche Titel (Abkürzungen, Tippfehler, Groß-/Kleinschreibung, z.B. "ET" ↔ "E.T." oder "et-Termin") und nenne den passenden Eintrag.
 - "Wie oft" → zählen, was in den Daten steht; bei Serien sagen, dass es eine Serie ist.
 - Freie-Zeit-Fragen → aus "Die nächsten 14 Tage" konkrete freie Tage/Zeitfenster nennen.
 - Deutsch, freundlich, kurz (1–4 Sätze). Kein Markdown, keine Sternchen. Aufzählungen nur mit "•".
@@ -567,6 +573,9 @@ ${upcoming.length ? upcoming.map(formatQueryItem).join('\n') : '(keine)'}
 ` : ''}${range ? `
 EINTRÄGE IM ZEITRAUM ${range.from} bis ${range.to}:
 ${range.items.length ? range.items.map(formatQueryItem).join('\n') : '(keine)'}
+` : ''}${nearby ? `
+WEITERE EINTRÄGE (60 Tage zurück bis 180 Tage voraus, zum Abgleichen):
+${nearby.length ? nearby.map(formatQueryItem).join('\n') : '(keine)'}
 ` : ''}
 DIE NÄCHSTEN 14 TAGE:
 ${days.map((d) => {

@@ -39358,3 +39358,90 @@ html[data-theme="dark"] .task-attachment-lock { color: #4da3ff; }
   color: #0A84FF;
 }
 html[data-theme="dark"] .pro-locked-field-cta { color: #4da3ff; }
+
+/* ── KI-Antwort auf Fragen: Gespraech direkt in der Eingabekarte ── */
+.ai-input-thinking {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ai-answer {
+  overflow: hidden;
+}
+.ai-answer-inner {
+  margin: 0 24px 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ai-answer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ai-answer-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+.ai-answer-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(120, 120, 128, 0.12);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.ai-answer-close:hover {
+  background: rgba(120, 120, 128, 0.22);
+  color: var(--text);
+}
+.ai-answer-question {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 8px 13px;
+  border-radius: 16px 16px 4px 16px;
+  background: linear-gradient(135deg, #0A84FF, #5E5CE6);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.ai-answer-text {
+  align-self: flex-start;
+  max-width: 92%;
+  padding: 11px 14px;
+  border-radius: 16px 16px 16px 4px;
+  background: rgba(120, 120, 128, 0.1);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 14.5px;
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+html[data-theme="dark"] .ai-answer-text {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+html[data-theme="dark"] .ai-answer-inner {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+@media (max-width: 600px) {
+  .ai-answer-question { max-width: 92%; }
+  .ai-answer-inner { margin: 0 16px 16px; }
+  .ai-answer-text { max-width: 100%; font-size: 14px; }
+}
