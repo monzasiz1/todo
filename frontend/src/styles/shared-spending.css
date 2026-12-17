@@ -4104,33 +4104,46 @@ html[data-theme="light"] .spending-split-sum.is-warn { color: #c77700; }
    in reduzierter Aufloesung gerechnet -> fleckig/verschmiert auf grossen
    Screens. Gleiche Farbwirkung jetzt mit reinen Radial-Verlaeufen:
    ohne Filter, ohne Blend - glatter und guenstiger zu rendern. */
-.spending-bg-mesh {
-  inset: 0;
-  filter: none;
-  background:
-    radial-gradient(70% 60% at 18% 22%, rgba(96, 165, 250, 0.20), transparent 72%),
-    radial-gradient(60% 55% at 82% 28%, rgba(167, 139, 250, 0.17), transparent 72%),
-    radial-gradient(65% 60% at 50% 85%, rgba(52, 211, 153, 0.05), transparent 72%);
+@media (min-width: 1025px) {
+  .spending-bg-mesh {
+    inset: 0;
+    filter: none;
+    background:
+      radial-gradient(70% 60% at 18% 22%, rgba(96, 165, 250, 0.20), transparent 72%),
+      radial-gradient(60% 55% at 82% 28%, rgba(167, 139, 250, 0.17), transparent 72%),
+      radial-gradient(65% 60% at 50% 85%, rgba(52, 211, 153, 0.05), transparent 72%);
+  }
+  .spending-bg-orb {
+    filter: none;
+    mix-blend-mode: normal;
+    opacity: 1;
+  }
+  .spending-bg-orb-1 {
+    width: 1100px;
+    height: 1100px;
+    top: -30%;
+    left: -25%;
+    background: radial-gradient(circle, rgba(96, 165, 250, 0.16) 0%, rgba(96, 165, 250, 0.06) 35%, transparent 68%);
+  }
+  .spending-bg-orb-2 {
+    width: 1000px;
+    height: 1000px;
+    top: 10%;
+    right: -28%;
+    background: radial-gradient(circle, rgba(167, 139, 250, 0.14) 0%, rgba(167, 139, 250, 0.05) 35%, transparent 68%);
+  }
 }
-.spending-bg-orb {
-  filter: none;
-  mix-blend-mode: normal;
-  opacity: 1;
+
+/* Handy + Tablet: leuchtende Glas-Optik behalten, nur etwas weniger hell */
+@media (max-width: 1024px) {
+  .spending-bg-orb {
+    opacity: 0.5;
+  }
+  .spending-bg-mesh {
+    opacity: 0.8;
+  }
 }
-.spending-bg-orb-1 {
-  width: 1100px;
-  height: 1100px;
-  top: -30%;
-  left: -25%;
-  background: radial-gradient(circle, rgba(96, 165, 250, 0.16) 0%, rgba(96, 165, 250, 0.06) 35%, transparent 68%);
-}
-.spending-bg-orb-2 {
-  width: 1000px;
-  height: 1000px;
-  top: 10%;
-  right: -28%;
-  background: radial-gradient(circle, rgba(167, 139, 250, 0.14) 0%, rgba(167, 139, 250, 0.05) 35%, transparent 68%);
-}
+
 .spending-bg-noise {
   display: none;
 }
