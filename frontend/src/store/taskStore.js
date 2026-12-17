@@ -1,5 +1,5 @@
 ﻿import { create } from 'zustand';
-import { api } from '../utils/api';
+import { api, clearApiCacheForCurrentUser } from '../utils/api';
 import { getAllQueued, removeQueued, incrementRetry } from '../utils/offlineQueue';
 import { useGroupStore } from './groupStore';
 import { getSeriesParentId, belongsToSeries } from '../lib/taskSeries';
@@ -339,6 +339,45 @@ export const useTaskStore = create((set, get) => ({
     const staleRanges = markRangesStale(get().rangeCache);
     set({ rangeCache: staleRanges, lastTasksFetchKey: '', lastTasksFetchAt: 0 });
     writeCachedTaskRanges(staleRanges);
+    emitTasksChanged();
+  },
+
+  // Felder eines Eintrags nur lokal aktualisieren (z. B. Abstimmungszahlen
+  // direkt nach dem Abstimmen), in Liste UND Kalender-Ausschnitten – so zeigt
+  // die Uebersicht sofort dieselben Werte wie die Detailansicht.
+  patchTaskLocal: (taskId, patch) => {
+    if (taskId == null || !patch) return;
+    const id = String(taskId);
+    const apply = (t) => (t && String(t.id) === id ? { ...t, ...patch } : t);
+    const nextTasks = get().tasks.map(apply);
+    const nextRanges = {};
+    Object.entries(get().rangeCache || {}).forEach(([key, entry]) => {
+      nextRanges[key] = entry && Array.isArray(entry.tasks) ? { ...entry, tasks: entry.tasks.map(apply) } : entry;
+    });
+    set({ tasks: nextTasks, rangeCache: nextRanges });
+    writeCachedTasks(nextTasks);
+    writeCachedTaskRanges(nextRanges);
+    // Kein emitTasksChanged: das wuerde Kalender/Liste komplett neu laden.
+  },
+
+  // Aus einer Gruppe entfernt / Gruppe verlassen oder aufgeloest: alle
+  // Eintraege dieser Gruppe SOFORT aus Liste, Kalender-Ausschnitten und den
+  // gespeicherten Caches werfen – nicht erst nach dem Nachladen.
+  purgeGroupTasks: (groupId) => {
+    if (groupId == null || groupId === '') return;
+    const gid = String(groupId);
+    const keep = (t) => !(t && t.group_id != null && String(t.group_id) === gid);
+    const nextTasks = get().tasks.filter(keep);
+    const nextRanges = {};
+    Object.entries(get().rangeCache || {}).forEach(([key, entry]) => {
+      nextRanges[key] = entry && Array.isArray(entry.tasks)
+        ? { ...entry, tasks: entry.tasks.filter(keep), stale: true }
+        : entry;
+    });
+    set({ tasks: nextTasks, rangeCache: nextRanges, lastTasksFetchKey: '', lastTasksFetchAt: 0 });
+    writeCachedTasks(nextTasks);
+    writeCachedTaskRanges(nextRanges);
+    try { clearApiCacheForCurrentUser(); } catch { /* ignore */ }
     emitTasksChanged();
   },
 

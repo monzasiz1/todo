@@ -42,6 +42,7 @@ const { verifyToken, cors, getJwtSecret } = require('./_lib/auth');
 const { paymentRequired } = require('./_lib/plans');
 const { cacheManager } = require('./_lib/cache');
 const ga = require('./_lib/guestAccess');
+const { notifyTaskVoters } = require('./_lib/voteNotify');
 
 const MAX_ACTIVE_INVITES_PER_TASK = 30;
 const MAX_GUESTS_PER_TASK = 100;
@@ -788,6 +789,7 @@ module.exports = async function handler(req, res) {
           );
         }
         await cacheManager.invalidateByEvent(String(guest.owner_id), 'task_updated').catch(() => {});
+        await notifyTaskVoters(pool, guest.task_id);
         return res.json(await buildGuestView(pool, guest));
       }
 

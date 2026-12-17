@@ -251,7 +251,18 @@ export function useRealtime({ userId, enabled = true } = {}) {
         .on(
           'broadcast',
           { event: 'task_changed' },
-          () => refetchTasks()
+          async (msg) => {
+            // Aus einer Gruppe entfernt: deren Eintraege sofort verwerfen,
+            // nicht erst nach dem (entprellten) Nachladen.
+            const p = msg?.payload;
+            if (p?.change === 'group_left' && p.group_id != null) {
+              try {
+                const { useTaskStore } = await import('../store/taskStore');
+                useTaskStore.getState().purgeGroupTasks?.(p.group_id);
+              } catch { /* ignore */ }
+            }
+            refetchTasks();
+          }
         )
         .subscribe((status, err) => {
           setStatus({ tasksChannel: status, tasksErr: err?.message });
