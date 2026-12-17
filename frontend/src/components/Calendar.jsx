@@ -39,7 +39,7 @@ import { de } from 'date-fns/locale';
 const WK_START = 0;    // first visible hour (midnight)
 const WK_END   = 24;   // last visible hour (next midnight)
 const WK_H     = 64;   // px per hour
-const MOBILE_BREAKPOINT = 768;
+const MOBILE_BREAKPOINT = 1025; // Tablets (bis 1024px) nutzen die Handy-Ansicht
 const CALENDAR_DESKTOP_BREAKPOINT = 1180;
 const CALENDAR_WEEK_DEFAULT_BREAKPOINT = 1024;
 const isTabletTouchDevice = () => (
