@@ -38959,6 +38959,15 @@ section.smart-insights .smart-insight-badge { font-size: 11.5px; }
   .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-header {
     flex-shrink: 0;
   }
+  /* Einblenden-Gruppe mit Abstand zu den Kalenderquellen, mittig auf einer Linie */
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-own-include-row {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 !important;
+    margin-left: 22px !important;
+  }
   /* Wie auf dem Handy: kein Kalender-Hintergrund hinter dem Glas-Kopf */
   .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen),
   html[data-theme="dark"] .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) {
