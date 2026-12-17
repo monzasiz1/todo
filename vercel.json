@@ -17,6 +17,9 @@
     },
     "api/tasks.js": {
       "includeFiles": "node_modules/firebase-admin/**"
+    },
+    "api/guest-access.js": {
+      "includeFiles": "frontend/dist/index.html"
     }
   },
   "crons": [
@@ -73,7 +76,7 @@
     { "src": "/api/download", "dest": "/api/download.js" },
     { "src": "/api/cron/notifications", "dest": "/api/cron/notifications.js" },
     { "src": "/gast/(.*)", "headers": { "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store" }, "continue": true },
-    { "src": "/gast/([^/?#]+)/?", "has": [{ "type": "header", "key": "user-agent", "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|Slackbot|Discordbot|LinkedInBot|SkypeUriPreview|Applebot|Googlebot|bingbot|Pinterestbot|redditbot|Mastodon|Iframely|Embedly|vkShare|MicrosoftPreview).*" }], "dest": "/api/guest-access.js?__path=preview/$1" },
+    { "src": "/gast/([^/?#]+)/?", "dest": "/api/guest-access.js?__path=page/$1" },
     { "src": "/assets/(.*)", "dest": "/assets/$1" },
     { "src": "/(.*\\.(js|css|map|json|ico|png|jpg|jpeg|gif|svg|webp|woff|woff2|ttf))", "dest": "/$1" },
     { "handle": "filesystem" },

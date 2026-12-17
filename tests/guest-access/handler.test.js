@@ -177,6 +177,14 @@ test('Link-Vorschau: Einladungstext mit Termin, ohne Gastnamen, HTML escaped', a
   assert.ok(!res.body.includes('Muster'), 'nur Vorname');
 });
 
+test('Gastseite (page): liefert HTML mit Einladungs-Vorschau statt App-Beschreibung', async () => {
+  currentPool = fakePool();
+  const res = await invoke(handler, { path: `page/${ga.generateToken()}` });
+  assert.equal(res.statusCode, 200);
+  assert.match(res.body, /og:title" content="Du bist eingeladen/);
+  assert.ok(!res.body.includes('smarte Produktivit'));
+});
+
 test('Link-Vorschau: ungueltiger Link zeigt allgemeine Einladung', async () => {
   currentPool = fakePool();
   const res = await invoke(handler, { path: 'preview/kaputt' });
