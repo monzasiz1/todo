@@ -403,9 +403,10 @@ export default function GuestEventPage() {
     const dateLine = formatDate(invite?.date);
     return (
       <div className="gv-page">
-        <GuestBrandBar showTag />
+        <GuestBrandBar />
         <div className="gv-card gv-join-card">
           <PeekingBuddies only={['bee']} positions={['80%']} />
+          <span className="gv-guest-tag"><ShieldCheck size={13} /> Gastzugang</span>
           <p className="ga-muted gv-eyebrow">{invite?.organizer_name} lädt dich ein</p>
           <h1 className="gv-title">{invite?.title}</h1>
           {(dateLine || invite?.time) && (
@@ -963,18 +964,12 @@ function GuestComments({ comments, busy, onAdd, onDelete }) {
 const SITE_URL = 'https://www.beequ.de';
 
 // Logo + (optional) Gastzugang-Pille oben auf Beitreten-/Ende-Seite.
-function GuestBrandBar({ showTag = false }) {
+function GuestBrandBar() {
   return (
     <div className="gv-topbar gv-brandbar">
       <a className="gv-brand" href={SITE_URL} target="_blank" rel="noopener noreferrer" aria-label={`${APP_NAME} – Website öffnen`}>
         <img src="/icons/icon-192.png" alt="" width="28" height="28" />
-        <span className="gv-brand-name">
-          {APP_NAME.slice(0, 3)}
-          <span className="gv-brand-q">
-            {APP_NAME.slice(3)}
-            {showTag && <span className="gv-brand-sub">Gastzugang</span>}
-          </span>
-        </span>
+        <span>{APP_NAME}</span>
       </a>
     </div>
   );
