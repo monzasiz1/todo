@@ -836,23 +836,6 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
             )}
           </div>
 
-          {/* Aufgaben zum Termin – optional wie die Abstimmung */}
-          {taskType === 'event' && (
-            <div className="task-edit-field" style={{ marginBottom: 0 }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none' }}>
-                <ListChecks size={14} style={{ color: '#b45309' }} />
-                <span style={{ flex: 1 }}>Aufgaben (z. B. Mitbringliste) aktivieren</span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={enableEventItems}
-                  className={`manual-task-allday-btn${enableEventItems ? ' on' : ''}`}
-                  onClick={() => setEnableEventItems((v) => !v)}
-                />
-              </label>
-            </div>
-          )}
-
           {/* Attachments */}
           <TaskAttachments taskId={task.id} canEdit={true} />
 
@@ -925,22 +908,6 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
                       ))}
 
                       {taskGroupId && (
-                        <div className="task-edit-field" style={{ marginBottom: 0 }}>
-                          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none' }}>
-                            <ThumbsUp size={14} style={{ color: '#1f8a47' }} />
-                            <span style={{ flex: 1 }}>Abstimmung (Zu-/Absage) aktivieren</span>
-                            <button
-                              type="button"
-                              role="switch"
-                              aria-checked={enableGroupRsvp}
-                              className={`manual-task-allday-btn${enableGroupRsvp ? ' on' : ''}`}
-                              onClick={() => setEnableGroupRsvp((v) => !v)}
-                            />
-                          </label>
-                        </div>
-                      )}
-
-                      {taskGroupId && (
                         <div className="task-edit-field" style={{ marginTop: 8, marginBottom: 0 }}>
                           <label><Tag size={14} /> Gruppenkategorie</label>
                           <div className="cat-pill-picker">
@@ -999,6 +966,38 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
                   </motion.div>
                 )}
               </AnimatePresence>
+            </div>
+          )}
+
+          {/* Abstimmung und Aufgaben untereinander – beide optional */}
+          {(taskGroupId || taskType === 'event') && (
+            <div className="task-edit-field task-edit-toggles" style={{ marginBottom: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {taskGroupId && (
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none' }}>
+                  <ThumbsUp size={14} style={{ color: '#1f8a47' }} />
+                  <span style={{ flex: 1 }}>Abstimmung (Zu-/Absage) aktivieren</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={enableGroupRsvp}
+                    className={`manual-task-allday-btn${enableGroupRsvp ? ' on' : ''}`}
+                    onClick={() => setEnableGroupRsvp((v) => !v)}
+                  />
+                </label>
+              )}
+              {taskType === 'event' && (
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none' }}>
+                  <ListChecks size={14} style={{ color: '#b45309' }} />
+                  <span style={{ flex: 1 }}>Aufgaben (z. B. Mitbringliste) aktivieren</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={enableEventItems}
+                    className={`manual-task-allday-btn${enableEventItems ? ' on' : ''}`}
+                    onClick={() => setEnableEventItems((v) => !v)}
+                  />
+                </label>
+              )}
             </div>
           )}
 
