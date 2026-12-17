@@ -21,6 +21,7 @@ import '../components/GuestAccess.css';
 const APP_NAME = 'BeeQu';
 const EVENT_COLOR = '#007AFF';
 const MOBILE_QUERY = '(max-width: 1024px)'; // gleiche Grenze wie TaskDetailModal
+const DURATION_MS = { '24h': 864e5, '3d': 3 * 864e5, '7d': 7 * 864e5, '14d': 14 * 864e5, '30d': 30 * 864e5 };
 
 function useIsMobile() {
   const [isMobile, setIsMobile] = useState(
@@ -64,19 +65,37 @@ function usePrivatePageMeta(title) {
 }
 
 // "Weitere Gaeste einladen" als Karte im Stil von Abstimmung/Aufgaben.
-function GuestInviteBox({ guestToken, title, guestName }) {
-  const [duration, setDuration] = useState('7d');
+function GuestInviteBox({ guestToken, title, guestName, myExpiresAt }) {
+  // Ein weitergeladener Gast kann nie laenger bleiben als der einladende Gast:
+  // nur Laufzeiten anbieten, die vor dem eigenen Ablauf enden, plus "Max.".
+  const myEnd = myExpiresAt ? new Date(myExpiresAt) : null;
+  const remainingMs = myEnd && !Number.isNaN(myEnd.getTime()) ? myEnd.getTime() - Date.now() : Infinity;
+  const myEndLabel = Number.isFinite(remainingMs) ? format(myEnd, "d. MMM, HH:mm 'Uhr'", { locale: de }) : null;
+  const durations = [
+    ...GUEST_DURATIONS.filter((d) => d.id !== 'custom' && DURATION_MS[d.id] < remainingMs),
+    ...(Number.isFinite(remainingMs) ? [{ id: 'max', label: 'Max.' }] : []),
+  ];
+  const [duration, setDuration] = useState(() => (durations.some((d) => d.id === '7d') ? '7d' : durations[durations.length - 1]?.id || '24h'));
   const [url, setUrl] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);
-  const durations = GUEST_DURATIONS.filter((d) => d.id !== 'custom');
-  const durationLabel = durations.find((d) => d.id === duration)?.label || '';
+  const validUntil = duration === 'max'
+    ? `bis ${myEndLabel}`
+    : `für ${durations.find((d) => d.id === duration)?.label || ''}`;
 
   const create = async () => {
     setBusy(true); setError(null);
     try {
-      const res = await guestApi.createInvite(guestToken, { duration });
+      // "Max.": genau bis zum eigenen Ablauf. Unter ~1 Std. Rest (Minimum fuer
+      // ein Datum) die kuerzeste Stufe – der Server kappt ohnehin auf den eigenen Ablauf.
+      let payload = { duration };
+      if (duration === 'max') {
+        payload = remainingMs > 65 * 60 * 1000
+          ? { duration: 'custom', expires_at: myEnd.toISOString() }
+          : { duration: '24h' };
+      }
+      const res = await guestApi.createInvite(guestToken, payload);
       setUrl(`${getPublicAppOrigin()}${res.path}`);
     } catch (err) {
       setError(err.message);
@@ -95,7 +114,7 @@ function GuestInviteBox({ guestToken, title, guestName }) {
         <span className="rsvp-head-ic gv-panel-ic" aria-hidden><UserPlus size={15} /></span>
         <div className="rsvp-head-text">
           <strong>Weitere Gäste einladen</strong>
-          <span>{url ? `Link gültig für ${durationLabel}` : 'Per Link – ganz ohne Account'}</span>
+          <span>{url ? `Link gültig ${validUntil}` : 'Per Link – ganz ohne Account'}</span>
         </div>
       </div>
 
@@ -135,7 +154,10 @@ function GuestInviteBox({ guestToken, title, guestName }) {
           </div>
           <div className="gv-invite-hint">
             <ShieldCheck size={14} />
-            <span>Der neue Gast bekommt höchstens deine Rechte und ist nicht länger gültig als dein Zugang.</span>
+            <span>
+              Der neue Gast bekommt höchstens deine Rechte
+              {myEndLabel ? <> und kann höchstens bis <strong>{myEndLabel}</strong> bleiben – so lange wie dein Zugang.</> : '.'}
+            </span>
           </div>
           {error && <div className="ga-error">{error}</div>}
           <button type="button" className="gv-invite-create" onClick={create} disabled={busy}>
@@ -640,8 +662,8 @@ export default function GuestEventPage() {
                 </div>
               </div>
               <div className="gv-note-list">
-                {view.notes.map((n, i) => (
-                  <details key={n.id} className="gv-note-item" open={view.notes.length === 1 && i === 0}>
+                {view.notes.map((n) => (
+                  <details key={n.id} className="gv-note-item">
                     <summary>
                       <span className="gv-note-title">{n.title}</span>
                       {n.updated_at && <span className="gv-note-date">{format(new Date(n.updated_at), 'd. MMM', { locale: de })}</span>}
@@ -666,7 +688,7 @@ export default function GuestEventPage() {
           )}
 
           {perms.invite_guests && (
-            <GuestInviteBox guestToken={guestToken} title={event.title} guestName={guest.name} />
+            <GuestInviteBox guestToken={guestToken} title={event.title} guestName={guest.name} myExpiresAt={guest.expires_at} />
           )}
 
           {perms.comment && Array.isArray(view.comments) && (
