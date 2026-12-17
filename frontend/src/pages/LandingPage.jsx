@@ -480,9 +480,9 @@ export default function LandingPage() {
                 <span className="lp-gx-tag lp-guest-kicker"><ShieldCheck size={15} /> Gastzugang</span>
                 <span className="lp-guest-pro">Pro-Feature</span>
               </motion.div>
-              <motion.h2 variants={fadeUp}>Lade alle ein.<br /><span className="lp-hero-accent">Auch ohne Account.</span></motion.h2>
+              <motion.h2 variants={fadeUp}>Lade Gäste zu deinen Events ein.<br /><span className="lp-hero-accent">Ganz ohne Account.</span></motion.h2>
               <motion.p className="lp-guest-lead" variants={fadeUp}>
-                Teile einen Termin per Link. Freunde, Familie oder Kunden stimmen ab, übernehmen Aufgaben
+                Geburtstag, Grillabend oder Kundentermin: Teile ihn per Link. Freunde, Familie oder Kunden stimmen ab, übernehmen Aufgaben
                 und kommentieren direkt im Browser — ohne App, ohne Registrierung.
               </motion.p>
 
