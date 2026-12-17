@@ -22,7 +22,7 @@ const orderedPlans = ['free', 'pro', 'team'].map((id) => PLANS[id]);
 // Identisch zu FEATURE_ROWS auf PricingPage – Landing muss 1:1 das anzeigen
 // was Nutzer*innen auch nach dem Login in der App in den Pricing-Karten sehen.
 const FEATURE_ROWS = [
-  { key: 'tasks',           label: 'Aufgaben',                       type: 'limit' },
+  { key: 'tasks',           label: 'Aufgaben & Termine',                       type: 'limit' },
   { key: 'categories',      label: 'Kategorien',                     type: 'limit' },
   { key: 'aiCalls',         label: 'KI-Anfragen / Monat',            type: 'limit' },
   { key: 'budgetEntries',   label: 'Budget-Einträge',                type: 'limit' },
