@@ -475,7 +475,10 @@ export default function LandingPage() {
               initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-60px' }}
               variants={{ visible: { transition: { staggerChildren: 0.08 } } }}
             >
-              <motion.span className="lp-gx-tag lp-guest-kicker" variants={fadeUp}><ShieldCheck size={15} /> Gastzugang</motion.span>
+              <motion.div className="lp-guest-kicker-row" variants={fadeUp}>
+                <span className="lp-gx-tag lp-guest-kicker"><ShieldCheck size={15} /> Gastzugang</span>
+                <span className="lp-guest-pro">Pro-Feature</span>
+              </motion.div>
               <motion.h2 variants={fadeUp}>Lade alle ein.<br /><span className="lp-hero-accent">Auch ohne Account.</span></motion.h2>
               <motion.p className="lp-guest-lead" variants={fadeUp}>
                 Teile einen Termin per Link. Freunde, Familie oder Kunden stimmen ab, übernehmen Aufgaben
@@ -514,32 +517,17 @@ export default function LandingPage() {
                 <button type="button" onClick={openRegister} className="lp-btn lp-primary lp-btn-lg">
                   Jetzt starten <ArrowRight size={18} />
                 </button>
-                <span className="lp-guest-plan">Enthalten in Pro &amp; Team</span>
+                <span className="lp-guest-plan">Exklusiv in Pro &amp; Team</span>
               </motion.div>
             </motion.div>
 
-            {/* Vorschau: Einladung im Messenger → Gastansicht im Original-Layout der App */}
+            {/* Vorschau: Link erstellen → im Messenger teilen → Gast tritt bei */}
             <motion.div
               className="lp-guest-visual" aria-hidden
               initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: '-80px' }} transition={{ duration: 0.7, ease }}
             >
               <div className="lp-guest-glow" />
-              <div className="lp-guest-chat">
-                <div className="lp-guest-bubble">
-                  <div className="lp-guest-preview">
-                    <img className="lp-guest-preview-logo" src="/icons/icon-192.png" alt="" width="48" height="48" loading="lazy" />
-                    <div>
-                      <strong>Einladung: Geburtstagsparty Lisa</strong>
-                      <span>Lisa lädt dich ein · Sa., 14. März, 19:30 Uhr. Tritt als Gast bei – ohne Account und ohne App.</span>
-                      <em>beequ.de</em>
-                    </div>
-                  </div>
-                  <p>Kommst du auch? 🎉</p>
-                  <time>18:02</time>
-                </div>
-              </div>
-
               <LandingGuestPreview />
             </motion.div>
           </div>
