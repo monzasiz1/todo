@@ -36134,8 +36134,8 @@ html[data-theme="dark"] .pricing-cta-btn.current,
   }
 }
 
-/* Glas-Kopf gilt fuer Handy UND Tablet (bis 1024px), damit beide gleich aussehen */
-@media (max-width: 1024px) {
+/* Glas-Kopf gilt fuer Handy UND Tablet + Desktop, damit beide gleich aussehen */
+@media (min-width: 0px) {
   .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-header {
     margin: 6px 10px 8px !important;
     padding: 0 !important;
@@ -36301,8 +36301,8 @@ html[data-theme="dark"] .pricing-cta-btn.current,
   }
 }
 
-/* Tablet (769–1024px): Monat/Woche-Umschalter + Vollbild passend zum Glas-Kopf */
-@media (min-width: 769px) and (max-width: 1024px) {
+/* Tablet + Desktop (ab 769px): Monat/Woche-Umschalter + Vollbild passend zum Glas-Kopf */
+@media (min-width: 769px) {
   .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-header {
     margin: 8px 12px 10px !important;
   }
@@ -38202,20 +38202,6 @@ section.smart-insights .smart-insight-badge { font-size: 11.5px; }
     display: none;
   }
 
-  .calendar-page-wrap .cal-header-row1 {
-    padding: 12px clamp(14px, 1.4vw, 24px) 10px;
-  }
-
-  .calendar-page-wrap .cal-header-row2 {
-    padding: 8px clamp(14px, 1.4vw, 24px) 10px;
-  }
-
-  .calendar-page-wrap .cal-header-controls {
-    min-width: 0;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-
   /* Wochenzeilen teilen sich die Hoehe exakt – nichts ragt unten raus */
   .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen).calendar-view-month .calendar-grid,
   .calendar-wrapper.calendar-is-fullscreen.calendar-view-month > .calendar-grid {
@@ -38278,5 +38264,78 @@ section.smart-insights .smart-insight-badge { font-size: 11.5px; }
   /* Vollbild: 100% statt 100vw, sonst frisst die Scrollbar rechts ~15px */
   .calendar-wrapper.calendar-is-fullscreen {
     width: 100% !important;
+  }
+}
+
+/* ===========================================================
+   CALENDAR-KOPF — Tablet + Desktop: Layout bleibt immer stehen
+   - Zeile 1 bricht nie um: Titel schrumpft mit "…", Steuerung
+     (Vollbild · Monat/Woche · ‹ Heute ›) behaelt feste Groesse
+   - Zeile 2 (Kalenderquellen/Einblenden) bleibt einzeilig und
+     scrollt bei vielen Chips seitlich statt die Hoehe zu aendern
+   =========================================================== */
+@media (min-width: 769px) {
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-header {
+    flex-shrink: 0;
+  }
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-controls {
+    flex: 0 0 auto;
+    flex-wrap: nowrap !important;
+    white-space: nowrap;
+    min-width: max-content;
+  }
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-controls > *,
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-view-btn,
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-nav-btn {
+    flex-shrink: 0;
+  }
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-nav {
+    display: inline-flex;
+    align-items: center;
+  }
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-nav-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-row2 {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-header-row2::-webkit-scrollbar {
+    display: none;
+  }
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-source-switchbar,
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-own-include-row,
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-own-include-list {
+    flex-wrap: nowrap !important;
+    flex-shrink: 0;
+  }
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-source-switch-btn,
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .calendar-own-include-chip {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}
+
+/* Desktop: Zahnrad (Feiertage) neben dem Monat passend als runder Glas-Knopf */
+@media (min-width: 1025px) {
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-mp-wrap > .cal-settings-trigger {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    border-radius: 999px !important;
+    border: none !important;
+    background: rgba(120, 120, 128, 0.12) !important;
+    color: var(--text-secondary) !important;
+    box-shadow: none !important;
+  }
+  html[data-theme="dark"] .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-mp-wrap > .cal-settings-trigger {
+    background: rgba(255, 255, 255, 0.06) !important;
+  }
+  .calendar-page-wrap .calendar-wrapper:not(.calendar-is-fullscreen) .cal-mp-trigger span {
+    font-size: 22px;
   }
 }
