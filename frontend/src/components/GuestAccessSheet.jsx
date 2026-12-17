@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useDragControls } from 'framer-motion';
 import {
   UserPlus, Link as LinkIcon, Copy, Check, Share2, MessageCircle, Send, Mail, Smartphone,
   Trash2, RefreshCw, ChevronDown, ChevronUp, Lock, Clock, Users, X, ShieldCheck,
@@ -105,6 +105,8 @@ function ShareLinkPanel({ url, title, organizerName, onDone }) {
 }
 
 export default function GuestAccessSheet({ task, open, onClose }) {
+  // Handy: Sheet am Griff/Kopf nach unten ziehen zum Schliessen.
+  const dragControls = useDragControls();
   const addToast = useTaskStore((s) => s.addToast);
   const [loading, setLoading] = useState(true);
   const [invites, setInvites] = useState([]);
@@ -267,7 +269,20 @@ export default function GuestAccessSheet({ task, open, onClose }) {
               transition={{ type: 'spring', damping: 30, stiffness: 320, mass: 0.8 }}
               onClick={(e) => e.stopPropagation()}
               role="dialog" aria-modal="true" aria-label="Gast einladen"
+              drag={isSheet ? 'y' : false}
+              dragListener={false}
+              dragControls={dragControls}
+              dragConstraints={{ top: 0, bottom: 0 }}
+              dragElastic={{ top: 0, bottom: 1 }}
+              dragMomentum={false}
+              onDragEnd={(_, info) => {
+                if (info.offset.y > 110 || info.velocity.y > 600) onClose?.();
+              }}
             >
+              <div
+                className="ga-sheet-drag-zone"
+                onPointerDown={isSheet ? (e) => dragControls.start(e) : undefined}
+              >
               <div className="share-sheet-handle" aria-hidden="true" />
               <div className="share-sheet-head">
                 <div className="share-sheet-head-left">
@@ -278,6 +293,7 @@ export default function GuestAccessSheet({ task, open, onClose }) {
                   </div>
                 </div>
                 <button type="button" className="ga-icon-btn" onClick={onClose} aria-label="Schließen"><X size={18} /></button>
+              </div>
               </div>
 
               {createdUrl ? (
