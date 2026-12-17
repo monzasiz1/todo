@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useTaskStore } from '../store/taskStore';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, ArrowUp, Calendar, CalendarCheck, Clock, Tag, Flag, Loader2, UsersRound, ListTodo, Trash2, MoveRight, Pencil, Paperclip, Lock, MapPin } from 'lucide-react';
+import { Sparkles, ArrowUp, Calendar, CalendarCheck, Clock, Tag, Flag, Loader2, UsersRound, ListTodo, Trash2, MoveRight, Pencil, Paperclip, Lock, MapPin, X } from 'lucide-react';
 import { api } from '../utils/api';
 import AvatarBadge from './AvatarBadge';
 import { usePlan } from '../hooks/usePlan';
@@ -253,34 +253,45 @@ export default function AIInput({ onTaskCreated }) {
             )}
           </AnimatePresence>
 
-          {!showPreview && !loading && (
-            <div className="ai-input-hint">
-              💡 "Freitag Reinigung 18 Uhr" · "Lösche Zahnarzt" · "Wo hab ich noch Kapazitäten?" · "Wann kann ich zum Sport?"
+          {loading && (
+            <div className="ai-input-hint ai-input-thinking">
+              <Loader2 size={13} className="spinner" style={{ border: 'none', animation: 'spin 0.6s linear infinite' }} />
+              KI denkt nach …
             </div>
           )}
+
+          {!showPreview && !loading && !aiReply && (
+            <div className="ai-input-hint">
+              💡 "Freitag Reinigung 18 Uhr" · "Lösche Zahnarzt" · "Wann war der Zahnarzt?" · "Wann hab ich Zeit für Sport?"
+            </div>
+          )}
+
+          {/* Antwort auf eine Frage: als Gespraech direkt in der Eingabekarte */}
+          <AnimatePresence initial={false}>
+            {aiReply && !loading && (
+              <motion.div
+                className="ai-answer"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.25, ease: [0.25, 0.46, 0.45, 0.94] }}
+              >
+                <div className="ai-answer-inner">
+                  <div className="ai-answer-head">
+                    <span className="ai-answer-label"><Sparkles size={13} /> BeeQu KI</span>
+                    <button type="button" className="ai-answer-close" onClick={() => setAiReply(null)} aria-label="Antwort schließen">
+                      <X size={15} />
+                    </button>
+                  </div>
+                  <div className="ai-answer-question">{aiReply.question}</div>
+                  <div className="ai-answer-text">{aiReply.answer}</div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
         </motion.div>
       </form>
-
-      {/* AI Calendar Query Reply Bubble */}
-      <AnimatePresence>
-        {aiReply && (
-          <motion.div
-            className="ai-reply-bubble"
-            initial={{ opacity: 0, y: -10, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6, scale: 0.97 }}
-            transition={{ duration: 0.25 }}
-          >
-            <div className="ai-reply-question">{aiReply.question}</div>
-            <div className="ai-reply-answer">
-              <div className="ai-reply-icon"><Sparkles size={15} /></div>
-              <div className="ai-reply-text">{aiReply.answer}</div>
-            </div>
-            <button className="ai-reply-close" onClick={() => setAiReply(null)}>×</button>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {/* Hidden file input for AI attach intent */}
       <input

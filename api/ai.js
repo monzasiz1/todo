@@ -52,16 +52,30 @@ async function fetchTasksForQuery(pool, userId, collabEnabled, { from = null, to
          UNION ALL
          SELECT tp.task_id AS id FROM task_permissions tp WHERE tp.user_id = $1 AND tp.can_view = true
          UNION ALL
-         SELECT gt.task_id AS id FROM group_tasks gt JOIN group_members gm ON gm.group_id = gt.group_id WHERE gm.user_id = $1
+         SELECT gt.task_id AS id
+           FROM group_tasks gt
+           JOIN group_members gm ON gm.group_id = gt.group_id AND gm.user_id = $1
+           LEFT JOIN group_subgroup_members gsm ON gsm.subgroup_id = gt.subgroup_id AND gsm.user_id = $1
+          -- Untergruppen-Eintraege nur fuer deren Mitglieder (wie in der Aufgabenliste)
+          WHERE gt.subgroup_id IS NULL OR gm.role IN ('owner', 'admin') OR gsm.user_id IS NOT NULL
        ),
        task_ids AS (SELECT DISTINCT id FROM visible_ids)`
     : `WITH task_ids AS (SELECT t.id FROM tasks t WHERE t.user_id = $1)`;
   const groupName = collabEnabled
     ? `(SELECT g.name FROM group_tasks gt JOIN groups g ON g.id = gt.group_id WHERE gt.task_id = t.id LIMIT 1)`
     : 'NULL';
-  const patterns = Array.isArray(terms) && terms.length > 0
-    ? terms.map((s) => `%${String(s).replace(/[\\%_]/g, (c) => `\\${c}`)}%`)
+  // Lange Stichwoerter als Teilwort ("Zahnarzt" findet "Zahnarzttermin"), kurze wie "ET"
+  // nur als ganzes Wort - sonst wuerde "ET" in "Meeting" oder "Peter" treffen.
+  const cleanTerms = Array.isArray(terms) ? terms.map((s) => String(s || '').trim()).filter(Boolean) : [];
+  const longTerms = cleanTerms.filter((s) => s.length >= 4);
+  const shortTerms = cleanTerms.filter((s) => s.length < 4);
+  const patterns = longTerms.length > 0
+    ? longTerms.map((s) => `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`)
     : null;
+  const wordRegexes = shortTerms.length > 0
+    ? shortTerms.map((s) => `\\m${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\M`)
+    : null;
+  const hasTerms = cleanTerms.length > 0;
   const { rows } = await pool.query(
     `${visible}
      SELECT t.id, t.title, to_char(t.date, 'YYYY-MM-DD') AS date, to_char(t.date_end, 'YYYY-MM-DD') AS date_end,
@@ -72,12 +86,14 @@ async function fetchTasksForQuery(pool, userId, collabEnabled, { from = null, to
        JOIN tasks t ON t.id = ids.id
       WHERE ($2::date IS NULL OR COALESCE(t.date_end, t.date) >= $2::date)
         AND ($3::date IS NULL OR t.date <= $3::date)
-        AND ($4::text[] IS NULL OR t.title ILIKE ANY($4::text[]) OR t.description ILIKE ANY($4::text[]) OR t.location ILIKE ANY($4::text[]))
+        AND (NOT $7::boolean
+             OR ($4::text[] IS NOT NULL AND (t.title ILIKE ANY($4::text[]) OR t.description ILIKE ANY($4::text[]) OR t.location ILIKE ANY($4::text[])))
+             OR ($8::text[] IS NOT NULL AND (t.title ~* ANY($8::text[]) OR t.location ~* ANY($8::text[]))))
         AND ($5::boolean IS NULL OR t.completed = $5::boolean)
         AND t.date IS NOT NULL
       ORDER BY t.date ${order === 'desc' ? 'DESC' : 'ASC'}, t.time ${order === 'desc' ? 'DESC' : 'ASC'} NULLS LAST
       LIMIT $6`,
-    [userId, from, to, patterns, completed, Math.min(Math.max(limit, 1), 120)]
+    [userId, from, to, patterns, completed, Math.min(Math.max(limit, 1), 120), hasTerms, wordRegexes]
   );
   return rows;
 }
@@ -101,7 +117,7 @@ function guessSearchTerms(input) {
     let w = words[i];
     if (!/^[A-ZÄÖÜ]/.test(w)) continue;
     w = w.replace(/(termins?|termine)$/i, '');
-    if (w.length < 3 || stop.has(w.toLowerCase())) continue;
+    if (w.length < 2 || stop.has(w.toLowerCase())) continue;
     out.push(w);
   }
   return out.slice(0, 4);
@@ -925,6 +941,11 @@ module.exports = async function handler(req, res) {
         intent.intent = 'query';
         if (!intent.search_terms || intent.search_terms.length === 0) intent.search_terms = guessSearchTerms(input);
       }
+      // Fragt jemand nach einem Eintrag, ohne dass die KI Stichwoerter geliefert hat, selbst raten.
+      if (intent.intent === 'query' && (!intent.search_terms || intent.search_terms.length === 0)) {
+        const guessed = guessSearchTerms(input);
+        if (guessed.length > 0) intent.search_terms = guessed;
+      }
 
       // === CREATE → delegate to parse-and-create logic ===
       // Hier NICHT abrechnen: das Kontingent wird im /parse-and-create-Schritt
@@ -975,6 +996,13 @@ module.exports = async function handler(req, res) {
           matches = { past, upcoming: next };
         }
 
+        // Nichts gefunden (Tippfehler, anderes Wort)? Dann Eintraege rund um heute
+        // mitgeben, damit die KI selbst einen passenden Titel erkennt.
+        let nearby = null;
+        if (!matches || (matches.past.length === 0 && matches.upcoming.length === 0)) {
+          nearby = await fetchTasksForQuery(pool, user.id, collabEnabled, { from: addDays(today, -60), to: addDays(today, 180), limit: 120 });
+        }
+
         // Zeitraum aus der Frage ("letzte Woche", "im Maerz"), hoechstens ein Jahr.
         let range = null;
         if (intent.date_from && intent.date_to && intent.date_from <= intent.date_to) {
@@ -990,6 +1018,7 @@ module.exports = async function handler(req, res) {
           days: calDays,
           matches,
           range,
+          nearby,
           terms: terms || [],
         });
 
