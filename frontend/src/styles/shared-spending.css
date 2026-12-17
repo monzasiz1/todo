@@ -4137,10 +4137,10 @@ html[data-theme="light"] .spending-split-sum.is-warn { color: #c77700; }
 /* Handy + Tablet: leuchtende Glas-Optik behalten, nur etwas weniger hell */
 @media (max-width: 1024px) {
   .spending-bg-orb {
-    opacity: 0.5;
+    opacity: 0.38;
   }
   .spending-bg-mesh {
-    opacity: 0.8;
+    opacity: 0.68;
   }
 }
 
