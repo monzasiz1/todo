@@ -695,7 +695,7 @@ function TaskCard({ task, index, disableLayout = false, showDashboardDateTile = 
               <MapPin size={12} />
             </span>
           )}
-          {task.group_id && task.enable_group_rsvp === true && (
+          {task.enable_group_rsvp === true && (
             <div className="task-meta-votes-row">
               <span className="task-vote-stat task-vote-stat--yes" title="Zusagen">
                 <Check size={12} />
