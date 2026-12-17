@@ -39217,3 +39217,8 @@ html:not([data-theme="dark"]) .calendar-wrapper.calendar-is-fullscreen > .spendi
 }
 .help-contact-btn:hover { filter: brightness(1.06); }
 .help-contact-btn:active { transform: scale(0.96); }
+
+/* Upgrade-Fenster immer ganz vorne – auch ueber Sheets wie "Gast einladen" (z-index 10500). */
+.upgrade-modal-overlay {
+  z-index: 10700 !important;
+}

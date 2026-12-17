@@ -88,7 +88,7 @@ export default function UpgradeModal({ onClose, feature, recommendPlan = 'pro' }
     recurringTasks: 'Wiederkehrende Aufgaben',
     statistics: 'Statistiken',
     attachments: 'Anhänge',
-    guestAccess: 'Gastzugänge',
+    guestAccess: 'Gastlinks',
     budgetEntries: 'Unbegrenztes Budget',
     aiCalls: 'Mehr KI-Anfragen',
   };
