@@ -55,6 +55,72 @@ const ALLOWED_FILE_TYPES = new Set([
 ]);
 const INLINE_FILE_TYPES = new Set(['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/heic']);
 
+// ── Link-Vorschau (Open Graph) fuer Gastlinks ────────────────────────
+const APP_ORIGIN = (process.env.APP_BASE_URL || 'https://beequ.de').replace(/\/+$/, '');
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[c]);
+}
+
+function formatPreviewDate(date, time) {
+  if (!date) return '';
+  const d = new Date(`${String(date).slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return '';
+  const day = d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  return time ? `${day}, ${String(time).slice(0, 5)} Uhr` : day;
+}
+
+function buildPreviewHtml(invite, token) {
+  const url = `${APP_ORIGIN}/gast/${encodeURIComponent(token)}`;
+  let title = 'Du bist eingeladen – tritt als Gast bei';
+  let description = 'Sieh dir den Termin an, stimme ab und sprich dich ab – ohne Account und ohne App.';
+  if (invite) {
+    const eventTitle = String(invite.task_title || 'Termin').slice(0, 120);
+    const organizer = ga.firstName(invite.organizer_name);
+    const when = formatPreviewDate(invite.occurrence_date || ga.normalizeDate(invite.task_date), invite.task_time);
+    title = `Einladung: ${eventTitle}`;
+    description = [
+      organizer ? `${organizer} lädt dich ein${when ? ` · ${when}` : ''}.` : (when ? `${when}.` : ''),
+      'Tritt als Gast bei – ohne Account und ohne App.',
+    ].filter(Boolean).join(' ');
+  }
+  const image = `${APP_ORIGIN}/icons/icon-512.png`;
+  const t = escapeHtml(title);
+  const d = escapeHtml(description);
+  const u = escapeHtml(url);
+  return `<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${t}</title>
+<meta name="description" content="${d}">
+<meta name="robots" content="noindex, nofollow">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BeeQu">
+<meta property="og:locale" content="de_DE">
+<meta property="og:title" content="${t}">
+<meta property="og:description" content="${d}">
+<meta property="og:url" content="${u}">
+<meta property="og:image" content="${escapeHtml(image)}">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta property="og:image:alt" content="BeeQu">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="${t}">
+<meta name="twitter:description" content="${d}">
+<meta name="twitter:image" content="${escapeHtml(image)}">
+</head>
+<body>
+<h1>${t}</h1>
+<p>${d}</p>
+<p><a href="${u}">Einladung öffnen</a></p>
+</body>
+</html>`;
+}
+
 function sendError(res, status, error, extra = {}) {
   return res.status(status).json({ error, ...extra });
 }
@@ -483,6 +549,10 @@ module.exports = async function handler(req, res) {
     ga.maybePurge(pool);
   } catch (err) {
     console.error('[guest-access] init failed:', err);
+    if (s0 === 'preview' && s1) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      return res.status(200).send(buildPreviewHtml(null, s1));
+    }
     return sendError(res, 503, 'Gastzugänge sind gerade nicht verfügbar.');
   }
 
@@ -522,6 +592,20 @@ module.exports = async function handler(req, res) {
       res.setHeader('Content-Disposition', `${INLINE_FILE_TYPES.has(safeType) ? 'inline' : 'attachment'}; filename="${encodeURIComponent(file.file_name)}"`);
       res.setHeader('Content-Length', buffer.length);
       return res.status(200).send(buffer);
+    }
+
+    // ════════════════ Oeffentlich: Link-Vorschau (WhatsApp, iMessage …) ══
+    // vercel.json leitet /gast/:token nur fuer Vorschau-Bots hierher; Menschen
+    // bekommen die normale App. Enthaelt nur, was der Link ohnehin zeigt.
+    if (s0 === 'preview' && s1 && req.method === 'GET') {
+      let invite = null;
+      if (!(await ga.isRateLimited(pool, `preview:${ip}`, 120, 600))) {
+        invite = await ga.loadInviteByToken(pool, s1).catch(() => null);
+      }
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      return res.status(200).send(buildPreviewHtml(invite, s1));
     }
 
     // ════════════════ Oeffentlich: Einladung oeffnen / beitreten ════════
