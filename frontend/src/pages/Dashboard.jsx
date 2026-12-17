@@ -888,7 +888,7 @@ export default function Dashboard() {
             className="task-limit-banner"
             onClick={() => setShowTaskLimitModal(true)}
           >
-            Du hast das Limit von <strong>{limit('tasks')}</strong> aktiven Aufgaben erreicht.
+            Du hast das Limit von <strong>{limit('tasks')}</strong> offenen Aufgaben &amp; Terminen erreicht.
             <span className="task-limit-upgrade">Upgrade für unbegrenzte Aufgaben →</span>
           </div>
         )}

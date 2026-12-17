@@ -69,7 +69,7 @@ function BannerPattern({ type }) {
 }
 
 const FEATURE_ROWS = [
-  { key: 'tasks',           label: 'Aufgaben',                type: 'limit' },
+  { key: 'tasks',           label: 'Aufgaben & Termine',                type: 'limit' },
   { key: 'categories',      label: 'Kategorien',              type: 'limit' },
   { key: 'aiCalls',         label: 'KI-Anfragen / Monat',     type: 'limit' },
   { key: 'budgetEntries',   label: 'Budget-Einträge',         type: 'limit' },
@@ -89,7 +89,7 @@ const FEATURE_ROWS = [
 // Team-exklusiv und gehoeren NICHT hierher).
 const UPGRADE_BENEFITS = [
   { icon: Sparkles,     title: '200 KI-Anfragen / Monat',           sub: 'statt nur 5 im Free-Plan' },
-  { icon: InfinityIcon, title: 'Unbegrenzte Aufgaben & Kategorien', sub: 'statt 30 Aufgaben & 2 Kategorien' },
+  { icon: InfinityIcon, title: 'Unbegrenzte Aufgaben & Kategorien', sub: 'statt 30 Aufgaben/Termine & 2 Kategorien' },
   { icon: Wallet,       title: 'Unbegrenztes Budget',               sub: 'statt 20 Budget-Einträgen' },
   { icon: Repeat,       title: 'Wiederkehrende Aufgaben',           sub: 'im Free-Plan gesperrt' },
   { icon: Paperclip,    title: 'Anhänge, Statistiken & Kalender-Sync', sub: 'im Free-Plan gesperrt' },
