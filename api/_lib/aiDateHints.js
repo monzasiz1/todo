@@ -155,7 +155,7 @@ function extractDateTimeHints(input, ctx) {
   each(`${LB}(\\d{4})-(\\d{2})-(\\d{2})${RB}`, (m) => addDate(m, validDate(+m[1], +m[2], +m[3])));
 
   // "3.-10. August", "vom 3. bis 10. aug 2027"
-  each(`${LB}(\\d{1,2})\\.?\\s*(?:-|bis)\\s*(\\d{1,2})\\.?\\s*${MONTH_RE}(?:\\s*(\\d{4}))?${RB}`, (m) => {
+  each(`${LB}(\\d{1,2})\\.?\\s*(?:-|bis(?:\\s+zum)?|bis\\s+einschließlich)\\s*(\\d{1,2})\\.?\\s*${MONTH_RE}(?:\\s*(\\d{4}))?${RB}`, (m) => {
     const mon = MONTH_LOOKUP[m[3]];
     const y = parseYear(m[4]) || curYear;
     const start = rollYear(y, mon, +m[1], !!m[4]);
@@ -166,7 +166,7 @@ function extractDateTimeHints(input, ctx) {
   });
 
   // "20.4.-24.4.", "28.12.-3.1.2027"
-  each(`(?<![\\d.])(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4}|\\d{2}(?!\\d))?\\s*(?:-|bis)\\s*(\\d{1,2})\\.(\\d{1,2})\\.?(\\d{4}|\\d{2}(?!\\d))?(?![\\d])`, (m) => {
+  each(`(?<![\\d.])(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4}|\\d{2}(?!\\d))?\\s*(?:-|bis(?:\\s+zum)?|bis\\s+einschließlich)\\s*(\\d{1,2})\\.(\\d{1,2})\\.?(\\d{4}|\\d{2}(?!\\d))?(?![\\d])`, (m) => {
     const y1 = parseYear(m[3]) || parseYear(m[6]) || curYear;
     const start = rollYear(y1, +m[2], +m[1], !!(m[3] || m[6]));
     if (!start) return false;
@@ -176,7 +176,7 @@ function extractDateTimeHints(input, ctx) {
   });
 
   // "20.-24.4."
-  each(`(?<![\\d.])(\\d{1,2})\\.\\s*(?:-|bis)\\s*(\\d{1,2})\\.(\\d{1,2})\\.?(\\d{4}|\\d{2}(?!\\d))?(?![\\d])`, (m) => {
+  each(`(?<![\\d.])(\\d{1,2})\\.\\s*(?:-|bis(?:\\s+zum)?|bis\\s+einschließlich)\\s*(\\d{1,2})\\.(\\d{1,2})\\.?(\\d{4}|\\d{2}(?!\\d))?(?![\\d])`, (m) => {
     const y = parseYear(m[4]) || curYear;
     const start = rollYear(y, +m[3], +m[1], !!m[4]);
     if (!start) return false;

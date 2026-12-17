@@ -1,11 +1,17 @@
 import { useState, useRef, useEffect } from 'react';
 import { useTaskStore } from '../store/taskStore';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, ArrowUp, Calendar, CalendarCheck, Clock, Tag, Flag, Loader2, UsersRound, ListTodo, Trash2, MoveRight, Pencil, Paperclip, Lock, MapPin, X } from 'lucide-react';
+import { Sparkles, ArrowUp, Calendar, CalendarCheck, Clock, Tag, Flag, Loader2, UsersRound, ListTodo, Trash2, MoveRight, Pencil, Paperclip, Lock, MapPin, X, Share2 } from 'lucide-react';
 import { api } from '../utils/api';
 import AvatarBadge from './AvatarBadge';
 import { usePlan } from '../hooks/usePlan';
 import UpgradeModal from './UpgradeModal';
+
+// "2027-01-04" -> "04.01.2027" für die Vorschau-Chips.
+function formatPreviewDate(value) {
+  const m = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}.${m[2]}.${m[1]}` : value;
+}
 
 export default function AIInput({ onTaskCreated }) {
   const [input, setInput] = useState('');
@@ -202,7 +208,8 @@ export default function AIInput({ onTaskCreated }) {
                 {preview.date && (
                   <span className="ai-tag date">
                     <Calendar size={12} />
-                    {preview.date}
+                    {formatPreviewDate(preview.date)}
+                    {preview.date_end && preview.date_end !== preview.date && ` – ${formatPreviewDate(preview.date_end)}`}
                   </span>
                 )}
                 {preview.time && (
@@ -221,6 +228,12 @@ export default function AIInput({ onTaskCreated }) {
                   <span className="ai-tag location">
                     <MapPin size={12} />
                     {preview.location}
+                  </span>
+                )}
+                {Array.isArray(preview.share_with) && preview.share_with.length > 0 && (
+                  <span className="ai-tag share">
+                    <Share2 size={12} />
+                    {preview.share_with.join(', ')}
                   </span>
                 )}
                 {preview.category && (
