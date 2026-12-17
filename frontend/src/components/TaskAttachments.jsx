@@ -8,6 +8,7 @@ import { de } from 'date-fns/locale';
 import { Lock } from 'lucide-react';
 import { usePlan } from '../hooks/usePlan';
 import UpgradeModal from './UpgradeModal';
+import ProBadge from './ProBadge';
 import AttachmentViewer from './AttachmentViewer';
 
 const FILE_ICONS = {
@@ -233,9 +234,9 @@ export default function TaskAttachments({ taskId, canEdit = true, compact = fals
             className="task-attachment-upload is-locked"
             onClick={() => setShowUpgrade(true)}
           >
-            <span className="task-attachment-lock"><Lock size={13} /></span>
+            <span className="task-attachment-lock"><Paperclip size={13} /></span>
             <span className="task-attachment-locked-text">Dateien anhängen</span>
-            <span className="task-attachment-pro-badge">PRO</span>
+            <ProBadge />
             <span className="task-attachment-unlock">Freischalten</span>
           </button>
         )

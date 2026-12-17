@@ -39255,19 +39255,6 @@ html:not([data-theme="dark"]) .calendar-wrapper.calendar-is-fullscreen > .spendi
 .task-attachment-locked-text {
   font-weight: 600;
 }
-.task-attachment-pro-badge {
-  display: inline-flex;
-  align-items: center;
-  height: 18px;
-  padding: 0 7px;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.6px;
-  color: #fff;
-  background: linear-gradient(135deg, #0A84FF 0%, #5E5CE6 100%);
-  box-shadow: 0 4px 10px -4px rgba(10, 132, 255, 0.7);
-}
 .task-attachment-unlock {
   margin-left: auto;
   font-size: 12px;
