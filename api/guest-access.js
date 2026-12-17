@@ -189,9 +189,12 @@ async function listInvitesForTask(pool, taskId, occurrenceDate) {
 }
 
 // ── Teilnehmer (registriert + Gaeste) ────────────────────────────────
+// Profilbild registrierter Nutzer (Alias u), ausser bei Sichtbarkeit "nobody".
+const AVATAR_SQL = `CASE WHEN u.profile_visibility = 'nobody' THEN NULL ELSE u.avatar_url END`;
+
 async function loadParticipants(pool, taskId, occurrenceDate, { forGuestId = null } = {}) {
   const { rows: taskRows } = await pool.query(
-    `SELECT t.user_id, u.name, u.avatar_color FROM tasks t LEFT JOIN users u ON u.id = t.user_id WHERE t.id = $1`,
+    `SELECT t.user_id, u.name, u.avatar_color, ${AVATAR_SQL} AS avatar_url FROM tasks t LEFT JOIN users u ON u.id = t.user_id WHERE t.id = $1`,
     [taskId]
   );
   const owner = taskRows[0];
@@ -199,13 +202,13 @@ async function loadParticipants(pool, taskId, occurrenceDate, { forGuestId = nul
 
   if (owner) {
     people.set(Number(owner.user_id), {
-      key: `u${owner.user_id}`, name: owner.name || 'Organisator', color: owner.avatar_color || '#007AFF',
+      key: `u${owner.user_id}`, name: owner.name || 'Organisator', color: owner.avatar_color || '#007AFF', avatar_url: owner.avatar_url || null,
       kind: 'organizer', is_guest: false,
     });
   }
 
   const { rows: members } = await pool.query(
-    `SELECT DISTINCT u.id, u.name, u.avatar_color
+    `SELECT DISTINCT u.id, u.name, u.avatar_color, ${AVATAR_SQL} AS avatar_url
        FROM group_tasks gt
        JOIN group_members gm ON gm.group_id = gt.group_id
        JOIN users u ON u.id = gm.user_id
@@ -215,7 +218,7 @@ async function loadParticipants(pool, taskId, occurrenceDate, { forGuestId = nul
     [taskId]
   ).catch(() => ({ rows: [] }));
   const { rows: shared } = await pool.query(
-    `SELECT u.id, u.name, u.avatar_color
+    `SELECT u.id, u.name, u.avatar_color, ${AVATAR_SQL} AS avatar_url
        FROM task_permissions tp JOIN users u ON u.id = tp.user_id
       WHERE tp.task_id = $1 AND tp.can_view = true
       LIMIT 300`,
@@ -224,7 +227,7 @@ async function loadParticipants(pool, taskId, occurrenceDate, { forGuestId = nul
   for (const m of [...members, ...shared]) {
     if (people.has(Number(m.id))) continue;
     people.set(Number(m.id), {
-      key: `u${m.id}`, name: m.name || 'Mitglied', color: m.avatar_color || '#007AFF',
+      key: `u${m.id}`, name: m.name || 'Mitglied', color: m.avatar_color || '#007AFF', avatar_url: m.avatar_url || null,
       kind: 'member', is_guest: false,
     });
   }
@@ -265,7 +268,7 @@ async function loadItems(pool, taskId, occurrenceDate, viewer) {
   const { rows } = await pool.query(
     `SELECT it.id, it.title, it.done, it.done_at, it.created_at,
             it.assigned_user_id, it.assigned_guest_id, it.created_by_user_id, it.created_by_guest_id,
-            au.name AS assigned_user_name, au.avatar_color AS assigned_user_color, au.avatar_url AS assigned_user_avatar_url,
+            au.name AS assigned_user_name, au.avatar_color AS assigned_user_color, ${AVATAR_SQL.replace(/\bu\./g, 'au.')} AS assigned_user_avatar_url,
             ag.name AS assigned_guest_name, ag.avatar_color AS assigned_guest_color
        FROM task_event_items it
        LEFT JOIN users au ON au.id = it.assigned_user_id
@@ -278,8 +281,7 @@ async function loadItems(pool, taskId, occurrenceDate, viewer) {
     const assignee = it.assigned_user_id
       ? {
         name: it.assigned_user_name || 'Mitglied', color: it.assigned_user_color || '#007AFF', is_guest: false,
-        // Profilbild nur fuer registrierte Betrachter; Gaeste bekommen keine Avatar-URLs.
-        ...(viewer.guestId ? {} : { avatar_url: it.assigned_user_avatar_url || null }),
+        avatar_url: it.assigned_user_avatar_url || null,
       }
       : it.assigned_guest_id
         ? { name: it.assigned_guest_name, color: it.assigned_guest_color, is_guest: true }
@@ -301,7 +303,8 @@ async function loadComments(pool, taskId, occurrenceDate, viewerGuestId) {
   const { rows } = await pool.query(
     `SELECT c.id, c.emoji, c.text, c.created_at, c.guest_id,
             COALESCE(u.name, g.name) AS author,
-            COALESCE(u.avatar_color, g.avatar_color) AS author_color
+            COALESCE(u.avatar_color, g.avatar_color) AS author_color,
+            ${AVATAR_SQL} AS author_avatar_url
        FROM task_comments c
        LEFT JOIN users u ON u.id = c.user_id
        LEFT JOIN task_guests g ON g.id = c.guest_id
@@ -319,6 +322,7 @@ async function loadComments(pool, taskId, occurrenceDate, viewerGuestId) {
     created_at: c.created_at,
     author: c.author || 'Nutzer',
     author_color: c.author_color || '#8E8E93',
+    author_avatar_url: c.author_avatar_url || null,
     is_guest: c.guest_id != null,
     is_mine: viewerGuestId != null && Number(c.guest_id) === Number(viewerGuestId),
   }));

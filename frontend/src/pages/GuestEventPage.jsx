@@ -598,7 +598,7 @@ function GuestParticipants({ participants }) {
           <span className="rsvp-stack gv-people-stack" aria-hidden>
             {sorted.slice(0, 4).map((p, i) => (
               <span key={p.key} className="rsvp-stack-item" style={{ zIndex: 5 - i }}>
-                <AvatarBadge name={p.name} color={p.color} size={24} />
+                <AvatarBadge name={p.name} color={p.color} avatarUrl={p.avatar_url} size={24} />
               </span>
             ))}
             {total > 4 && <span className="rsvp-stack-item rsvp-stack-more">+{total - 4}</span>}
@@ -609,7 +609,7 @@ function GuestParticipants({ participants }) {
       <ul className="ev-guests-list">
         {visible.map((p) => (
           <li key={p.key} className={`ev-guest-row${p.is_me ? ' is-me' : ''}`}>
-            <AvatarBadge name={p.name} color={p.color} size={30} />
+            <AvatarBadge name={p.name} color={p.color} avatarUrl={p.avatar_url} size={30} />
             <div className="ev-guest-text">
               <span className="ev-guest-name">{p.name}{p.is_me ? ' (du)' : ''}</span>
               <span className="ev-guest-sub">
@@ -709,7 +709,7 @@ function GuestVoteCard({ rsvp, participants, busy, onVote }) {
                   <span className="rsvp-stack">
                     {g.users.slice(0, 3).map((u, i) => (
                       <span key={u.key} className="rsvp-stack-item" style={{ zIndex: 4 - i }}>
-                        <AvatarBadge name={u.name} color={u.color} size={22} />
+                        <AvatarBadge name={u.name} color={u.color} avatarUrl={u.avatar_url} size={22} />
                       </span>
                     ))}
                     {g.users.length > 3 && <span className="rsvp-stack-item rsvp-stack-more">+{g.users.length - 3}</span>}
@@ -727,7 +727,7 @@ function GuestVoteCard({ rsvp, participants, busy, onVote }) {
           <div className="rsvp-list-inner">
             {openGroup.users.map((u) => (
               <div key={u.key} className="rsvp-list-row">
-                <AvatarBadge name={u.name} color={u.color} size={26} />
+                <AvatarBadge name={u.name} color={u.color} avatarUrl={u.avatar_url} size={26} />
                 <span className="rsvp-list-name">{u.name}{u.is_me ? ' (du)' : ''}{u.is_guest && <span className="ga-guest-badge">Gast</span>}</span>
               </div>
             ))}
@@ -760,7 +760,7 @@ function GuestComments({ comments, busy, onAdd, onDelete }) {
         ) : comments.map((c) => (
           <div key={c.id} className="task-detail-comment-item">
             <div className="task-detail-comment-top">
-              <AvatarBadge className="task-detail-comment-avatar" name={c.author || 'Nutzer'} color={c.author_color || '#8E8E93'} size={20} />
+              <AvatarBadge className="task-detail-comment-avatar" name={c.author || 'Nutzer'} color={c.author_color || '#8E8E93'} avatarUrl={c.author_avatar_url} size={20} />
               <span className="task-detail-comment-author">{c.author}{c.is_guest && <span className="ga-guest-badge">Gast</span>}</span>
               <span className="task-detail-comment-time">{format(new Date(c.created_at), 'd. MMM, HH:mm', { locale: de })}</span>
               {c.is_mine && (
