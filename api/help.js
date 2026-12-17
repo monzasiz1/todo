@@ -34,7 +34,7 @@ Was sie kann:
 • Teilen: "mit Lisa teilen" → wird mit dem Freund Lisa geteilt.
 • Einkaufslisten: "Einkaufen Milch Eier Brot" → Liste in der Beschreibung.
 • Bestehende Einträge ändern: "Verschiebe Zahnarzt auf Freitag", "Meeting auf 16 Uhr", "Lösche den Termin Reinigung", "Ändere Einkaufen zu dringend", "Training soll sich jede Woche wiederholen".
-• Fragen zum eigenen Kalender: "Wann habe ich diese Woche Zeit?", "Was steht morgen an?".
+• Fragen zu den eigenen Einträgen – auch vergangenen, geteilten und Gruppenterminen: "Wann war ich beim Zahnarzt?", "Wann ist das nächste Training?", "Wie oft war ich im Mai beim Friseur?", "Was hatte ich letzte Woche Dienstag?", "Wo ist das Meeting morgen?", "Wann habe ich diese Woche Zeit?". Die Antwort erscheint als Sprechblase unter dem Eingabefeld; es wird dabei nichts angelegt.
 • Datei anhängen: "Hänge eine Datei an Rechnung bezahlen" öffnet die Dateiauswahl.
 Kontingent: Free 5, Pro 200, Team 1000 KI-Anfragen pro Monat. Erstellen, Ändern, Löschen und Fragen zählen je 1.
 Datenschutz: Vor der ersten Nutzung fragt BeeQu nach Zustimmung, weil die Eingabe zur Auswertung an Mistral AI (EU) geht. Widerrufen: Profil → Privatsphäre → KI-Einwilligung widerrufen.

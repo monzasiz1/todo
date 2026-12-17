@@ -157,7 +157,7 @@ export default function AIInput({ onTaskCreated }) {
               ref={inputRef}
               type="text"
               className="ai-input-field"
-              placeholder="Sag der KI was du tun möchtest..."
+              placeholder="Eintragen oder fragen, z. B. Wann war der Zahnarzt?"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               disabled={loading}
