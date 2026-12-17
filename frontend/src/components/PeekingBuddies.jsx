@@ -137,7 +137,8 @@ function Head({ b, p }) {
   );
 }
 
-export default function PeekingBuddies({ positions, scale = 1, className = '', celebrate = false }) {
+// only: optional nur bestimmte Buddies zeigen, z. B. ['bee'] (Gastseite).
+export default function PeekingBuddies({ positions, scale = 1, className = '', celebrate = false, only = null }) {
   const [shy, setShy] = useState(false);
   // eindeutige Präfixe für SVG-Verläufe (mehrere Instanzen pro Seite)
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -163,7 +164,7 @@ export default function PeekingBuddies({ positions, scale = 1, className = '', c
 
   return (
     <div className={cls} style={scale !== 1 ? { '--peek-scale': scale } : undefined} aria-hidden="true">
-      {BUDDIES.map((b, i) => (
+      {BUDDIES.filter((b) => !only || only.includes(b.id)).map((b, i) => (
         <div
           key={b.id}
           className={`peek-buddy peek-buddy-${b.id}`}

@@ -480,3 +480,6 @@ html[data-theme="dark"] .ev-guests-invite { color: #B3A8FF; }
 }
 html[data-theme="dark"] .gv-people-more { color: #B3A8FF; }
 .gv-people-more:hover { background: color-mix(in srgb, #8E7CFF 12%, transparent); }
+
+/* Beitritt: BeeQu-Biene guckt wie beim Login ueber die Kartenkante */
+.gv-card.gv-join-card { position: relative; margin-top: 52px; }
