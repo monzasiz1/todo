@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Check, ArrowLeft, Sparkles, Settings, Leaf, TreeDeciduous, Wind, Infinity as InfinityIcon, Wallet, Repeat, Paperclip } from 'lucide-react';
+import { Check, ArrowLeft, Sparkles, Settings, Leaf, TreeDeciduous, Wind, Infinity as InfinityIcon, Wallet, Repeat, Paperclip, UserPlus } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PLANS } from '../lib/plans';
 import { usePlan } from '../hooks/usePlan';
@@ -81,7 +81,7 @@ const FEATURE_ROWS = [
   { key: 'attachments',     label: 'Anhänge',                 type: 'feature' },
   { key: 'calendarSync',    label: 'Kalender-Sync',           type: 'feature' },
   { key: 'statistics',      label: 'Statistiken',             type: 'feature' },
-  { key: 'guestAccess',     label: 'Gastzugänge für Termine', type: 'feature' },
+  { key: 'guestAccess',     label: 'Gastlinks für Termine – ohne Account', type: 'feature' },
   { key: 'prioritySupport', label: 'Prioritäts-Support',      type: 'feature' },
 ];
 
@@ -93,6 +93,7 @@ const UPGRADE_BENEFITS = [
   { icon: Wallet,       title: 'Unbegrenztes Budget',               sub: 'statt 20 Budget-Einträgen' },
   { icon: Repeat,       title: 'Wiederkehrende Aufgaben',           sub: 'im Free-Plan gesperrt' },
   { icon: Paperclip,    title: 'Anhänge, Statistiken & Kalender-Sync', sub: 'im Free-Plan gesperrt' },
+  { icon: UserPlus,     title: 'Gäste per Link einladen',           sub: 'Termine mit Menschen ohne Account teilen' },
 ];
 
 function formatLimit(value) {
