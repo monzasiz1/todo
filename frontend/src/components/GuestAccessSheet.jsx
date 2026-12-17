@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { usePullToClose } from '../hooks/usePullToClose';
 import {
@@ -9,6 +8,7 @@ import {
 } from 'lucide-react';
 import { api, getPublicAppOrigin } from '../utils/api';
 import { useTaskStore } from '../store/taskStore';
+import UpgradeModal from './UpgradeModal';
 import AvatarBadge from './AvatarBadge';
 import {
   GUEST_PERMISSIONS, GUEST_PRESETS, GUEST_DURATIONS, DEFAULT_GUEST_PRESET,
@@ -249,9 +249,9 @@ export default function GuestAccessSheet({ task, open, onClose }) {
   const isSheet = typeof window !== 'undefined' && window.innerWidth < 720;
   // Handy: ueberall nach unten ziehen schliesst – wie Termin-Details.
   const { pullOffset, isPulling, pullHandlers } = usePullToClose({ enabled: open && isSheet, onClose });
-  const navigate = useNavigate();
-  // Upgrade-Fenster lag hinter dem Sheet (nur abgedunkelt) – direkt zu den Plaenen.
-  const goToPricing = () => { onClose?.(); navigate('/app/pricing'); };
+  // Upgrade-Fenster (wie bei Statistiken) – liegt per z-index ueber dem Sheet.
+  const [showUpgrade, setShowUpgrade] = useState(false);
+  const goToPricing = () => setShowUpgrade(true);
   if (!task || typeof document === 'undefined') return null;
 
   return createPortal(
@@ -454,6 +454,7 @@ export default function GuestAccessSheet({ task, open, onClose }) {
           </motion.div>
         )}
       </AnimatePresence>
+      {showUpgrade && <UpgradeModal feature="guestAccess" onClose={() => setShowUpgrade(false)} />}
     </>,
     document.body
   );

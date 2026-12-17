@@ -39217,3 +39217,62 @@ html:not([data-theme="dark"]) .calendar-wrapper.calendar-is-fullscreen > .spendi
 }
 .help-contact-btn:hover { filter: brightness(1.06); }
 .help-contact-btn:active { transform: scale(0.96); }
+
+/* Upgrade-Fenster immer ganz vorne – auch ueber Sheets wie "Gast einladen" (z-index 10500). */
+.upgrade-modal-overlay {
+  z-index: 10700 !important;
+}
+
+/* Anhaenge gesperrt (Free): klar als Pro-Funktion erkennbar */
+.task-attachment-upload.is-locked {
+  gap: 8px;
+  justify-content: flex-start;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border-style: solid;
+  border-color: rgba(10, 132, 255, 0.35);
+  background:
+    radial-gradient(120% 180% at 0% 0%, rgba(10, 132, 255, 0.12), transparent 60%),
+    radial-gradient(120% 180% at 100% 100%, rgba(94, 92, 230, 0.10), transparent 60%);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.task-attachment-upload.is-locked:hover {
+  border-color: rgba(10, 132, 255, 0.6);
+  color: var(--text);
+}
+.task-attachment-lock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: rgba(10, 132, 255, 0.14);
+  color: #0A84FF;
+  flex-shrink: 0;
+}
+.task-attachment-locked-text {
+  font-weight: 600;
+}
+.task-attachment-pro-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  color: #fff;
+  background: linear-gradient(135deg, #0A84FF 0%, #5E5CE6 100%);
+  box-shadow: 0 4px 10px -4px rgba(10, 132, 255, 0.7);
+}
+.task-attachment-unlock {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0A84FF;
+}
+html[data-theme="dark"] .task-attachment-unlock,
+html[data-theme="dark"] .task-attachment-lock { color: #4da3ff; }

@@ -79,7 +79,6 @@ const FEATURE_ROWS = [
   { key: 'groupAdmin',      label: 'Rollen, Rechte & Admin',  type: 'feature' },
   { key: 'recurringTasks',  label: 'Wiederkehrende Aufgaben', type: 'feature' },
   { key: 'attachments',     label: 'Anhänge',                 type: 'feature' },
-  { key: 'calendarSync',    label: 'Kalender-Sync',           type: 'feature' },
   { key: 'statistics',      label: 'Statistiken',             type: 'feature' },
   { key: 'guestAccess',     label: 'Gastlinks für Termine – ohne Account', type: 'feature' },
   { key: 'prioritySupport', label: 'Prioritäts-Support',      type: 'feature' },
@@ -92,7 +91,7 @@ const UPGRADE_BENEFITS = [
   { icon: InfinityIcon, title: 'Unbegrenzte Aufgaben & Kategorien', sub: 'statt 30 Aufgaben/Termine & 2 Kategorien' },
   { icon: Wallet,       title: 'Unbegrenztes Budget',               sub: 'statt 20 Budget-Einträgen' },
   { icon: Repeat,       title: 'Wiederkehrende Aufgaben',           sub: 'im Free-Plan gesperrt' },
-  { icon: Paperclip,    title: 'Anhänge, Statistiken & Kalender-Sync', sub: 'im Free-Plan gesperrt' },
+  { icon: Paperclip,    title: 'Anhänge & Statistiken', sub: 'im Free-Plan gesperrt' },
   { icon: UserPlus,     title: 'Gäste per Link einladen',           sub: 'Termine mit Menschen ohne Account teilen' },
 ];
 

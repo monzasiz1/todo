@@ -31,7 +31,6 @@ export const PLANS = {
       teamChat: false,
       groupAdmin: false,
       recurringTasks: false,
-      calendarSync: false,
       attachments: false,
       statistics: false,
       prioritySupport: false,
@@ -63,7 +62,6 @@ export const PLANS = {
       teamChat: false,     // Team-Chat ist Team-exklusiv
       groupAdmin: false,   // Rollen/Rechte ist Team-exklusiv
       recurringTasks: true,
-      calendarSync: true,
       attachments: true,
       statistics: true,
       prioritySupport: false,
@@ -95,7 +93,6 @@ export const PLANS = {
       teamChat: true,        // Team-exklusiv
       groupAdmin: true,      // Rollen, Rechte, Admin-Tools
       recurringTasks: true,
-      calendarSync: true,
       attachments: true,
       statistics: true,
       prioritySupport: true,
