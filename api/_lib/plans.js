@@ -12,7 +12,7 @@ const PLANS = {
     features: {
       ai: true, groups: true, teamChat: false, groupAdmin: false,
       recurringTasks: false, calendarSync: false, attachments: false,
-      statistics: false, prioritySupport: false,
+      statistics: false, prioritySupport: false, guestAccess: false,
     },
   },
   pro: {
@@ -21,7 +21,7 @@ const PLANS = {
     features: {
       ai: true, groups: true, teamChat: false, groupAdmin: false,
       recurringTasks: true, calendarSync: true, attachments: true,
-      statistics: true, prioritySupport: false,
+      statistics: true, prioritySupport: false, guestAccess: true,
     },
   },
   team: {
@@ -30,7 +30,7 @@ const PLANS = {
     features: {
       ai: true, groups: true, teamChat: true, groupAdmin: true,
       recurringTasks: true, calendarSync: true, attachments: true,
-      statistics: true, prioritySupport: true,
+      statistics: true, prioritySupport: true, guestAccess: true,
     },
   },
 };

@@ -1,6 +1,7 @@
 const { getPool } = require('../_lib/db');
 const { sendPushToUser, wasSentToday, wasTaskReminderSent, wasTaskTypeSent } = require('../_lib/pushService');
 const { ensurePlanColumns } = require('../_lib/plans');
+const { purgeExpiredGuests } = require('../_lib/guestAccess');
 
 const PLAN_LABELS = { pro: 'Pro', team: 'Team' };
 
@@ -347,6 +348,17 @@ module.exports = async function handler(req, res) {
           );
           results.team++;
         }
+      }
+    }
+
+    // ─── 6. Abgelaufene Gastzugaenge loeschen (alle 10 Minuten) ────────────
+    // Entfernt Einladungen, Gastprofile, Gast-Sitzungen sowie (per CASCADE)
+    // Kommentare/Zusagen von Gaesten. Termine und Mitglieder bleiben erhalten.
+    if (new Date().getUTCMinutes() % 10 === 0) {
+      try {
+        results.guestAccessPurged = await purgeExpiredGuests(pool);
+      } catch (guestErr) {
+        console.warn('[cron] guest access purge failed:', guestErr.message);
       }
     }
 

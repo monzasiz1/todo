@@ -14,13 +14,15 @@ import {
   X, ArrowLeft, Calendar, CalendarCheck, Clock, Tag, Flag, CheckCircle2, Circle,
   Trash2, AlertTriangle, Repeat, Bell, FileText, ListChecks,
   Users, UserCheck, Eye, Edit3, Share2, MoreVertical, MessageCircle, Send, Video, ThumbsUp, ThumbsDown,
-  Lock, ChevronDown, Settings2, MapPin, ExternalLink, StickyNote, Link2, Link2Off, Search
+  Lock, ChevronDown, Settings2, MapPin, ExternalLink, StickyNote, Link2, Link2Off, Search, UserPlus
 } from 'lucide-react';
 import { format, parseISO, isToday, isTomorrow, isPast } from 'date-fns';
 import { de } from 'date-fns/locale';
 // TaskEditModal nur on-demand: oeffnet sich erst per Edit-Klick.
 const TaskEditModal = lazy(() => import('./TaskEditModal'));
 const ShareTaskSheet = lazy(() => import('./ShareTaskSheet'));
+const GuestAccessSheet = lazy(() => import('./GuestAccessSheet'));
+import EventGuestsSection from './EventGuestsSection';
 import TaskAttachments from './TaskAttachments';
 import AvatarBadge from './AvatarBadge';
 import DeleteTaskChoiceModal from './DeleteTaskChoiceModal';
@@ -148,6 +150,8 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
   const [showMenu, setShowMenu] = useState(false);
   const [showShareMenu, setShowShareMenu] = useState(false);
   const [shareSheetOpen, setShareSheetOpen] = useState(false);
+  const [guestSheetOpen, setGuestSheetOpen] = useState(false);
+  const [guestRefreshKey, setGuestRefreshKey] = useState(0);
   const [showMapChoice, setShowMapChoice] = useState(false);
   const [mapChoicePos, setMapChoicePos] = useState(null);
   const mapBtnRef = useRef(null);
@@ -941,7 +945,7 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
                 {openGroup.users.map((u, i) => (
                   <div key={`${openGroup.key}_row_${i}`} className="rsvp-list-row">
                     <AvatarBadge name={u.name} color={u.avatar_color || openGroup.fallback} avatarUrl={u.avatar_url} size={26} />
-                    <span className="rsvp-list-name">{u.name}</span>
+                    <span className="rsvp-list-name">{u.name}{u.is_guest && <span className="ga-guest-badge">Gast</span>}</span>
                   </div>
                 ))}
               </div>
@@ -1008,6 +1012,15 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
                       Teilen…
                     </button>
                   </div>
+                  {isEvent && isOwnerResolved && (
+                    <button
+                      className="task-detail-more-item"
+                      onClick={() => { setShowMenu(false); setGuestSheetOpen(true); }}
+                    >
+                      <UserPlus size={14} style={{ marginRight: 6 }} />
+                      Gast einladen…
+                    </button>
+                  )}
                   {(isOwnerResolved || isGroupAdminTask) ? (
                     <button className="task-detail-more-item danger" onClick={() => { setShowMenu(false); handleDelete(); }}>
                       {task?.type === 'event' ? 'Termin löschen…' : 'Aufgabe löschen…'}
@@ -1718,6 +1731,15 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
 
         {!isMobile && task.group_id && task.enable_group_rsvp === true && isGroupMember && renderVoteSection()}
 
+        {isEvent && (
+          <EventGuestsSection
+            taskId={task.id}
+            isOwner={isOwnerResolved}
+            refreshKey={guestRefreshKey}
+            onInviteGuest={() => setGuestSheetOpen(true)}
+          />
+        )}
+
         <div className="task-detail-section task-detail-comments-section">
           <div className="task-detail-description-header">
             <MessageCircle size={16} /><span>Kommentare</span>
@@ -1735,7 +1757,7 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
                     avatarUrl={c.author_avatar_url}
                     size={20}
                   />
-                  <span className="task-detail-comment-author">{c.author}</span>
+                  <span className="task-detail-comment-author">{c.author}{c.is_guest && <span className="ga-guest-badge">Gast</span>}</span>
                   <span className="task-detail-comment-time">{format(parseISO(c.created_at), 'd. MMM, HH:mm', { locale: de })}</span>
                   {currentUser?.id === c.user_id && (
                     <button type="button" className="task-detail-comment-delete" onClick={async () => {
@@ -1804,15 +1826,28 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
     />
   );
 
-  const sharePortal = shareSheetOpen && createPortal(
-    <Suspense fallback={null}>
-      <ShareTaskSheet
-        task={task}
-        open={shareSheetOpen}
-        onClose={() => setShareSheetOpen(false)}
-      />
-    </Suspense>,
-    document.body
+  const sharePortal = (
+    <>
+      {shareSheetOpen && createPortal(
+        <Suspense fallback={null}>
+          <ShareTaskSheet
+            task={task}
+            open={shareSheetOpen}
+            onClose={() => setShareSheetOpen(false)}
+          />
+        </Suspense>,
+        document.body
+      )}
+      {guestSheetOpen && (
+        <Suspense fallback={null}>
+          <GuestAccessSheet
+            task={task}
+            open={guestSheetOpen}
+            onClose={() => { setGuestSheetOpen(false); setGuestRefreshKey((k) => k + 1); }}
+          />
+        </Suspense>
+      )}
+    </>
   );
 
   // Verknuepfte Notiz direkt im Vollbild-Editor oeffnen (statt zur NotesPage zu navigieren).

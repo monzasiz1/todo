@@ -127,6 +127,16 @@ export default function PrivacyPage() {
           Sicherungskopien unterliegen den Aufbewahrungsregeln der jeweiligen Anbieter.
         </p>
         <p>
+          <strong>Gastzugänge:</strong> Wer über einen Einladungslink ohne Konto an einem Termin
+          teilnimmt, gibt nur einen Namen an. Gespeichert werden dieser Name, die vom
+          Organisator vergebenen Rechte, ein zufälliges Sitzungstoken (nur als Hash) sowie
+          Kommentare, Zusagen und übernommene Aufgaben des Gasts. Diese Daten sind nur für die
+          Teilnehmenden dieses einen Termins sichtbar. Sie werden automatisch gelöscht, sobald der
+          Gastzugang abläuft (höchstens 90 Tage), vom Organisator widerrufen oder vom Gast selbst
+          beendet wird; übernommene Aufgaben werden dabei wieder freigegeben. Für das Rate
+          Limiting werden IP-Adressen nur gehasht und höchstens einen Tag gespeichert.
+        </p>
+        <p>
           Je nach Anbieter und gewählter Rechenzentrumsregion kann eine Verarbeitung außerhalb
           des Europäischen Wirtschaftsraums nicht ausgeschlossen werden. Soweit eine
           Drittlandübermittlung stattfindet, muss sie die Voraussetzungen der Art. 44 ff. DSGVO

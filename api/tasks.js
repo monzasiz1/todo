@@ -714,6 +714,9 @@ async function enrichTaskVoteStats(pool, tasks, userId = null) {
             COUNT(*) FILTER (WHERE status = 'no')::int AS no_count
      FROM task_votes
      WHERE task_id = ANY($1::int[])
+       -- Gast-Zusagen (user_id NULL) nicht mitzaehlen: "Unbeantwortet" wird
+       -- gegen die Mitgliederzahl gerechnet und wuerde sonst verfaelscht.
+       AND user_id IS NOT NULL
      GROUP BY task_id, occurrence_date`,
     [baseTaskIds]
   );
