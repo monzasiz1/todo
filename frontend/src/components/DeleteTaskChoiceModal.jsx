@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom';
+import { getPortalRoot } from '../utils/portalRoot';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Trash2, EyeOff, AlertTriangle, Repeat } from 'lucide-react';
 
@@ -201,6 +202,6 @@ export default function DeleteTaskChoiceModal({
         </motion.div>
       )}
     </AnimatePresence>,
-    document.body
+    getPortalRoot()
   );
 }

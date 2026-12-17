@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { getPortalRoot } from '../utils/portalRoot';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Download, ChevronLeft, ChevronRight, Loader2, ImageOff } from 'lucide-react';
 import '../styles/attachment-viewer.css';
@@ -154,6 +155,6 @@ export default function AttachmentViewer({ images, startIndex = 0, onClose, form
         )}
       </div>
     </motion.div>,
-    document.body,
+    getPortalRoot(),
   );
 }

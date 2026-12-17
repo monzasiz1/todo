@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
+import { getPortalRoot } from '../utils/portalRoot';
 import { format, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { getPublicAppOrigin } from '../utils/api';
@@ -388,6 +389,6 @@ export default function ShareTaskSheet({ task, open, onClose }) {
         </motion.div>
       )}
     </AnimatePresence>,
-    document.body
+    getPortalRoot()
   );
 }

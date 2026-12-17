@@ -8,6 +8,7 @@ import LocationAutocomplete from './LocationAutocomplete';
 import { useFriendsStore } from '../store/friendsStore';
 import { usePlan } from '../hooks/usePlan';
 import UpgradeModal from './UpgradeModal';
+import ProBadge from './ProBadge';
 
 const PRIORITIES = [
   { value: 'low', label: 'Niedrig', color: 'var(--success)' },
@@ -573,7 +574,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
                 <label>
                   <Repeat size={14} /> Wiederholung
                   {!canRecurring && (
-                    <span className="pro-lock-badge"><Lock size={10} /> PRO</span>
+                    <ProBadge />
                   )}
                 </label>
                 {canRecurring ? (

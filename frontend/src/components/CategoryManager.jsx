@@ -5,6 +5,7 @@ import { X, Plus, Pencil, Trash2, Check, Tag, Lock } from 'lucide-react';
 import { useTaskStore } from '../store/taskStore';
 import { usePlan } from '../hooks/usePlan';
 import UpgradeModal from './UpgradeModal';
+import ProBadge from './ProBadge';
 
 // Standard-Kategorien aus der Registrierung (api/auth.js) — zaehlen nicht gegen
 // das Plan-Limit. Synchron halten mit api/categories.js + api/auth.js.
@@ -187,7 +188,7 @@ export default function CategoryManager({ onClose }) {
                 onClick={() => atCategoryLimit ? setShowUpgrade(true) : setMode('create')}
               >
                 {atCategoryLimit ? <Lock size={18} /> : <Plus size={18} />}
-                {atCategoryLimit ? `Limit erreicht (${maxCategories}) · Pro` : 'Neue Kategorie'}
+                {atCategoryLimit ? <>Limit erreicht ({maxCategories}) <ProBadge /></> : 'Neue Kategorie'}
               </button>
 
               <div className="catm-list">

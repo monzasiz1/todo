@@ -15,6 +15,7 @@ import AvatarBadge from './AvatarBadge';
 import TaskAttachments from './TaskAttachments';
 import LocationAutocomplete from './LocationAutocomplete';
 import UpgradeModal from './UpgradeModal';
+import ProBadge from './ProBadge';
 import { usePlan } from '../hooks/usePlan';
 
 const PRIORITIES = [
@@ -820,7 +821,7 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
           <div className="task-edit-field">
             <label>
               <Repeat size={14} /> Wiederholung
-              {!canRecurring && <span className="pro-lock-badge"><Lock size={10} /> PRO</span>}
+              {!canRecurring && <ProBadge />}
             </label>
             {canRecurring ? (
               <select
