@@ -12,7 +12,7 @@
 //
 //   task_guest_invites   – Einladungslink (nur SHA-256 des Tokens gespeichert)
 //   task_guests          – Gastprofil (Name, Rechte, Ablauf)
-//   task_guest_sessions  – Sitzungstoken eines Gasts (Hash), mehrere Geraete
+//   task_guest_sessions  – Sitzungstoken eines Gasts (Hash)
 //   task_event_items     – "Aufgaben zum Termin" (Mitbringliste/To-dos), von
 //                          Mitgliedern und Gaesten uebernehmbar
 //   task_comments.guest_id / task_votes.guest_id
@@ -185,9 +185,7 @@ async function ensureGuestSchema(pool) {
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_task_guests_task ON task_guests(task_id)`);
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_task_guests_invite ON task_guests(invite_id)`);
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_task_guests_expires ON task_guests(expires_at)`);
-    // Ein Name pro Einladung (case-insensitiv) – darueber wird ein Gast
-    // auf einem neuen Geraet wiedererkannt.
-    await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS uq_task_guests_invite_name ON task_guests(invite_id, LOWER(name))`);
+    // Eindeutigkeit des Namens: siehe guest_access.unique_name.v1 unten.
 
     await pool.query(`DO $$
       BEGIN
@@ -246,6 +244,25 @@ async function ensureGuestSchema(pool) {
         END $$`);
     });
   }
+
+  // Ein Gastname darf pro Termin nur einmal vorkommen (ueber alle Links,
+  // case-insensitiv). Ein Name wird NICHT wiedererkannt/uebernommen: wer den
+  // Link mit einem vergebenen Namen oeffnet, muss einen anderen waehlen.
+  // Ersetzt den frueheren Index pro Einladung.
+  await ensureSchemaOnce(pool, 'guest_access.unique_name.v1', async () => {
+    await pool.query(`DROP INDEX IF EXISTS uq_task_guests_invite_name`);
+    // Evtl. vorhandene Doppelungen (nur aus Vorabversionen moeglich): die
+    // aelteste Zeile behalten, sonst schlaegt der Unique-Index fehl.
+    await pool.query(`DELETE FROM task_guests g USING task_guests o
+                       WHERE g.task_id = o.task_id AND LOWER(g.name) = LOWER(o.name) AND g.id > o.id`);
+    await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS uq_task_guests_task_name ON task_guests(task_id, LOWER(name))`);
+  });
+
+  // "Aufgaben zum Termin" sind wie die Abstimmung optional (Standard: aus).
+  // Konstanter Default => reine Katalogaenderung, kein Table-Rewrite.
+  await ensureSchemaOnce(pool, 'guest_access.event_items_flag.v1', () =>
+    pool.query(`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS enable_event_items BOOLEAN NOT NULL DEFAULT FALSE`)
+  );
   schemaReady = true;
 }
 
@@ -340,7 +357,8 @@ function normalizeDate(value) {
 async function findAccessibleTask(pool, taskId, userId) {
   if (!/^\d+$/.test(String(taskId))) return null;
   const { rows } = await pool.query(
-    `SELECT t.id, t.user_id, t.date, t.type, t.title, t.recurrence_rule, t.recurrence_parent_id
+    `SELECT t.id, t.user_id, t.date, t.type, t.title, t.recurrence_rule, t.recurrence_parent_id,
+            t.enable_event_items, COALESCE(tp.can_edit, false) AS perm_can_edit
        FROM tasks t
        LEFT JOIN task_permissions tp ON tp.task_id = t.id AND tp.user_id = $2
       WHERE t.id = $1
@@ -397,7 +415,8 @@ async function loadGuestBySession(pool, token) {
   await ensureGuestSchema(pool);
   const { rows } = await pool.query(
     `SELECT g.id, g.task_id, g.invite_id, g.name, g.avatar_color, g.permissions, g.expires_at,
-            i.occurrence_date, i.expires_at AS invite_expires_at, t.user_id AS owner_id
+            i.occurrence_date, i.expires_at AS invite_expires_at, t.user_id AS owner_id,
+            t.enable_event_items
        FROM task_guest_sessions s
        JOIN task_guests g ON g.id = s.guest_id
        JOIN task_guest_invites i ON i.id = g.invite_id

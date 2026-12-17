@@ -17,6 +17,7 @@ const ga = require('../../api/_lib/guestAccess');
 
 const SCHEMA_KEYS = [
   'guest_access.core.v1', 'guest_access.task_comments_guest.v1', 'guest_access.task_votes_guest.v1',
+  'guest_access.unique_name.v1', 'guest_access.event_items_flag.v1',
   'plans.users_plan_cols.v1',
 ];
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -224,7 +225,7 @@ test('Gastansicht enthaelt nur freigegebene Bereiche', async () => {
 test('Gast darf erlaubte Aufgabe uebernehmen', async () => {
   const token = ga.generateToken();
   currentPool = fakePool([
-    guestSession(token, ga.DEFAULT_PERMISSIONS),
+    guestSession(token, ga.DEFAULT_PERMISSIONS, { enable_event_items: true }),
     [/SELECT id, assigned_user_id, assigned_guest_id, done FROM task_event_items/, () => [{ id: 5, assigned_user_id: null, assigned_guest_id: null, done: false }]],
     [/UPDATE task_event_items SET assigned_guest_id = \$2/, () => ({ rows: [], rowCount: 1 })],
   ]);
@@ -238,7 +239,7 @@ test('Gast darf erlaubte Aufgabe uebernehmen', async () => {
 test('Bereits vergebene Aufgabe kann nicht uebernommen werden (409)', async () => {
   const token = ga.generateToken();
   currentPool = fakePool([
-    guestSession(token, ga.DEFAULT_PERMISSIONS),
+    guestSession(token, ga.DEFAULT_PERMISSIONS, { enable_event_items: true }),
     [/SELECT id, assigned_user_id, assigned_guest_id, done FROM task_event_items/, () => [{ id: 5, assigned_user_id: 9, assigned_guest_id: null }]],
     [/UPDATE task_event_items SET assigned_guest_id = \$2/, () => ({ rows: [], rowCount: 0 })],
   ]);
@@ -249,7 +250,7 @@ test('Bereits vergebene Aufgabe kann nicht uebernommen werden (409)', async () =
 test('Gast kann nur EIGENE Aufgaben abhaken', async () => {
   const token = ga.generateToken();
   currentPool = fakePool([
-    guestSession(token, ga.DEFAULT_PERMISSIONS),
+    guestSession(token, ga.DEFAULT_PERMISSIONS, { enable_event_items: true }),
     [/SELECT id, assigned_user_id, assigned_guest_id, done FROM task_event_items/, () => [{ id: 5, assigned_guest_id: 99 }]],
     [/SELECT assigned_guest_id FROM task_event_items/, () => [{ assigned_guest_id: 99 }]],
   ]);
@@ -314,6 +315,126 @@ test('Termin bearbeiten mit Recht: nur Termin des Gasts wird geaendert', async (
   assert.ok(upd);
   assert.doesNotMatch(upd.text, /user_id/);
   assert.equal(upd.params[upd.params.length - 1], 42);
+});
+
+// ── Eindeutige Gastnamen: ein Name wird nie "uebernommen" ──
+function inviteRoute() {
+  return [/FROM task_guest_invites i/, () => [{
+    id: 3, task_id: 42, occurrence_date: null, permissions: ga.DEFAULT_PERMISSIONS,
+    max_guests: 10, guest_count: 1, expires_at: new Date(Date.now() + 1e7),
+  }]];
+}
+
+test('Beitritt mit bereits vergebenem Gastnamen -> 409, kein Zugriff auf den bestehenden Gast', async () => {
+  const token = ga.generateToken();
+  currentPool = fakePool([
+    inviteRoute(),
+    [/SELECT 1 FROM task_guests WHERE task_id = \$1 AND LOWER\(name\) = LOWER\(\$2\)/, () => [{ '?column?': 1 }]],
+  ]);
+  const res = await invoke(handler, { method: 'POST', path: 'join', body: { token, name: 'sarah' } });
+  assert.equal(res.statusCode, 409);
+  assert.equal(res.body.code, 'name_taken');
+  assert.equal(res.body.guest_token, undefined);
+  assert.equal(currentPool.ran(/INSERT INTO task_guests/), false);
+  assert.equal(currentPool.ran(/INSERT INTO task_guest_sessions/), false, 'keine Sitzung fuer fremden Gast');
+});
+
+test('Gastname darf nicht dem Namen eines registrierten Teilnehmers entsprechen', async () => {
+  const token = ga.generateToken();
+  currentPool = fakePool([
+    inviteRoute(),
+    [/SELECT t\.user_id, u\.name, u\.avatar_color FROM tasks t/, () => [{ user_id: 1, name: 'Max Mustermann', avatar_color: '#007AFF' }]],
+  ]);
+  const res = await invoke(handler, { method: 'POST', path: 'join', body: { token, name: '  max   MUSTERMANN ' } });
+  assert.equal(res.statusCode, 409);
+  assert.equal(res.body.code, 'name_taken');
+  assert.equal(currentPool.ran(/INSERT INTO task_guests/), false);
+});
+
+test('Paralleler Beitritt mit gleichem Namen: Unique-Index greift -> 409 name_taken', async () => {
+  const token = ga.generateToken();
+  currentPool = fakePool([
+    inviteRoute(),
+    [/SELECT COUNT\(\*\)::int AS n FROM task_guests/, () => [{ n: 1 }]],
+    [/INSERT INTO task_guests/, () => { const e = new Error('duplicate'); e.code = '23505'; throw e; }],
+  ]);
+  const res = await invoke(handler, { method: 'POST', path: 'join', body: { token, name: 'Lena' } });
+  assert.equal(res.statusCode, 409);
+  assert.equal(res.body.code, 'name_taken');
+  assert.equal(currentPool.ran(/INSERT INTO task_guest_sessions/), false);
+});
+
+test('Beitritt mit freiem Namen legt neuen Gast an; abgelaufene Gaeste geben Namen frei', async () => {
+  const token = ga.generateToken();
+  currentPool = fakePool([
+    inviteRoute(),
+    [/SELECT COUNT\(\*\)::int AS n FROM task_guests/, () => [{ n: 1 }]],
+    [/INSERT INTO task_guests/, (p) => [{ id: 8, name: p[2], avatar_color: p[3], permissions: JSON.parse(p[4]), expires_at: p[5] }]],
+  ]);
+  const res = await invoke(handler, { method: 'POST', path: 'join', body: { token, name: 'Lena' } });
+  assert.equal(res.statusCode, 201);
+  assert.equal(res.body.guest.name, 'Lena');
+  assert.ok(currentPool.ran(/DELETE FROM task_guests g USING task_guest_invites i[\s\S]*expires_at <= NOW\(\)/));
+  assert.equal(currentPool.ran(/SELECT id, name, avatar_color, permissions, expires_at FROM task_guests/), false,
+    'kein Wiedererkennen ueber den Namen');
+});
+
+test('Voller Link verraet nicht, ob ein Name vergeben ist (invite_full vor Namenspruefung)', async () => {
+  const token = ga.generateToken();
+  currentPool = fakePool([
+    [/FROM task_guest_invites i/, () => [{ id: 3, task_id: 42, permissions: {}, max_guests: 1, guest_count: 1, expires_at: new Date(Date.now() + 1e7) }]],
+    [/SELECT 1 FROM task_guests WHERE task_id = \$1 AND LOWER\(name\)/, () => [{ '?column?': 1 }]],
+  ]);
+  const res = await invoke(handler, { method: 'POST', path: 'join', body: { token, name: 'Sarah' } });
+  assert.equal(res.statusCode, 409);
+  assert.equal(res.body.code, 'invite_full');
+  assert.equal(currentPool.ran(/SELECT 1 FROM task_guests WHERE task_id/), false);
+});
+
+// ── Aufgaben zum Termin: optional wie die Abstimmung ──
+test('Gastansicht ohne aktivierte Aufgaben enthaelt keine Aufgaben', async () => {
+  const token = ga.generateToken();
+  currentPool = fakePool([
+    guestSession(token, { ...NO_PERMS, view_items: true }),
+    [/FROM tasks t LEFT JOIN users u ON u.id = t.user_id\s+WHERE t.id = \$1/, () => [{ id: 42, title: 'Grillen', enable_event_items: false }]],
+  ]);
+  const res = await invoke(handler, { path: 'me', headers: { authorization: `Guest ${token}` } });
+  assert.equal(res.statusCode, 200);
+  assert.equal('items' in res.body, false);
+  assert.equal(currentPool.ran(/FROM task_event_items it/), false);
+});
+
+test('Gast kann Aufgaben nicht aendern, wenn sie fuer den Termin deaktiviert sind', async () => {
+  const token = ga.generateToken();
+  currentPool = fakePool([guestSession(token, ga.DEFAULT_PERMISSIONS, { enable_event_items: false })]);
+  const res = await invoke(handler, { method: 'PATCH', path: 'me/items/5', body: { claim: true }, headers: { authorization: `Guest ${token}` } });
+  assert.equal(res.statusCode, 409);
+  assert.equal(res.body.code, 'items_disabled');
+  assert.equal(currentPool.ran(/UPDATE task_event_items/), false);
+});
+
+test('Mitglied kann ohne Aktivierung keine Aufgabe anlegen; GET meldet enabled=false', async () => {
+  currentPool = fakePool([taskRoute(1)]);
+  const add = await invoke(handler, { method: 'POST', path: 'items', headers: ownerAuth, body: { taskId: 42, title: 'Kuchen' } });
+  assert.equal(add.statusCode, 409);
+  assert.equal(currentPool.ran(/INSERT INTO task_event_items/), false);
+  const get = await invoke(handler, { path: 'items', query: { taskId: '42' }, headers: ownerAuth });
+  assert.equal(get.statusCode, 200);
+  assert.equal(get.body.enabled, false);
+  assert.deepEqual(get.body.items, []);
+});
+
+test('Aufgaben ein-/ausschalten: nur Ersteller oder Bearbeiter', async () => {
+  currentPool = fakePool([taskRoute(1)]);
+  const denied = await invoke(handler, { method: 'PUT', path: 'items/settings', headers: otherAuth, body: { taskId: 42, enabled: true } });
+  assert.equal(denied.statusCode, 403);
+  assert.equal(currentPool.ran(/UPDATE tasks SET enable_event_items/), false);
+
+  const ok = await invoke(handler, { method: 'PUT', path: 'items/settings', headers: ownerAuth, body: { taskId: 42, enabled: true } });
+  assert.equal(ok.statusCode, 200);
+  assert.equal(ok.body.enabled, true);
+  const upd = currentPool.calls.find((c) => /UPDATE tasks SET enable_event_items/.test(c.text));
+  assert.deepEqual(upd.params, [42, true]);
 });
 
 test('Ablauf-Loeschung entfernt nur Gastdaten, nie Termine oder Nutzer', async () => {

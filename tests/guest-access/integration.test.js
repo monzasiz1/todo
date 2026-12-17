@@ -139,7 +139,15 @@ test('Gastzugaenge: Abnahmeszenarien 1–13 (echte DB)', { skip }, async (t) => 
   assert.ok(memberVotes.body.yes_users.some((u) => u.name === 'Sarah' && u.is_guest === true));
   assert.ok(memberVotes.body.no_users.some((u) => u.name === 'Lisa' && !u.is_guest));
 
-  // 6. Gast uebernimmt eine erlaubte Aufgabe
+  // 6. Aufgaben sind optional wie die Abstimmung: erst nach Aktivierung nutzbar
+  assert.equal((await call({ method: 'POST', path: 'items', headers: asMax, body: { taskId: party.id, title: 'Vorab' } })).statusCode, 409);
+  assert.equal('items' in (await call({ path: 'me', headers: guest(sarah) })).body, false, 'ohne Aktivierung keine Aufgaben');
+  assert.equal((await call({ method: 'PUT', path: 'items/settings', headers: asLisa, body: { taskId: party.id, enabled: true } })).statusCode, 403);
+  const enabled = await call({ method: 'PUT', path: 'items/settings', headers: asMax, body: { taskId: party.id, enabled: true } });
+  assert.equal(enabled.statusCode, 200, JSON.stringify(enabled.body));
+  assert.equal((await call({ path: 'items', headers: asLisa, query: { taskId: party.id } })).body.enabled, true);
+
+  //    Gast uebernimmt eine erlaubte Aufgabe
   await call({ method: 'POST', path: 'items', headers: asMax, body: { taskId: party.id, title: 'Kuchen backen' } });
   const itemsRes = await call({ method: 'POST', path: 'items', headers: asMax, body: { taskId: party.id, title: 'Girlanden' } });
   const [cake, garland] = itemsRes.body.items;
@@ -167,10 +175,27 @@ test('Gastzugaenge: Abnahmeszenarien 1–13 (echte DB)', { skip }, async (t) => 
   assert.equal((await call({ method: 'PATCH', path: `me/items/${cake.id}`, headers: guest(daniel), body: { done: false } })).statusCode, 403);
   assert.equal((await call({ method: 'PATCH', path: `me/items/${cake.id}`, headers: guest(daniel), body: { claim: true } })).statusCode, 409);
   assert.equal((await call({ method: 'PATCH', path: `me/items/${garland.id}`, headers: guest(daniel), body: { claim: true } })).statusCode, 200);
-  // persoenlicher Link: dritte Person kommt nicht rein, Daniel aber auf neuem Geraet schon
-  assert.equal((await call({ method: 'POST', path: 'join', body: { token: token2, name: 'Fremder' } })).statusCode, 409);
-  const danielAgain = await call({ method: 'POST', path: 'join', body: { token: token2, name: 'daniel' } });
-  assert.equal(danielAgain.statusCode, 201);
+  // persoenlicher Link: dritte Person kommt nicht rein
+  const stranger = await call({ method: 'POST', path: 'join', body: { token: token2, name: 'Fremder' } });
+  assert.equal(stranger.statusCode, 409);
+  assert.equal(stranger.body.code, 'invite_full');
+  // ein voller Link verraet nicht, ob ein Name vergeben ist
+  assert.equal((await call({ method: 'POST', path: 'join', body: { token: token2, name: 'daniel' } })).body.code, 'invite_full');
+  // Namen sind pro Termin eindeutig und werden nie uebernommen – weder als
+  // anderer Gast (egal ueber welchen Link) noch als Name eines Mitglieds.
+  const created3 = await call({ method: 'POST', path: 'invites', headers: asMax,
+    body: { taskId: party.id, duration: '3d', label: 'Gruppe', max_guests: 5 } });
+  for (const name of ['daniel', 'SARAH', 'Max Muster']) {
+    const taken = await call({ method: 'POST', path: 'join', body: { token: created3.body.token, name } });
+    assert.equal(taken.statusCode, 409, name);
+    assert.equal(taken.body.code, 'name_taken', name);
+    assert.equal(taken.body.guest_token, undefined, name);
+  }
+  assert.equal((await call({ method: 'DELETE', path: `invites/${created3.body.invite.id}`, headers: asMax })).statusCode, 200);
+  const danielSessions = await admin.query(
+    `SELECT COUNT(*) AS n FROM task_guest_sessions s JOIN task_guests g ON g.id = s.guest_id WHERE LOWER(g.name) = 'daniel'`
+  );
+  assert.equal(Number(danielSessions.rows[0].n), 1, 'keine zweite Sitzung fuer Daniel');
   // Daniel darf Notizen sehen (HTML entfernt), Sarah nicht
   const danielView = await call({ path: 'me', headers: guest(daniel) });
   assert.equal(danielView.body.notes[0].text, 'Ballons');

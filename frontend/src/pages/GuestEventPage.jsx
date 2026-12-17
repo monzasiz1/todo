@@ -4,7 +4,7 @@ import { format, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
 import {
   CalendarDays, Clock, MapPin, AlignLeft, Users, ThumbsUp, ThumbsDown, MessageCircle, Send, Trash2,
-  ListChecks, CheckCircle2, Circle, Hand, Undo2, StickyNote, Paperclip, Download, Pencil, UserPlus,
+  StickyNote, Paperclip, Download, Pencil, UserPlus,
   Copy, Check, Share2, LogOut, ShieldCheck, Sparkles,
 } from 'lucide-react';
 import {
@@ -13,6 +13,7 @@ import {
 import { getPublicAppOrigin } from '../utils/api';
 import { GUEST_DURATIONS, formatRemaining, buildGuestInviteText } from '../lib/guestAccess';
 import AvatarBadge from '../components/AvatarBadge';
+import EventItemsCard from '../components/EventItemsCard';
 import '../components/GuestAccess.css';
 
 const APP_NAME = 'BeeQu';
@@ -147,6 +148,7 @@ export default function GuestEventPage() {
   const [guestToken, setGuestToken] = useState(null);
   const [name, setName] = useState('');
   const [joining, setJoining] = useState(false);
+  const [nameTaken, setNameTaken] = useState(false);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
   const [commentText, setCommentText] = useState('');
@@ -157,6 +159,7 @@ export default function GuestEventPage() {
   usePrivatePageMeta(view?.event?.title || invite?.title);
 
   const flash = (msg) => { setNotice(msg); setTimeout(() => setNotice(null), 3000); };
+  const setItems = (r) => setView((v) => ({ ...v, items: r.items }));
 
   const handleSessionLost = useCallback(async () => {
     await clearGuestSession(token);
@@ -228,7 +231,11 @@ export default function GuestEventPage() {
       setPhase('ready');
     } catch (err) {
       if (err.status === 404) setPhase('invalid');
-      else setError(err.message);
+      else if (err.code === 'name_taken') {
+        // Name ist bei diesem Termin vergeben – nie uebernehmen, anderen waehlen lassen.
+        setError(err.message);
+        setNameTaken(true);
+      } else setError(err.message);
     } finally { setJoining(false); }
   };
 
@@ -288,12 +295,14 @@ export default function GuestEventPage() {
             <label className="ga-field">
               <span className="ga-field-label">Wie heißt du?</span>
               <input
-                className="ga-input" value={name} onChange={(e) => setName(e.target.value)}
+                className="ga-input" value={name}
+                onChange={(e) => { setName(e.target.value); if (nameTaken) { setNameTaken(false); setError(null); } }}
                 placeholder="Dein Name" autoComplete="name" maxLength={40} required autoFocus
+                aria-invalid={nameTaken || undefined}
               />
             </label>
             {invite?.is_full && (
-              <p className="ga-muted ga-small">Dieser Link wurde schon verwendet. Warst du das? Dann gib denselben Namen wie beim ersten Mal ein.</p>
+              <p className="ga-muted ga-small">Dieser Link wurde schon verwendet. Bitte frag die Person, die dich eingeladen hat, nach einem eigenen Link.</p>
             )}
             {error && <div className="ga-error">{error}</div>}
             <button type="submit" className="ga-btn ga-btn-primary" disabled={joining || name.trim().length < 2}>
@@ -388,41 +397,18 @@ export default function GuestEventPage() {
         </Section>
       )}
 
+      {/* Nur vorhanden, wenn der Organisator Aufgaben aktiviert hat */}
       {perms.view_items && Array.isArray(view.items) && (
-        <Section icon={ListChecks} title="Aufgaben">
-          {view.items.length === 0 ? <p className="ga-muted ga-small">Noch keine Aufgaben.</p> : (
-            <ul className="ga-items">
-              {view.items.map((it) => (
-                <li key={it.id} className={`ga-item${it.done ? ' done' : ''}`}>
-                  <button type="button" className="ga-item-check"
-                    disabled={busy || !(it.is_mine && perms.complete_own_items)}
-                    aria-label={it.done ? 'Wieder öffnen' : 'Als erledigt markieren'}
-                    onClick={() => act(() => guestApi.updateItem(guestToken, it.id, { done: !it.done }), (r) => setView((v) => ({ ...v, items: r.items })))}>
-                    {it.done ? <CheckCircle2 size={18} /> : <Circle size={18} />}
-                  </button>
-                  <span className="ga-item-title">{it.title}</span>
-                  {it.assignee ? (
-                    <span className="ga-item-assignee">
-                      {it.is_mine ? 'Du' : it.assignee.name}
-                      {it.assignee.is_guest && !it.is_mine && <span className="ga-guest-badge">Gast</span>}
-                    </span>
-                  ) : perms.claim_items ? (
-                    <button type="button" className="ga-btn ga-btn-small ga-btn-ghost" disabled={busy}
-                      onClick={() => act(() => guestApi.updateItem(guestToken, it.id, { claim: true }), (r) => setView((v) => ({ ...v, items: r.items })))}>
-                      <Hand size={13} /> Übernehmen
-                    </button>
-                  ) : <span className="ga-muted ga-small">offen</span>}
-                  {it.is_mine && perms.claim_items && (
-                    <button type="button" className="ga-icon-btn" title="Abgeben" aria-label="Abgeben" disabled={busy}
-                      onClick={() => act(() => guestApi.updateItem(guestToken, it.id, { claim: false }), (r) => setView((v) => ({ ...v, items: r.items })))}>
-                      <Undo2 size={14} />
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Section>
+        <EventItemsCard
+          items={view.items}
+          busy={busy}
+          canClaim={perms.claim_items === true}
+          canCheck={(it) => it.is_mine && perms.complete_own_items === true}
+          canRelease={(it) => it.is_mine && perms.claim_items === true}
+          onToggleDone={(it) => act(() => guestApi.updateItem(guestToken, it.id, { done: !it.done }), setItems)}
+          onClaim={(it) => act(() => guestApi.updateItem(guestToken, it.id, { claim: true }), setItems)}
+          onRelease={(it) => act(() => guestApi.updateItem(guestToken, it.id, { claim: false }), setItems)}
+        />
       )}
 
       {perms.view_notes && Array.isArray(view.notes) && view.notes.length > 0 && (

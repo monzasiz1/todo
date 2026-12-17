@@ -262,3 +262,71 @@ html[data-theme="dark"] .gv-card, html[data-theme="dark"] .gv-section { backgrou
   margin-top: 8px; padding: 16px; font-size: 14px;
 }
 .gv-footer p { margin: 0; }
+
+/* ── Aufgaben zum Termin: Karte im Stil der Abstimmung (rsvp-card) ── */
+.ev-items-card.ev-items-card {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, #FF9F0A 20%, var(--border, rgba(60, 60, 67, 0.18)));
+  background:
+    radial-gradient(260px 120px at 0% 0%, color-mix(in srgb, #FF9F0A 12%, transparent), transparent 70%),
+    linear-gradient(165deg, color-mix(in srgb, var(--text, #fff) 3%, var(--card-solid, #fff)), var(--card-solid, #fff));
+  box-shadow: none;
+  overflow: hidden;
+  container: evitems / inline-size;
+}
+.ev-items-card .ev-items-ic { color: #FF9F0A; background: color-mix(in srgb, #FF9F0A 16%, transparent); }
+.ev-items-card .ev-items-my-badge { color: #E08600; background: color-mix(in srgb, #FF9F0A 15%, transparent); }
+.ev-items-bar-claimed { background: linear-gradient(90deg, #ffb340, #FF9F0A); }
+
+.ev-items-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ev-item {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  padding: 8px 10px; border-radius: 12px;
+  background: color-mix(in srgb, var(--text, #000) 4%, transparent);
+  border: 1px solid transparent;
+}
+.ev-item.is-mine { border-color: color-mix(in srgb, #FF9F0A 35%, transparent); }
+.ev-item-check {
+  display: inline-flex; flex-shrink: 0; padding: 0; border: none; background: none;
+  color: var(--text-secondary, #8e8e93); cursor: pointer;
+}
+.ev-item-check:disabled { color: var(--text-tertiary, #aeaeb2); cursor: default; }
+.ev-item.is-done .ev-item-check { color: #34C759; }
+.ev-item-title { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.ev-item.is-done .ev-item-title { text-decoration: line-through; font-weight: 500; color: var(--text-secondary, #8e8e93); }
+.ev-item-assignee {
+  display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; max-width: 45%;
+  font-size: 12px; font-weight: 600; color: var(--text-secondary, #8e8e93);
+}
+.ev-item-assignee > span:not(.ga-guest-badge) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-item-claim {
+  display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
+  padding: 5px 10px; border-radius: 999px; cursor: pointer;
+  font-size: 12px; font-weight: 700;
+  color: #E08600; background: color-mix(in srgb, #FF9F0A 15%, transparent);
+  border: 1px solid color-mix(in srgb, #FF9F0A 35%, transparent);
+}
+.ev-item-claim:disabled { opacity: 0.5; cursor: default; }
+.ev-item-open { flex-shrink: 0; font-size: 12px; color: var(--text-tertiary, #aeaeb2); }
+
+.ev-items-add { display: flex; gap: 8px; }
+.ev-items-add .ga-input { padding: 9px 12px; font-size: 14px; border-radius: 12px; }
+.ev-items-add-btn {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 40px; border-radius: 12px; border: none; cursor: pointer;
+  color: #fff; background: #FF9F0A;
+}
+.ev-items-add-btn:disabled { opacity: 0.45; cursor: default; }
+
+@container evitems (max-width: 340px) {
+  .ev-item { flex-wrap: wrap; }
+  .ev-item-title { flex-basis: calc(100% - 30px); }
+  .ev-item-assignee, .ev-item-claim, .ev-item-open { margin-left: 27px; }
+}
+
+/* Gastseite: Karte steht ausserhalb des Detail-Modals */
+.gv-page .ev-items-card { margin-top: 0; }

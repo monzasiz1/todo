@@ -8,7 +8,7 @@ import {
   X, Calendar, CalendarCheck, Clock, Tag, Flag, FileText, Bell,
   Save, Users, UserCheck, Lock, Eye, Edit3, Video, ThumbsUp,
   ChevronDown, Sparkles, Loader2, AlertTriangle, UsersRound, Repeat, ListTodo,
-  MapPin
+  MapPin, ListChecks
 } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import AvatarBadge from './AvatarBadge';
@@ -242,6 +242,10 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
   const [groupSubgroups, setGroupSubgroups] = useState([]);
   const [taskSubgroupId, setTaskSubgroupId] = useState(task.subgroup_id || '');
   const [enableGroupRsvp, setEnableGroupRsvp] = useState(task.enable_group_rsvp === true);
+  // "Aufgaben zum Termin" – optional wie die Abstimmung. Der Wert kommt aus der
+  // Detailansicht mit; fehlt er, wird er nachgeladen.
+  const [enableEventItems, setEnableEventItems] = useState(task.enable_event_items === true);
+  const initialEventItemsRef = useRef(typeof task.enable_event_items === 'boolean' ? task.enable_event_items : null);
   const [showGroups, setShowGroups] = useState(!!task.group_id);
 
   const [saving, setSaving] = useState(false);
@@ -294,6 +298,18 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
         if (mounted) setTeamsConnected(d.connected);
       } catch {
         if (mounted) setTeamsConnected(false);
+      }
+
+      if (initialEventItemsRef.current === null && (task.type || 'task') === 'event') {
+        try {
+          const it = await api.getEventItems(task.id);
+          if (mounted && initialEventItemsRef.current === null) {
+            initialEventItemsRef.current = it?.enabled === true;
+            setEnableEventItems(it?.enabled === true);
+          }
+        } catch {
+          // Gast-/Aufgaben-Funktion nicht verfuegbar – Schalter bleibt aus
+        }
       }
     };
 
@@ -494,6 +510,17 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
       }
 
       let finalTask = updatedTask || task;
+
+      // 4. Aufgaben zum Termin ein-/ausschalten (eigener Endpunkt)
+      if (taskType === 'event' && enableEventItems !== (initialEventItemsRef.current === true)) {
+        try {
+          await api.setEventItemsEnabled(seriesTaskId, enableEventItems);
+          initialEventItemsRef.current = enableEventItems;
+          finalTask = { ...finalTask, enable_event_items: enableEventItems };
+        } catch (err) {
+          addToast(err.message || 'Aufgaben-Einstellung konnte nicht gespeichert werden', 'error');
+        }
+      }
 
       // Handle Teams meeting creation / removal (events only)
       if (taskType === 'event') {
@@ -808,6 +835,23 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
               </div>
             )}
           </div>
+
+          {/* Aufgaben zum Termin – optional wie die Abstimmung */}
+          {taskType === 'event' && (
+            <div className="task-edit-field" style={{ marginBottom: 0 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none' }}>
+                <ListChecks size={14} style={{ color: '#b45309' }} />
+                <span style={{ flex: 1 }}>Aufgaben (z. B. Mitbringliste) aktivieren</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={enableEventItems}
+                  className={`manual-task-allday-btn${enableEventItems ? ' on' : ''}`}
+                  onClick={() => setEnableEventItems((v) => !v)}
+                />
+              </label>
+            </div>
+          )}
 
           {/* Attachments */}
           <TaskAttachments taskId={task.id} canEdit={true} />
