@@ -384,6 +384,7 @@ export default function GuestEventPage() {
   if (phase === 'invalid' || phase === 'ended') {
     return (
       <div className="gv-page">
+        <GuestBrandBar />
         <div className="gv-card gv-center-card">
           <ShieldCheck size={32} className="gv-icon-muted" />
           <h1>{phase === 'ended' ? 'Gastzugang beendet' : 'Link nicht mehr gültig'}</h1>
@@ -402,7 +403,7 @@ export default function GuestEventPage() {
     const dateLine = formatDate(invite?.date);
     return (
       <div className="gv-page">
-        <div className="gv-guest-tag"><ShieldCheck size={13} /> Gastzugang</div>
+        <GuestBrandBar showTag />
         <div className="gv-card gv-join-card">
           <PeekingBuddies only={['bee']} positions={['80%']} />
           <p className="ga-muted gv-eyebrow">{invite?.organizer_name} lädt dich ein</p>
@@ -429,7 +430,8 @@ export default function GuestEventPage() {
             </button>
             <p className="ga-muted ga-small">
               Kein Account, keine App, keine E-Mail nötig. Dein Name ist nur für die Teilnehmenden dieses Termins sichtbar
-              und wird nach Ablauf des Zugangs ({formatRemaining(invite?.expires_at)}) automatisch gelöscht.
+              und wird nach Ablauf des Zugangs ({formatRemaining(invite?.expires_at)}) automatisch gelöscht.{' '}
+              <a href="/datenschutz#gastzugang" target="_blank" rel="noopener noreferrer" className="gv-inline-link">Mehr zum Datenschutz</a>
             </p>
           </form>
         </div>
@@ -958,12 +960,38 @@ function GuestComments({ comments, busy, onAdd, onDelete }) {
   );
 }
 
+const SITE_URL = 'https://www.beequ.de';
+
+// Logo + (optional) Gastzugang-Pille oben auf Beitreten-/Ende-Seite.
+function GuestBrandBar({ showTag = false }) {
+  return (
+    <div className="gv-topbar gv-brandbar">
+      <a className="gv-brand" href={SITE_URL} target="_blank" rel="noopener noreferrer" aria-label={`${APP_NAME} – Website öffnen`}>
+        <img src="/icons/icon-192.png" alt="" width="28" height="28" />
+        <span>{APP_NAME}</span>
+      </a>
+      {showTag && <div className="gv-guest-tag"><ShieldCheck size={13} /> Gastzugang</div>}
+    </div>
+  );
+}
+
+// Rechtliches in neuem Tab, damit der Gast seine Terminseite nicht verliert.
 function MarketingFooter() {
   return (
     <footer className="gv-footer">
+      <a className="gv-footer-brand" href={SITE_URL} target="_blank" rel="noopener noreferrer">
+        <img src="/icons/icon-192.png" alt="" width="22" height="22" />
+        <strong>{APP_NAME}</strong>
+      </a>
       <p>Dieses Event wurde mit <strong>{APP_NAME}</strong> organisiert.</p>
       <p className="ga-muted ga-small">Möchtest du deinen eigenen Kalender organisieren?</p>
       <Link to="/register" className="ga-btn ga-btn-small ga-btn-ghost"><Sparkles size={14} /> Eigenen Kalender erstellen</Link>
+      <nav className="gv-legal" aria-label="Rechtliches">
+        <a href={SITE_URL} target="_blank" rel="noopener noreferrer">www.beequ.de</a>
+        <a href="/impressum" target="_blank" rel="noopener noreferrer">Impressum</a>
+        <a href="/datenschutz#gastzugang" target="_blank" rel="noopener noreferrer">Datenschutz</a>
+        <a href="/agb" target="_blank" rel="noopener noreferrer">AGB</a>
+      </nav>
     </footer>
   );
 }

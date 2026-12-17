@@ -127,14 +127,7 @@ export default function PrivacyPage() {
           Sicherungskopien unterliegen den Aufbewahrungsregeln der jeweiligen Anbieter.
         </p>
         <p>
-          <strong>Gastzugänge:</strong> Wer über einen Einladungslink ohne Konto an einem Termin
-          teilnimmt, gibt nur einen Namen an. Gespeichert werden dieser Name, die vom
-          Organisator vergebenen Rechte, ein zufälliges Sitzungstoken (nur als Hash) sowie
-          Kommentare, Zusagen und übernommene Aufgaben des Gasts. Diese Daten sind nur für die
-          Teilnehmenden dieses einen Termins sichtbar. Sie werden automatisch gelöscht, sobald der
-          Gastzugang abläuft (höchstens 90 Tage), vom Organisator widerrufen oder vom Gast selbst
-          beendet wird; übernommene Aufgaben werden dabei wieder freigegeben. Für das Rate
-          Limiting werden IP-Adressen nur gehasht und höchstens einen Tag gespeichert.
+          Für Gastzugänge gelten die kürzeren Löschfristen aus Abschnitt 7.
         </p>
         <p>
           Je nach Anbieter und gewählter Rechenzentrumsregion kann eine Verarbeitung außerhalb
@@ -145,7 +138,57 @@ export default function PrivacyPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="7. Lokaler Speicher und Benachrichtigungen">
+      <LegalSection title="7. Gastzugänge (Teilnahme ohne Konto)" id="gastzugang">
+        <p>
+          Organisatoren können Termine per Einladungslink mit Personen teilen, die kein
+          BeeQu-Konto haben („Gäste“). Für Gäste gilt Folgendes:
+        </p>
+        <ul>
+          <li>
+            <strong>Welche Daten:</strong> nur der Name, den du beim Beitritt eingibst (ein
+            Vorname oder Spitzname genügt), eine zufällige Avatar-Farbe, die vom Organisator
+            vergebenen Rechte und ein zufälliges Sitzungstoken, das wir nur als Hash speichern.
+            Dazu kommen die Inhalte, die du selbst erstellst: Zu- oder Absagen, Kommentare,
+            übernommene Aufgaben und gegebenenfalls von dir erzeugte Einladungslinks.
+            E-Mail-Adresse, Telefonnummer oder ein Passwort benötigen wir nicht.
+          </li>
+          <li>
+            <strong>Zweck und Rechtsgrundlage:</strong> die von dir gewünschte Teilnahme am Termin
+            (Art. 6 Abs. 1 lit. b DSGVO) sowie Betrieb, Missbrauchsschutz und Sicherheit,
+            etwa die Begrenzung von Zugriffen pro IP-Adresse (Art. 6 Abs. 1 lit. f DSGVO).
+          </li>
+          <li>
+            <strong>Wer die Daten sieht:</strong> nur die Teilnehmenden dieses einen Termins,
+            also der Organisator, berechtigte Gruppenmitglieder und andere Gäste. In der
+            Teilnehmerliste bist du als „Gast“ gekennzeichnet. Welche Termininhalte (z. B.
+            Notizen oder Dateien) du sehen darfst, legt der Organisator fest.
+          </li>
+          <li>
+            <strong>Speicher in deinem Browser:</strong> Damit du beim nächsten Öffnen des Links
+            nicht erneut beitreten musst, legen wir das Sitzungstoken im lokalen Speicher deines
+            Browsers ab. Tracking-, Werbe- oder Analyse-Cookies setzen wir nicht.
+          </li>
+          <li>
+            <strong>Link-Vorschau:</strong> Wird ein Einladungslink in einem Messenger geteilt,
+            ruft dieser Titel und Datum des Termins ab, um eine Vorschau anzuzeigen. Daten von
+            Gästen sind darin nicht enthalten.
+          </li>
+          <li>
+            <strong>Löschung:</strong> Alle Gastdaten werden automatisch gelöscht, sobald der
+            Gastzugang abläuft (höchstens 90 Tage), der Organisator ihn widerruft oder du ihn
+            über „Gastzugang beenden &amp; meine Daten löschen“ selbst beendest. Übernommene
+            Aufgaben werden dabei wieder freigegeben. IP-Adressen werden für die
+            Zugriffsbegrenzung nur gehasht und höchstens einen Tag gespeichert.
+          </li>
+        </ul>
+        <p>
+          Die Rechte aus Abschnitt 9 stehen dir auch als Gast zu. Schreib uns dazu an{' '}
+          <a href="mailto:support@beequ.de">support@beequ.de</a> und nenne den Termin und deinen
+          Gastnamen.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="8. Lokaler Speicher und Benachrichtigungen">
         <p>
           Website und App verwenden den lokalen Gerätespeicher für die Anmeldung, funktionale
           Zwischenspeicher und Einstellungen. Push-Mitteilungen benötigen eine Berechtigung in
@@ -154,7 +197,7 @@ export default function PrivacyPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="8. Datenexport, Löschung und deine Rechte">
+      <LegalSection title="9. Datenexport, Löschung und deine Rechte">
         <p>
           In den Profileinstellungen kannst du Profildaten, Aufgaben und Kategorien exportieren
           sowie die Löschung deines Kontos veranlassen. Für Auskunft oder einen Export weiterer
@@ -174,7 +217,7 @@ export default function PrivacyPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="9. Änderungen dieser Erklärung">
+      <LegalSection title="10. Änderungen dieser Erklärung">
         <p>
           Wir aktualisieren diese Erklärung, wenn sich BeeQu, die eingesetzten Dienste oder die
           rechtlichen Anforderungen ändern. Es gilt die jeweils auf dieser Seite veröffentlichte

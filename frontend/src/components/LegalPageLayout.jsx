@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 
@@ -8,7 +9,15 @@ const LEGAL_PAGES = [
 ];
 
 export default function LegalPageLayout({ title, intro, children }) {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
+
+  // Sprungmarken wie /datenschutz#gastzugang: die Seite wird lazy geladen,
+  // der Browser findet das Ziel beim ersten Rendern noch nicht.
+  useEffect(() => {
+    if (!hash) return;
+    const el = document.getElementById(decodeURIComponent(hash.slice(1)));
+    if (el) el.scrollIntoView({ block: 'start' });
+  }, [hash]);
 
   return (
     <main className="legal-page">
@@ -38,8 +47,8 @@ export default function LegalPageLayout({ title, intro, children }) {
               <span className="legal-eyebrow">BeeQu Digital · Rechtliches</span>
               <h1>{title}</h1>
             </div>
-            <time className="legal-updated" dateTime="2026-12-15">
-              Stand: 15. Dezember 2026
+            <time className="legal-updated" dateTime="2026-12-17">
+              Stand: 17. Dezember 2026
             </time>
           </div>
           {intro && <p className="legal-intro">{intro}</p>}
@@ -56,9 +65,9 @@ export default function LegalPageLayout({ title, intro, children }) {
   );
 }
 
-export function LegalSection({ title, children }) {
+export function LegalSection({ title, id, children }) {
   return (
-    <article className="legal-card">
+    <article className="legal-card" id={id}>
       <h2>{title}</h2>
       {children}
     </article>
