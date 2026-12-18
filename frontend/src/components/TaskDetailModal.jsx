@@ -1610,7 +1610,7 @@ export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pa
           )}
         </div>
         {task.created_at && (
-          <div className="task-detail-footer-info tdc-created">
+          <div className="task-detail-footer-info tdc-created tdc-created--main">
             <Clock size={12} />
             <span>Erstellt am {format(parseISO(task.created_at), 'd. MMMM yyyy', { locale: de })} um {format(parseISO(task.created_at), 'HH:mm', { locale: de })} Uhr</span>
           </div>
@@ -2004,6 +2004,13 @@ export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pa
             )}
           </div>
         </div>
+        {/* Handy/Tablet: „Erstellt am" ganz am Ende (Desktop zeigt es in der Hauptspalte) */}
+        {task.created_at && (
+          <div className="task-detail-footer-info tdc-created tdc-created--end">
+            <Clock size={12} />
+            <span>Erstellt am {format(parseISO(task.created_at), 'd. MMMM yyyy', { locale: de })} um {format(parseISO(task.created_at), 'HH:mm', { locale: de })} Uhr</span>
+          </div>
+        )}
       </div>
     </motion.div>
   );
