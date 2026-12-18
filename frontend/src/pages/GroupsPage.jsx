@@ -1065,6 +1065,9 @@ function GroupDetail({ groupId, onBack }) {
   const [inviteResults, setInviteResults] = useState([]);
   const [inviteSearchLoading, setInviteSearchLoading] = useState(false);
   const [inviteSending, setInviteSending] = useState({});
+  // Bereits eingeladene Nutzer (Bestaetigung in der Liste statt Verschwinden)
+  const [inviteSent, setInviteSent] = useState({});
+  const inviteSearchSeqRef = useRef(0);
   // Join requests state (admin only)
   const [joinRequests, setJoinRequests] = useState([]);
   const [handlingReq, setHandlingReq] = useState({});
@@ -1172,26 +1175,43 @@ function GroupDetail({ groupId, onBack }) {
     [dismissedTasks]
   );
 
-  const searchInviteUsers = async () => {
-    const q = inviteQuery.trim();
+  const searchInviteUsers = async (queryArg) => {
+    const q = String(queryArg ?? inviteQuery).trim();
     if (!q) return;
+    const seq = ++inviteSearchSeqRef.current;
     setInviteSearchLoading(true);
     try {
       const data = await api.searchGroupUsers(groupId, q);
+      if (seq !== inviteSearchSeqRef.current) return; // veraltete Antwort
       setInviteResults(data.users || []);
     } catch {
-      setInviteResults([]);
+      if (seq === inviteSearchSeqRef.current) setInviteResults([]);
     } finally {
-      setInviteSearchLoading(false);
+      if (seq === inviteSearchSeqRef.current) setInviteSearchLoading(false);
     }
   };
+
+  // Live-Suche beim Tippen (entprellt), ab 2 Zeichen
+  useEffect(() => {
+    if (!showInvitePanel) return undefined;
+    const q = inviteQuery.trim();
+    if (q.length < 2) {
+      inviteSearchSeqRef.current += 1;
+      setInviteResults([]);
+      setInviteSearchLoading(false);
+      return undefined;
+    }
+    const t = setTimeout(() => { searchInviteUsers(q); }, 260);
+    return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inviteQuery, showInvitePanel, groupId]);
 
   const handleInviteUser = async (userId) => {
     setInviteSending((prev) => ({ ...prev, [userId]: true }));
     try {
       await api.inviteGroupUser(groupId, userId);
       addToast('Einladung gesendet');
-      setInviteResults((prev) => prev.filter((u) => u.id !== userId));
+      setInviteSent((prev) => ({ ...prev, [userId]: true }));
       fetchGroup(groupId);
     } catch (err) {
       addToast(err.message || 'Fehler', 'error');
@@ -1776,60 +1796,84 @@ function GroupDetail({ groupId, onBack }) {
           {can('invite') && (
             <div className="group-invite-user-section">
               <button
-                className="group-invite-user-toggle-btn"
-                onClick={() => { setShowInvitePanel((v) => !v); setInviteResults([]); setInviteQuery(''); }}
+                type="button"
+                className={`group-invite-user-toggle-btn giu-toggle${showInvitePanel ? ' is-open' : ''}`}
+                aria-expanded={showInvitePanel}
+                onClick={() => { setShowInvitePanel((v) => !v); setInviteResults([]); setInviteQuery(''); setInviteSent({}); }}
               >
-                <UserPlus size={15} />
-                Nutzer einladen
-                <ChevronDown size={13} style={{ transform: showInvitePanel ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
+                <span className="giu-toggle-ic"><UserPlus size={16} /></span>
+                <span className="giu-toggle-txt">
+                  <strong>Nutzer einladen</strong>
+                  <small>Per Name suchen und direkt hinzufügen</small>
+                </span>
+                <ChevronDown size={16} className="giu-toggle-chev" />
               </button>
-              <AnimatePresence>
+              <AnimatePresence initial={false}>
                 {showInvitePanel && (
                   <motion.div
-                    className="group-invite-user-panel"
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.2 }}
-                    style={{ overflow: 'hidden' }}
+                    className="group-invite-user-panel giu-panel"
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.16, ease: 'easeOut' }}
                   >
-                    <div className="group-invite-search-row">
+                    <form
+                      className="giu-search"
+                      onSubmit={(e) => { e.preventDefault(); searchInviteUsers(); }}
+                    >
+                      <Search size={16} className="giu-search-ic" />
                       <input
-                        className="group-invite-search-input"
+                        className="giu-search-input"
                         value={inviteQuery}
                         onChange={(e) => setInviteQuery(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && searchInviteUsers()}
-                        placeholder="Name suchen..."
+                        placeholder="Name suchen…"
+                        autoFocus
+                        enterKeyHint="search"
+                        autoComplete="off"
                       />
-                      <button
-                        className="group-invite-search-btn"
-                        onClick={searchInviteUsers}
-                        disabled={inviteSearchLoading}
-                      >
-                        {inviteSearchLoading ? '...' : <Search size={15} />}
-                      </button>
-                    </div>
-                    {inviteResults.length === 0 && inviteQuery.trim() && !inviteSearchLoading && (
-                      <p className="group-invite-no-results">Keine Nutzer gefunden</p>
-                    )}
-                    {inviteResults.map((u) => (
-                      <div key={u.id} className="group-invite-user-row">
-                        <AvatarBadge
-                          name={u.name}
-                          color={u.avatar_color || '#007AFF'}
-                          avatarUrl={u.avatar_url}
-                          size={34}
-                        />
-                        <span className="group-invite-user-name">{u.name}</span>
-                        <button
-                          className="group-invite-user-btn"
-                          onClick={() => handleInviteUser(u.id)}
-                          disabled={inviteSending[u.id]}
-                        >
-                          {inviteSending[u.id] ? '...' : <><UserPlus size={13} /> Hinzufügen</>}
+                      {inviteSearchLoading && <span className="giu-spinner" aria-hidden />}
+                      {!inviteSearchLoading && inviteQuery && (
+                        <button type="button" className="giu-clear" aria-label="Leeren" onClick={() => setInviteQuery('')}>
+                          <X size={14} />
                         </button>
+                      )}
+                    </form>
+
+                    {inviteQuery.trim().length < 2 ? (
+                      <p className="giu-hint">Mindestens 2 Buchstaben eingeben – Ergebnisse erscheinen beim Tippen.</p>
+                    ) : inviteResults.length === 0 && !inviteSearchLoading ? (
+                      <p className="giu-hint">Keine Nutzer gefunden</p>
+                    ) : (
+                      <div className="giu-list">
+                        {inviteResults.map((u) => {
+                          const sent = !!inviteSent[u.id];
+                          const sending = !!inviteSending[u.id];
+                          return (
+                            <div key={u.id} className={`giu-row${sent ? ' is-sent' : ''}`}>
+                              <AvatarBadge
+                                name={u.name}
+                                color={u.avatar_color || '#007AFF'}
+                                avatarUrl={u.avatar_url}
+                                size={38}
+                              />
+                              <span className="giu-name">{u.name}</span>
+                              <button
+                                type="button"
+                                className={`giu-btn${sent ? ' is-sent' : ''}`}
+                                onClick={() => handleInviteUser(u.id)}
+                                disabled={sending || sent}
+                              >
+                                {sent
+                                  ? <><Check size={14} /> Eingeladen</>
+                                  : sending
+                                    ? <span className="giu-spinner giu-spinner--btn" aria-hidden />
+                                    : <><UserPlus size={14} /> Einladen</>}
+                              </button>
+                            </div>
+                          );
+                        })}
                       </div>
-                    ))}
+                    )}
                   </motion.div>
                 )}
               </AnimatePresence>
