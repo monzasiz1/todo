@@ -297,6 +297,26 @@ function relativeFromNow(value) {
   } catch { return null; }
 }
 
+// Datums-Kachel + Klartext fuer den "Letzte Eintraege"-Feed.
+function recentDateInfo(t) {
+  const m = String(t?.date || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return null;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (Number.isNaN(d.getTime())) return null;
+  let label = formatDate(d, 'EEE, d. MMM', { locale: deLocale });
+  const e = String(t.date_end || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (e && e[0] !== m[0]) {
+    const end = new Date(Number(e[1]), Number(e[2]) - 1, Number(e[3]));
+    label = `${formatDate(d, 'd. MMM', { locale: deLocale })} – ${formatDate(end, 'd. MMM', { locale: deLocale })}`;
+  }
+  const time = t.time ? `${String(t.time).slice(0, 5)} Uhr` : (t.type === 'event' ? 'ganztägig' : '');
+  return {
+    day: d.getDate(),
+    mon: formatDate(d, 'MMM', { locale: deLocale }).replace('.', ''),
+    label: time ? `${label} · ${time}` : label,
+  };
+}
+
 function formatEventWhen(date) {
   if (!date) return '';
   try {
@@ -1462,6 +1482,7 @@ function GroupDetail({ groupId, onBack }) {
                   const typeColor = isEvent ? '#8b85f5' : '#4da3ff';
                   const catColor = t.group_category_color || typeColor;
                   const addedRel = relativeFromNow(t.added_to_group_at || t.created_at);
+                  const when = recentDateInfo(t);
                   return (
                     <button
                       type="button"
@@ -1476,35 +1497,47 @@ function GroupDetail({ groupId, onBack }) {
                         group_image_url: t.group_image_url || currentGroup?.image_url,
                       })}
                     >
-                      <span className="group-recent-type">
-                        {isEvent ? <CalendarClock size={16} /> : <ListTodo size={16} />}
+                      <span className={`group-recent-tile ${isEvent ? 'is-event' : 'is-task'}`}>
+                        {when ? (
+                          <>
+                            <span className="group-recent-tile-mon">{when.mon}</span>
+                            <span className="group-recent-tile-day">{when.day}</span>
+                          </>
+                        ) : (
+                          isEvent ? <CalendarClock size={18} /> : <ListTodo size={18} />
+                        )}
                       </span>
                       <div className="group-recent-body">
-                        <span className="group-recent-title">{t.title}</span>
-                        <span className="group-recent-meta">
-                          <span className={`group-recent-kind ${isEvent ? 'is-event' : 'is-task'}`}>
-                            {isEvent ? 'Termin' : 'Aufgabe'}
-                          </span>
-                          {t.group_category_name && (
-                            <span className="group-recent-cat" style={{ color: catColor, background: `${catColor}1f` }}>
-                              <span className="group-recent-dot" style={{ background: catColor }} />
-                              {t.group_category_name}
-                            </span>
-                          )}
-                          {t.creator_name && (
-                            <span className="group-recent-by">
-                              <AvatarBadge
-                                name={t.creator_name}
-                                color={t.creator_color || '#007AFF'}
-                                avatarUrl={t.creator_avatar_url}
-                                size={18}
-                              />
-                              {String(t.creator_name).split(' ')[0]}
-                            </span>
-                          )}
+                        <span className="group-recent-top">
+                          <span className="group-recent-title">{t.title}</span>
+                          {addedRel && <span className="group-recent-time">{addedRel}</span>}
                         </span>
+                        <span className="group-recent-when">
+                          {isEvent ? <CalendarClock size={12} /> : <ListTodo size={12} />}
+                          {isEvent ? 'Termin' : 'Aufgabe'}{when ? ` · ${when.label}` : ''}
+                        </span>
+                        {(t.group_category_name || t.creator_name) && (
+                          <span className="group-recent-meta">
+                            {t.group_category_name && (
+                              <span className="group-recent-cat" style={{ color: catColor, background: `${catColor}1f` }}>
+                                <span className="group-recent-dot" style={{ background: catColor }} />
+                                {t.group_category_name}
+                              </span>
+                            )}
+                            {t.creator_name && (
+                              <span className="group-recent-by">
+                                <AvatarBadge
+                                  name={t.creator_name}
+                                  color={t.creator_color || '#007AFF'}
+                                  avatarUrl={t.creator_avatar_url}
+                                  size={16}
+                                />
+                                von {String(t.creator_name).split(' ')[0]}
+                              </span>
+                            )}
+                          </span>
+                        )}
                       </div>
-                      {addedRel && <span className="group-recent-time">{addedRel}</span>}
                       <ChevronRight size={15} className="group-recent-chevron" />
                     </button>
                   );

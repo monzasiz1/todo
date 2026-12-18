@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Download, X, FileJson, FileSpreadsheet, CalendarDays,
-  Loader2, CheckCircle2, Database, Tag, User as UserIcon
+  Loader2, CheckCircle2, Database, Tag, User as UserIcon, Check, Info
 } from 'lucide-react';
 import { api } from '../utils/api';
 import { useTaskStore } from '../store/taskStore';
@@ -154,6 +154,7 @@ export default function DataExportModal({ open, onClose }) {
       key: 'json',
       title: 'JSON (komplett)',
       sub: 'Alle Aufgaben, Kategorien und Profildaten',
+      hint: 'Enthält alles und eignet sich als Backup.',
       icon: <FileJson size={18} />,
       tint: '#5856D6',
     },
@@ -161,6 +162,7 @@ export default function DataExportModal({ open, onClose }) {
       key: 'csv',
       title: 'CSV (Aufgaben)',
       sub: 'Tabelle für Excel, Numbers, Google Sheets',
+      hint: 'Enthält nur deine Aufgaben und Termine als Tabelle.',
       icon: <FileSpreadsheet size={18} />,
       tint: '#34C759',
     },
@@ -168,6 +170,7 @@ export default function DataExportModal({ open, onClose }) {
       key: 'ics',
       title: 'ICS (Kalender)',
       sub: 'Termine für Apple, Google, Outlook',
+      hint: 'Enthält nur Einträge mit Datum – zum Import in einen anderen Kalender.',
       icon: <CalendarDays size={18} />,
       tint: '#00C7BE',
     },
@@ -244,7 +247,7 @@ export default function DataExportModal({ open, onClose }) {
               <div className="data-export-error">{previewError}</div>
             )}
 
-            <div className="data-export-format-label">Format waehlen</div>
+            <div className="data-export-format-label">Format wählen</div>
             <div className="data-export-formats">
               {formats.map((f) => (
                 <button
@@ -261,13 +264,16 @@ export default function DataExportModal({ open, onClose }) {
                     <strong>{f.title}</strong>
                     <span>{f.sub}</span>
                   </span>
-                  <span className={`data-export-radio ${format === f.key ? 'is-on' : ''}`} aria-hidden="true" />
+                  <span className={`data-export-radio ${format === f.key ? 'is-on' : ''}`} aria-hidden="true">
+                    {format === f.key && <Check size={13} strokeWidth={3} />}
+                  </span>
                 </button>
               ))}
             </div>
 
             <p className="data-export-hint">
-              Hinweis: CSV enthaelt nur Aufgaben, ICS nur Termine mit Datum. JSON ist vollstaendig und eignet sich fuer Backups.
+              <Info size={14} />
+              <span>{formats.find((f) => f.key === format)?.hint}</span>
             </p>
           </div>
 
