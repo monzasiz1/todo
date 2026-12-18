@@ -5,7 +5,7 @@ import { useTaskStore } from '../store/taskStore';
 import { useFriendsStore } from '../store/friendsStore';
 import { api } from '../utils/api';
 import {
-  X, Calendar, CalendarCheck, Clock, Tag, Flag, FileText, Bell,
+  X, Check, Calendar, CalendarCheck, Clock, Tag, Flag, FileText, Bell,
   Save, Users, UserCheck, Lock, Eye, Edit3, Video, ThumbsUp,
   ChevronDown, Sparkles, Loader2, AlertTriangle, UsersRound, Repeat, ListTodo,
   MapPin, ListChecks
@@ -914,21 +914,21 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 0' }}>
                       {/* None option */}
                       <div
-                        className={`task-edit-shared-item addable ${!taskGroupId ? 'selected' : ''}`}
+                        className={`task-edit-shared-item addable tgp-item ${!taskGroupId ? 'selected' : ''}`}
                         onClick={() => setTaskGroupId(null)}
                         style={{ cursor: 'pointer' }}
                       >
                         <div style={{ width: 32, height: 32, borderRadius: 10, background: 'var(--hover)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-tertiary)' }}>
                           <X size={14} />
                         </div>
-                        <span className="task-edit-friend-name">Keine Gruppe</span>
-                        {!taskGroupId && <span style={{ marginLeft: 'auto', color: 'var(--primary)', fontSize: 12, fontWeight: 600 }}>✓</span>}
+                        <span className="tgp-text"><span className="task-edit-friend-name">Keine Gruppe</span></span>
+                        <span className="tgp-check" aria-hidden="true">{(!taskGroupId) && <Check size={13} strokeWidth={3} />}</span>
                       </div>
                       {/* Groups */}
                       {userGroups.map((g) => (
                         <div
                           key={g.id}
-                          className={`task-edit-shared-item addable ${taskGroupId === g.id ? 'selected' : ''}`}
+                          className={`task-edit-shared-item addable tgp-item ${taskGroupId === g.id ? 'selected' : ''}`}
                           onClick={() => {
                             setTaskGroupId(g.id);
                             setTaskGroupCategoryId('');
@@ -941,9 +941,11 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
                             avatarUrl={g.image_url} group
                             size={32}
                           />
-                          <span className="task-edit-friend-name">{g.name}</span>
-                          <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{g.member_count} Mitglieder</span>
-                          {taskGroupId === g.id && <span style={{ marginLeft: 'auto', color: 'var(--primary)', fontSize: 12, fontWeight: 600 }}>✓</span>}
+                          <span className="tgp-text">
+                            <span className="task-edit-friend-name">{g.name}</span>
+                            <span className="tgp-sub">{g.member_count} Mitglieder{(taskGroupId === g.id) ? ' · ausgewählt' : ''}</span>
+                          </span>
+                          <span className="tgp-check" aria-hidden="true">{(taskGroupId === g.id) && <Check size={13} strokeWidth={3} />}</span>
                         </div>
                       ))}
 
