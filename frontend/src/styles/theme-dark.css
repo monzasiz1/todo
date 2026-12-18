@@ -1405,8 +1405,6 @@ html[data-theme="dark"] .group-invite-label {
 }
 html[data-theme="dark"] .group-invite-search-input,
 html[data-theme="dark"] .groups-search-input,
-html[data-theme="dark"] .group-cat-input,
-html[data-theme="dark"] .group-subgroup-form input,
 html[data-theme="dark"] .group-form input,
 html[data-theme="dark"] .group-form textarea {
   background: var(--surface-2);
@@ -1416,10 +1414,8 @@ html[data-theme="dark"] .group-form textarea {
 html[data-theme="dark"] .group-search-result-card,
 html[data-theme="dark"] .group-member-card,
 html[data-theme="dark"] .group-join-request-row,
-html[data-theme="dark"] .group-cat-item,
 html[data-theme="dark"] .group-invite-user-row,
-html[data-theme="dark"] .group-empty,
-html[data-theme="dark"] .group-cat-empty {
+html[data-theme="dark"] .group-empty {
   background: var(--card-solid);
   border-color: var(--border);
   color: var(--text);
@@ -1620,22 +1616,32 @@ html[data-theme="dark"] .group-card:hover .group-card-arrow {
   color: var(--primary);
 }
 
-/* Groups: Kategorie-/Subgruppen-Manager-Karte */
-html[data-theme="dark"] .group-cat-manager {
-  background: var(--card-solid);
+/* Gruppeneinstellungen (gsx-*) */
+html[data-theme="dark"] .gsx-row,
+html[data-theme="dark"] .gsx-role,
+html[data-theme="dark"] .gsx-switch-row {
+  background: rgba(255, 255, 255, 0.03);
   border-color: var(--border);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
-  color: var(--text);
 }
-html[data-theme="dark"] .group-cat-manager-header h4 {
-  color: var(--text);
+html[data-theme="dark"] .gsx-perm,
+html[data-theme="dark"] .gsx-member,
+html[data-theme="dark"] .gsx-icon-btn,
+html[data-theme="dark"] .gs-cat-del-btn {
+  background: var(--surface-2);
+  border-color: var(--border);
 }
-html[data-theme="dark"] .group-cat-add-btn {
-  background: rgba(77, 163, 255, 0.16);
-  color: var(--primary);
+html[data-theme="dark"] .gsx-role.is-open {
+  background: color-mix(in srgb, var(--role) 7%, var(--card-solid));
 }
-html[data-theme="dark"] .group-cat-add-btn:hover {
-  background: rgba(77, 163, 255, 0.26);
+html[data-theme="dark"] .gsx-member.is-on {
+  background: color-mix(in srgb, var(--primary) 16%, var(--surface-2));
+  border-color: var(--primary);
+}
+html[data-theme="dark"] .gsx-avatars > * {
+  box-shadow: 0 0 0 2px var(--card-solid);
+}
+html[data-theme="dark"] .gsx-color.is-on {
+  box-shadow: 0 0 0 2px var(--card-solid), 0 0 0 4px var(--c);
 }
 
 /* Sidebar Kategorie-Zähler (Badge rechts) */

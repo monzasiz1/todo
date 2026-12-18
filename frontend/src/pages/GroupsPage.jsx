@@ -2089,30 +2089,30 @@ function GroupDetail({ groupId, onBack }) {
             </div>
             <div>
               <h3 className="gs-page-title">Gruppeneinstellungen</h3>
-              <p className="gs-page-sub">Branding, Kategorien und sensible Aktionen</p>
+              <p className="gs-page-sub">Profil, Untergruppen, Rollen und Kategorien</p>
             </div>
           </div>
           <div className="group-settings-layout">
-            <div style={{ gridColumn: '1 / -1' }}>
-              <SubgroupManager groupId={groupId} members={members} subgroups={subgroups} onRefresh={() => fetchGroup(groupId)} />
+            <div className="gsx-col gsx-col-side">
+              <GroupSettings
+                group={currentGroup}
+                onUpdate={(data) => updateGroup(groupId, data)}
+                onDelete={async () => {
+                  await deleteGroup(groupId);
+                  addToast('Gruppe gelöscht');
+                  onBack();
+                }}
+                isOwner={myRole === 'owner'}
+              />
             </div>
-            <div style={{ gridColumn: '1 / -1' }}>
+            <div className="gsx-col gsx-col-main">
+              <SubgroupManager groupId={groupId} members={members} subgroups={subgroups} onRefresh={() => fetchGroup(groupId)} />
               <GroupCustomRolesPanel
                 groupId={groupId}
                 currentGroup={currentGroup}
               />
+              <GroupCategoryManager groupId={groupId} />
             </div>
-            <GroupCategoryManager groupId={groupId} />
-            <GroupSettings
-              group={currentGroup}
-              onUpdate={(data) => updateGroup(groupId, data)}
-              onDelete={async () => {
-                await deleteGroup(groupId);
-                addToast('Gruppe gelöscht');
-                onBack();
-              }}
-              isOwner={myRole === 'owner'}
-            />
           </div>
         </>
       )}
@@ -2372,6 +2372,7 @@ function SubgroupManager({ groupId, members, subgroups, onRefresh }) {
   const [editColor, setEditColor] = useState('#007AFF');
   const [editMembers, setEditMembers] = useState([]);
   const [editSaving, setEditSaving] = useState(false);
+  const addToast = useTaskStore((s) => s.addToast);
 
   const toggleMember = (userId) => {
     setSelectedMembers((prev) =>
@@ -2395,8 +2396,8 @@ function SubgroupManager({ groupId, members, subgroups, onRefresh }) {
       setSelectedMembers([]);
       setShowForm(false);
       onRefresh();
-    } catch {
-      /* ignore */
+    } catch (err) {
+      addToast(err?.message || 'Aktion fehlgeschlagen', 'error');
     } finally {
       setSaving(false);
     }
@@ -2427,8 +2428,8 @@ function SubgroupManager({ groupId, members, subgroups, onRefresh }) {
       });
       cancelEdit();
       onRefresh();
-    } catch {
-      /* ignore */
+    } catch (err) {
+      addToast(err?.message || 'Aktion fehlgeschlagen', 'error');
     } finally {
       setEditSaving(false);
     }
@@ -2439,8 +2440,8 @@ function SubgroupManager({ groupId, members, subgroups, onRefresh }) {
     try {
       await api.deleteGroupSubgroup(groupId, subgroupId);
       onRefresh();
-    } catch {
-      /* ignore */
+    } catch (err) {
+      addToast(err?.message || 'Aktion fehlgeschlagen', 'error');
     } finally {
       setDeletingId(null);
     }
@@ -2449,302 +2450,171 @@ function SubgroupManager({ groupId, members, subgroups, onRefresh }) {
   const groupMembers = Array.isArray(members) ? members : [];
 
   const renderMemberPicker = (selected, onToggle) => (
-    <div
-      className="group-subgroup-member-picker"
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
-        gap: 6,
-        maxHeight: 220,
-        overflowY: 'auto',
-        padding: 4,
-      }}
-    >
+    <div className="gsx-member-grid">
       {groupMembers.map((m) => {
         const isSel = selected.includes(m.user_id);
         return (
-          <label
+          <button
+            type="button"
             key={m.user_id}
-            className={`group-subgroup-member-row ${isSel ? 'selected' : ''}`}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 8,
-              padding: '6px 10px', borderRadius: 10,
-              border: isSel ? '1px solid var(--accent, #007AFF)' : '1px solid var(--border, rgba(120,120,128,0.25))',
-              background: isSel ? 'rgba(0,122,255,0.12)' : 'transparent',
-              cursor: 'pointer', transition: 'all 120ms ease',
-            }}
+            className={`gsx-member${isSel ? ' is-on' : ''}`}
+            onClick={() => onToggle(m.user_id)}
+            aria-pressed={isSel}
           >
-            <input
-              type="checkbox"
-              checked={isSel}
-              onChange={() => onToggle(m.user_id)}
-              style={{ display: 'none' }}
-            />
-            <AvatarBadge name={m.name} color={m.avatar_color || '#007AFF'} avatarUrl={m.avatar_url} size={26} />
-            <span className="group-subgroup-member-name" style={{ flex: 1, fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</span>
-            <span
-              className={`group-subgroup-check ${isSel ? 'on' : ''}`}
-              style={{
-                width: 18, height: 18, borderRadius: '50%',
-                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                border: isSel ? 'none' : '1px solid var(--border, rgba(120,120,128,0.35))',
-                background: isSel ? 'var(--accent, #007AFF)' : 'transparent',
-                color: '#fff', flexShrink: 0,
-              }}
-            >
-              {isSel ? <Check size={12} /> : null}
-            </span>
-          </label>
+            <AvatarBadge name={m.name} color={m.avatar_color || '#007AFF'} avatarUrl={m.avatar_url} size={28} />
+            <span className="gsx-member-name">{m.name}</span>
+            <span className="gsx-check">{isSel ? <Check size={12} strokeWidth={3} /> : null}</span>
+          </button>
         );
       })}
     </div>
   );
 
   const renderColorPresets = (value, onPick) => (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+    <div className="gsx-colors">
       {ROLE_COLOR_PRESETS.map((c) => (
         <button
           key={c}
           type="button"
           onClick={() => onPick(c)}
-          title={c}
-          style={{
-            width: 22, height: 22, borderRadius: '50%',
-            background: c, cursor: 'pointer',
-            border: value?.toLowerCase() === c.toLowerCase() ? '2px solid var(--text-primary, #fff)' : '2px solid transparent',
-            boxShadow: '0 0 0 1px rgba(0,0,0,0.2)',
-            padding: 0,
-          }}
+          aria-label={`Farbe ${c}`}
+          className={`gsx-color${value?.toLowerCase() === c.toLowerCase() ? ' is-on' : ''}`}
+          style={{ '--c': c }}
         />
       ))}
-      <input
-        type="color"
-        value={value}
-        onChange={(e) => onPick(e.target.value)}
-        style={{ width: 30, height: 22, border: 'none', borderRadius: 6, cursor: 'pointer', padding: 0, background: 'transparent' }}
-        title="Eigene Farbe"
-      />
+      <label className="gsx-color gsx-color-custom" title="Eigene Farbe">
+        <Palette size={13} />
+        <input type="color" value={value} onChange={(e) => onPick(e.target.value)} />
+      </label>
     </div>
   );
 
+  const renderEditor = ({ nameVal, setNameVal, colorVal, setColorVal, membersSel, onToggleMember, onCancel, onSubmit, submitting, submitLabel, busyLabel }) => (
+    <div className="gsx-editor">
+      <div className="gsx-editor-name">
+        <span className="gsx-dot gsx-dot-lg" style={{ background: colorVal }} />
+        <input
+          className="gs-input"
+          value={nameVal}
+          onChange={(e) => setNameVal(e.target.value)}
+          placeholder="Name der Untergruppe"
+          maxLength={60}
+          autoFocus
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') onCancel();
+            if (e.key === 'Enter' && nameVal.trim()) onSubmit();
+          }}
+        />
+      </div>
+      <div className="gsx-sub-label">Farbe</div>
+      {renderColorPresets(colorVal, setColorVal)}
+      <div className="gsx-sub-label">
+        Mitglieder <span>{membersSel.length} ausgewählt</span>
+      </div>
+      {groupMembers.length === 0
+        ? <div className="gsx-note">Noch keine Mitglieder in der Gruppe.</div>
+        : renderMemberPicker(membersSel, onToggleMember)}
+      <div className="gsx-editor-actions">
+        <button type="button" className="gsx-btn-ghost" onClick={onCancel}>Abbrechen</button>
+        <button type="button" className="gsx-btn-primary" onClick={onSubmit} disabled={!nameVal.trim() || submitting}>
+          {submitting ? busyLabel : submitLabel}
+        </button>
+      </div>
+    </div>
+  );
+
+  const closeCreateForm = () => { setShowForm(false); setName(''); setSelectedMembers([]); };
+
   return (
-    <div className="group-cat-manager">
-      <div className="group-cat-manager-header">
-        <h4>Untergruppen</h4>
+    <section className="gs-card gsx-card">
+      <div className="gs-card-header">
+        <div className="gs-card-header-icon" style={{ background: 'rgba(52,199,89,0.13)', color: '#34C759' }}>
+          <Users size={16} />
+        </div>
+        <div className="gs-card-header-text">
+          <h4>Untergruppen</h4>
+          <p>Sichtbarkeit auf bestimmte Mitglieder begrenzen</p>
+        </div>
         <button
-          className="group-cat-add-btn"
-          onClick={() => { setShowForm((v) => !v); if (editingId) cancelEdit(); }}
+          type="button"
+          className={`gsx-head-btn${showForm ? ' is-cancel' : ''}`}
+          onClick={() => { if (showForm) { closeCreateForm(); } else { setShowForm(true); if (editingId) cancelEdit(); } }}
         >
-          {showForm ? <X size={14} /> : <Plus size={14} />} {showForm ? 'Abbrechen' : 'Neue Untergruppe'}
+          {showForm ? <X size={14} /> : <Plus size={14} />}
+          <span>{showForm ? 'Abbrechen' : 'Neu'}</span>
         </button>
       </div>
 
-      {showForm && (
-        <div
-          className="group-subgroup-form"
-          style={{
-            padding: 12, borderRadius: 12, marginBottom: 12,
-            background: 'var(--bg-secondary, rgba(255,255,255,0.03))',
-            border: '1px solid var(--border, rgba(120,120,128,0.2))',
-          }}
-        >
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <span
-              style={{
-                width: 14, height: 14, borderRadius: '50%',
-                background: color, flexShrink: 0,
-                boxShadow: '0 0 0 1px rgba(0,0,0,0.25)',
-              }}
-            />
-            <input
-              className="group-cat-input"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Name der Untergruppe"
-              style={{ flex: 1 }}
-              autoFocus
-            />
-          </div>
-          {renderColorPresets(color, setColor)}
-          <div style={{ marginTop: 12 }}>
-            <p style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
-              Mitglieder ({selectedMembers.length} ausgewählt)
-            </p>
-            {renderMemberPicker(selectedMembers, toggleMember)}
-          </div>
-          <div style={{ display: 'flex', gap: 8, marginTop: 12, justifyContent: 'flex-end' }}>
-            <button
-              type="button"
-              onClick={() => { setShowForm(false); setName(''); setSelectedMembers([]); }}
-              style={{
-                padding: '8px 14px', borderRadius: 8, fontSize: 13, fontWeight: 600,
-                background: 'transparent', color: 'var(--text-secondary)',
-                border: '1px solid var(--border, rgba(120,120,128,0.25))', cursor: 'pointer',
-              }}
-            >
-              Abbrechen
-            </button>
-            <button
-              className="group-cat-save-btn"
-              onClick={handleCreate}
-              disabled={!name.trim() || saving}
-            >
-              {saving ? 'Erstellen...' : 'Untergruppe erstellen'}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {subgroups.length === 0 && !showForm && (
-        <p className="group-cat-empty">Noch keine Untergruppen. Erstelle eine, um Sichtbarkeit einzuschraenken.</p>
-      )}
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {subgroups.map((sg) => {
-          const sgMembers = Array.isArray(sg.members) ? sg.members : [];
-          const isEditing = editingId === sg.id;
-          if (isEditing) {
-            return (
-              <div
-                key={sg.id}
-                style={{
-                  padding: 12, borderRadius: 12,
-                  background: 'var(--bg-secondary, rgba(255,255,255,0.03))',
-                  border: '1px solid var(--accent, #007AFF)',
-                }}
-              >
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <span
-                    style={{
-                      width: 14, height: 14, borderRadius: '50%',
-                      background: editColor, flexShrink: 0,
-                      boxShadow: '0 0 0 1px rgba(0,0,0,0.25)',
-                    }}
-                  />
-                  <input
-                    className="group-cat-input"
-                    value={editName}
-                    onChange={(e) => setEditName(e.target.value)}
-                    placeholder="Name der Untergruppe"
-                    style={{ flex: 1 }}
-                    autoFocus
-                  />
-                </div>
-                {renderColorPresets(editColor, setEditColor)}
-                <div style={{ marginTop: 12 }}>
-                  <p style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
-                    Mitglieder ({editMembers.length} ausgewählt)
-                  </p>
-                  {renderMemberPicker(editMembers, toggleEditMember)}
-                </div>
-                <div style={{ display: 'flex', gap: 8, marginTop: 12, justifyContent: 'flex-end' }}>
-                  <button
-                    type="button"
-                    onClick={cancelEdit}
-                    style={{
-                      padding: '8px 14px', borderRadius: 8, fontSize: 13, fontWeight: 600,
-                      background: 'transparent', color: 'var(--text-secondary)',
-                      border: '1px solid var(--border, rgba(120,120,128,0.25))', cursor: 'pointer',
-                    }}
-                  >
-                    Abbrechen
-                  </button>
-                  <button
-                    className="group-cat-save-btn"
-                    onClick={handleSaveEdit}
-                    disabled={!editName.trim() || editSaving}
-                  >
-                    {editSaving ? 'Speichern...' : 'Speichern'}
-                  </button>
-                </div>
-              </div>
-            );
-          }
-          return (
-            <div
-              key={sg.id}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 12,
-                padding: '10px 12px', borderRadius: 12,
-                background: 'var(--bg-secondary, rgba(255,255,255,0.03))',
-                border: '1px solid var(--border, rgba(120,120,128,0.18))',
-                transition: 'border-color 120ms ease',
-              }}
-            >
-              <span
-                style={{
-                  width: 12, height: 12, borderRadius: '50%',
-                  background: sg.color || '#007AFF', flexShrink: 0,
-                  boxShadow: '0 0 0 1px rgba(0,0,0,0.25)',
-                }}
-              />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <span className="group-cat-name" style={{ fontWeight: 600 }}>{sg.name}</span>
-                  <span
-                    style={{
-                      fontSize: 11, color: 'var(--text-tertiary)',
-                      padding: '2px 8px', borderRadius: 999,
-                      background: 'var(--bg-tertiary, rgba(120,120,128,0.15))',
-                    }}
-                  >
-                    {sgMembers.length === 0 ? 'Alle Mitglieder' : `${sgMembers.length} ${sgMembers.length === 1 ? 'Person' : 'Personen'}`}
-                  </span>
-                </div>
-                {sgMembers.length > 0 && (
-                  <div style={{ display: 'flex', gap: 4, marginTop: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                    {sgMembers.slice(0, 8).map((m) => (
-                      <AvatarBadge key={m.user_id} name={m.name} color={m.avatar_color || '#007AFF'} avatarUrl={m.avatar_url} size={24} title={m.name} />
-                    ))}
-                    {sgMembers.length > 8 && (
-                      <span
-                        style={{
-                          width: 24, height: 24, borderRadius: '50%',
-                          background: 'var(--bg-tertiary, rgba(120,120,128,0.2))',
-                          color: 'var(--text-secondary)',
-                          fontSize: 11, fontWeight: 600,
-                          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                        }}
+      {(showForm || subgroups.length > 0) ? (
+        <div className="gsx-body">
+          {showForm && renderEditor({
+            nameVal: name, setNameVal: setName,
+            colorVal: color, setColorVal: setColor,
+            membersSel: selectedMembers, onToggleMember: toggleMember,
+            onCancel: closeCreateForm, onSubmit: handleCreate,
+            submitting: saving, submitLabel: 'Untergruppe erstellen', busyLabel: 'Wird erstellt…',
+          })}
+          {subgroups.length > 0 && (
+            <div className="gsx-list">
+              {subgroups.map((sg) => {
+                const sgMembers = Array.isArray(sg.members) ? sg.members : [];
+                if (editingId === sg.id) {
+                  return (
+                    <div key={sg.id}>
+                      {renderEditor({
+                        nameVal: editName, setNameVal: setEditName,
+                        colorVal: editColor, setColorVal: setEditColor,
+                        membersSel: editMembers, onToggleMember: toggleEditMember,
+                        onCancel: cancelEdit, onSubmit: handleSaveEdit,
+                        submitting: editSaving, submitLabel: 'Speichern', busyLabel: 'Speichert…',
+                      })}
+                    </div>
+                  );
+                }
+                return (
+                  <div key={sg.id} className="gsx-row">
+                    <span className="gsx-dot" style={{ background: sg.color || '#007AFF' }} />
+                    <div className="gsx-row-main">
+                      <div className="gsx-row-title">
+                        <span className="gsx-row-name">{sg.name}</span>
+                        <span className="gsx-chip">
+                          {sgMembers.length === 0 ? 'Alle Mitglieder' : `${sgMembers.length} ${sgMembers.length === 1 ? 'Person' : 'Personen'}`}
+                        </span>
+                      </div>
+                      {sgMembers.length > 0 && (
+                        <div className="gsx-avatars">
+                          {sgMembers.slice(0, 8).map((m) => (
+                            <AvatarBadge key={m.user_id} name={m.name} color={m.avatar_color || '#007AFF'} avatarUrl={m.avatar_url} size={24} title={m.name} />
+                          ))}
+                          {sgMembers.length > 8 && <span className="gsx-avatar-more">+{sgMembers.length - 8}</span>}
+                        </div>
+                      )}
+                    </div>
+                    <div className="gsx-row-actions">
+                      <button type="button" className="gsx-icon-btn" onClick={() => startEdit(sg)} title="Untergruppe bearbeiten" aria-label="Bearbeiten">
+                        <Pencil size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="gsx-icon-btn is-danger"
+                        onClick={() => handleDelete(sg.id)}
+                        disabled={deletingId === sg.id}
+                        title="Untergruppe löschen"
+                        aria-label="Löschen"
                       >
-                        +{sgMembers.length - 8}
-                      </span>
-                    )}
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                   </div>
-                )}
-              </div>
-              <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
-                <button
-                  onClick={() => startEdit(sg)}
-                  title="Untergruppe bearbeiten"
-                  style={{
-                    width: 32, height: 32, borderRadius: 8,
-                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                    background: 'transparent',
-                    border: '1px solid var(--border, rgba(120,120,128,0.2))',
-                    color: 'var(--text-secondary)', cursor: 'pointer',
-                    transition: 'all 120ms ease',
-                  }}
-                >
-                  <Pencil size={14} />
-                </button>
-                <button
-                  className="group-cat-delete-btn"
-                  onClick={() => handleDelete(sg.id)}
-                  disabled={deletingId === sg.id}
-                  title="Untergruppe löschen"
-                  style={{
-                    width: 32, height: 32, borderRadius: 8,
-                    display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                  }}
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
+                );
+              })}
             </div>
-          );
-        })}
-      </div>
-    </div>
+          )}
+        </div>
+      ) : (
+        <div className="gs-empty">Noch keine Untergruppen. Erstelle eine, um die Sichtbarkeit einzuschränken.</div>
+      )}
+    </section>
   );
 }
 
@@ -2775,104 +2645,22 @@ const DEFAULT_PERMISSIONS_FALLBACK = {
 const ROLE_COLOR_PRESETS = ['#FF3B30', '#FF9500', '#FFCC00', '#34C759', '#007AFF', '#5856D6', '#AF52DE', '#FF2D55', '#8E8E93'];
 
 // Kompakte Permission-Pill (Icon + Kuerzel, toggle bei Klick)
-function PermissionPill({ def, active, onToggle, disabled, size = 'md' }) {
+function PermissionPill({ def, active, onToggle, disabled }) {
   const Icon = def.icon;
-  const dim = size === 'sm' ? { pad: '6px 9px', icon: 13, font: 11 } : { pad: '8px 11px', icon: 15, font: 12 };
   return (
     <button
       type="button"
       onClick={onToggle}
       disabled={disabled}
+      role="switch"
+      aria-checked={active}
       title={def.label + (active ? ' (an)' : ' (aus)')}
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 6,
-        padding: dim.pad, borderRadius: 999,
-        border: active ? '1px solid var(--accent, #007AFF)' : '1px solid var(--border, rgba(120,120,128,0.25))',
-        background: active ? 'rgba(0,122,255,0.14)' : 'transparent',
-        color: active ? 'var(--accent, #007AFF)' : 'var(--text-secondary, #8E8E93)',
-        fontSize: dim.font, fontWeight: 600,
-        cursor: disabled ? 'wait' : 'pointer',
-        opacity: disabled ? 0.6 : 1,
-        transition: 'all 140ms ease',
-        whiteSpace: 'nowrap',
-      }}
+      className={`gsx-perm${active ? ' is-on' : ''}`}
     >
-      <Icon size={dim.icon} />
-      <span>{def.short}</span>
+      <span className="gsx-perm-ic"><Icon size={14} /></span>
+      <span className="gsx-perm-label">{def.label}</span>
+      <span className="gsx-perm-switch" aria-hidden="true" />
     </button>
-  );
-}
-
-function GroupPermissionsPanel({ groupId, currentGroup }) {
-  const updateGroupPermissions = useGroupStore((s) => s.updateGroupPermissions);
-  const addToast = useTaskStore((s) => s.addToast);
-  const initial = useMemo(() => ({
-    ...DEFAULT_PERMISSIONS_FALLBACK,
-    ...(currentGroup?.member_permissions || {}),
-  }), [currentGroup?.member_permissions]);
-  const [perms, setPerms] = useState(initial);
-  const [saving, setSaving] = useState(null);
-  const [expanded, setExpanded] = useState(false);
-
-  useEffect(() => { setPerms(initial); }, [initial]);
-
-  const activeCount = Object.values(perms).filter(Boolean).length;
-
-  const togglePerm = async (key) => {
-    if (saving) return;
-    const next = { ...perms, [key]: !perms[key] };
-    setPerms(next);
-    setSaving(key);
-    try {
-      await updateGroupPermissions(groupId, { [key]: next[key] });
-    } catch (err) {
-      setPerms(perms);
-      addToast(err?.message || 'Speichern fehlgeschlagen');
-    } finally {
-      setSaving(null);
-    }
-  };
-
-  return (
-    <div style={panelStyle}>
-      <button
-        type="button"
-        onClick={() => setExpanded((v) => !v)}
-        style={{
-          display: 'flex', alignItems: 'center', gap: 10, width: '100%',
-          background: 'transparent', border: 'none', padding: 0,
-          cursor: 'pointer', textAlign: 'left',
-        }}
-      >
-        <div style={iconBadgeStyle('rgba(0,122,255,0.12)', 'var(--accent, #007AFF)')}>
-          <Shield size={16} />
-        </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 14, fontWeight: 700 }}>Standard-Berechtigungen</div>
-          <div style={{ fontSize: 11, opacity: 0.65, marginTop: 1 }}>
-            {activeCount}/{PERMISSION_DEFS.length} aktiv &middot; gilt für Mitglieder ohne eigene Rolle
-          </div>
-        </div>
-        <ChevronDown size={16} style={{
-          transform: expanded ? 'rotate(180deg)' : 'rotate(0)',
-          transition: 'transform 180ms', opacity: 0.6,
-        }} />
-      </button>
-
-      {expanded && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
-          {PERMISSION_DEFS.map((def) => (
-            <PermissionPill
-              key={def.key}
-              def={def}
-              active={!!perms[def.key]}
-              disabled={!!saving}
-              onToggle={() => togglePerm(def.key)}
-            />
-          ))}
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -2899,6 +2687,8 @@ function GroupCustomRolesPanel({ groupId, currentGroup }) {
   };
 
   const handleCreate = async () => {
+    if (creating) return;
+    setCreating(true);
     try {
       const role = await createCustomRole(groupId, {
         name: `Rolle ${roles.length + 1}`,
@@ -2908,40 +2698,32 @@ function GroupCustomRolesPanel({ groupId, currentGroup }) {
       setEditingId(role.id);
       setExpanded(true);
     } catch (err) {
-      addToast(err?.message || 'Anlegen fehlgeschlagen');
+      addToast(err?.message || 'Anlegen fehlgeschlagen', 'error');
     } finally {
       setCreating(false);
     }
   };
 
   return (
-    <div style={panelStyle}>
+    <section className="gs-card gsx-card">
       <button
         type="button"
+        className={`gs-card-header gsx-head-toggle${expanded ? '' : ' is-collapsed'}`}
         onClick={() => setExpanded((v) => !v)}
-        style={{
-          display: 'flex', alignItems: 'center', gap: 10, width: '100%',
-          background: 'transparent', border: 'none', padding: 0,
-          cursor: 'pointer', textAlign: 'left',
-        }}
+        aria-expanded={expanded}
       >
-        <div style={iconBadgeStyle('rgba(175,82,222,0.14)', '#AF52DE')}>
+        <div className="gs-card-header-icon" style={{ background: 'rgba(175,82,222,0.14)', color: '#AF52DE' }}>
           <Crown size={16} />
         </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 14, fontWeight: 700 }}>Rollen &amp; Berechtigungen</div>
-          <div style={{ fontSize: 11, opacity: 0.65, marginTop: 1 }}>
-            1 Standard &middot; {roles.length} {roles.length === 1 ? 'eigene Rolle' : 'eigene Rollen'}
-          </div>
+        <div className="gs-card-header-text">
+          <h4>Rollen &amp; Berechtigungen</h4>
+          <p>1 Standard &middot; {roles.length} {roles.length === 1 ? 'eigene Rolle' : 'eigene Rollen'}</p>
         </div>
-        <ChevronDown size={16} style={{
-          transform: expanded ? 'rotate(180deg)' : 'rotate(0)',
-          transition: 'transform 180ms', opacity: 0.6,
-        }} />
+        <ChevronDown size={18} className={`gsx-chev${expanded ? ' is-open' : ''}`} />
       </button>
 
       {expanded && (
-        <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="gsx-body gsx-roles">
           {/* Standard-Rolle (synthetic) */}
           <CustomRoleRow
             role={defaultRole}
@@ -2957,12 +2739,8 @@ function GroupCustomRolesPanel({ groupId, currentGroup }) {
             isDefault
           />
           {roles.length === 0 && (
-            <div style={{
-              fontSize: 12, opacity: 0.65, padding: '10px',
-              background: 'var(--hover, rgba(120,120,128,0.06))',
-              borderRadius: 10, textAlign: 'center',
-            }}>
-              Lege zusaetzlich eigene Rollen an, z.B. "Moderator", "Gast" oder "Editor". Mitglieder mit eigener Rolle ignorieren die Standardrechte.
+            <div className="gsx-note">
+              Lege zusätzlich eigene Rollen an, z. B. „Moderator“, „Gast“ oder „Editor“. Mitglieder mit eigener Rolle ignorieren die Standardrechte.
             </div>
           )}
           {roles.map((role) => (
@@ -2979,28 +2757,17 @@ function GroupCustomRolesPanel({ groupId, currentGroup }) {
                   setEditingId(null);
                   addToast('Rolle gelöscht');
                 } catch (err) {
-                  addToast(err?.message || 'Löschen fehlgeschlagen');
+                  addToast(err?.message || 'Löschen fehlgeschlagen', 'error');
                 }
               }}
             />
           ))}
-          <button
-            type="button"
-            onClick={() => { setCreating(true); handleCreate(); }}
-            disabled={creating}
-            style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-              padding: '10px 12px', borderRadius: 10,
-              border: '1px dashed var(--border, rgba(120,120,128,0.35))',
-              background: 'transparent', color: 'var(--accent, #007AFF)',
-              fontSize: 13, fontWeight: 600, cursor: 'pointer',
-            }}
-          >
-            <Plus size={15} /> Neue Rolle
+          <button type="button" className="gsx-add-dashed" onClick={handleCreate} disabled={creating}>
+            <Plus size={15} /> {creating ? 'Wird angelegt…' : 'Neue Rolle'}
           </button>
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -3017,121 +2784,95 @@ function CustomRoleRow({ role, expanded, onToggle, onUpdate, onDelete, isDefault
     setPerms({ ...DEFAULT_PERMISSIONS_FALLBACK, ...(role.permissions || {}) });
   }, [role.id, role.name, role.color, role.permissions]);
 
-  const activeCount = Object.values(perms).filter(Boolean).length;
+  const activeCount = PERMISSION_DEFS.filter((d) => !!perms[d.key]).length;
 
   const togglePerm = async (key) => {
     if (saving) return;
+    const prev = perms;
     const next = { ...perms, [key]: !perms[key] };
     setPerms(next);
     setSaving(key);
     try {
       await onUpdate({ name, color, permissions: next });
     } catch (err) {
-      setPerms(perms);
-      addToast(err?.message || 'Speichern fehlgeschlagen');
+      setPerms(prev);
+      addToast(err?.message || 'Speichern fehlgeschlagen', 'error');
     } finally {
       setSaving(null);
     }
   };
 
   const saveMeta = async () => {
-    if (name === role.name && color === role.color) return;
+    const trimmed = name.trim();
+    if (!trimmed) { setName(role.name); return; }
+    if (trimmed === role.name && color === role.color) return;
     setSaving('meta');
     try {
-      await onUpdate({ name, color, permissions: perms });
+      await onUpdate({ name: trimmed, color, permissions: perms });
     } catch (err) {
-      addToast(err?.message || 'Speichern fehlgeschlagen');
+      setName(role.name);
+      addToast(err?.message || 'Speichern fehlgeschlagen', 'error');
     } finally {
       setSaving(null);
     }
   };
 
+  const pickColor = (c) => {
+    if (c === color) return;
+    const prevColor = color;
+    setColor(c);
+    Promise.resolve(onUpdate({ name: name.trim() || role.name, color: c, permissions: perms })).catch((err) => {
+      setColor(prevColor);
+      addToast(err?.message || 'Speichern fehlgeschlagen', 'error');
+    });
+  };
+
   return (
-    <div style={{
-      borderRadius: 12,
-      background: 'var(--hover, rgba(120,120,128,0.06))',
-      border: '1px solid var(--border, rgba(120,120,128,0.15))',
-      overflow: 'hidden',
-    }}>
-      <button
-        type="button"
-        onClick={onToggle}
-        style={{
-          display: 'flex', alignItems: 'center', gap: 10, width: '100%',
-          padding: '8px 10px', background: 'transparent', border: 'none',
-          cursor: 'pointer', textAlign: 'left',
-        }}
-      >
-        <span style={{
-          width: 22, height: 22, borderRadius: '50%', background: role.color,
-          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-          color: '#fff', fontSize: 11, fontWeight: 700, flexShrink: 0,
-        }}>
-          {isDefault ? <Shield size={12} /> : (role.name || '?').slice(0, 1).toUpperCase()}
+    <div className={`gsx-role${expanded ? ' is-open' : ''}`} style={{ '--role': color || '#8E8E93' }}>
+      <button type="button" className="gsx-role-head" onClick={onToggle} aria-expanded={expanded}>
+        <span className="gsx-role-avatar">
+          {isDefault ? <Shield size={13} /> : (name || role.name || '?').slice(0, 1).toUpperCase()}
         </span>
-        <span style={{ flex: 1, minWidth: 0, fontWeight: 600, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {role.name}
-        </span>
-        {isDefault && (
-          <span style={{
-            fontSize: 10, fontWeight: 700, letterSpacing: 0.3,
-            padding: '2px 7px', borderRadius: 999,
-            background: 'rgba(0,122,255,0.14)', color: 'var(--accent, #007AFF)',
-            textTransform: 'uppercase', flexShrink: 0,
-          }}>Standard</span>
-        )}
-        <span style={{ fontSize: 11, opacity: 0.6 }}>{activeCount}/{PERMISSION_DEFS.length}</span>
-        <ChevronDown size={14} style={{
-          transform: expanded ? 'rotate(180deg)' : 'rotate(0)',
-          transition: 'transform 180ms', opacity: 0.5,
-        }} />
+        <span className="gsx-role-name">{name || role.name}</span>
+        {isDefault && <span className="gsx-tag">Standard</span>}
+        <span className="gsx-role-count">{activeCount}/{PERMISSION_DEFS.length}</span>
+        <ChevronDown size={16} className={`gsx-chev${expanded ? ' is-open' : ''}`} />
       </button>
 
       {expanded && (
-        <div style={{ padding: '4px 10px 10px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="gsx-role-body">
           {!isDefault && (
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div className="gsx-role-meta">
               <input
                 type="text"
+                className="gs-input"
                 value={name}
                 maxLength={40}
                 onChange={(e) => setName(e.target.value)}
                 onBlur={saveMeta}
+                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
                 placeholder="Rollenname"
-                style={{
-                  flex: 1, minWidth: 0,
-                  padding: '7px 10px', borderRadius: 8, fontSize: 13,
-                  border: '1px solid var(--border, rgba(120,120,128,0.25))',
-                  background: 'var(--surface, #fff)', color: 'var(--text, inherit)',
-                }}
               />
-              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', maxWidth: 180 }}>
+              <div className="gsx-colors">
                 {ROLE_COLOR_PRESETS.map((c) => (
                   <button
                     key={c}
                     type="button"
-                    onClick={() => { setColor(c); onUpdate({ name, color: c, permissions: perms }).catch(() => {}); }}
+                    onClick={() => pickColor(c)}
                     aria-label={`Farbe ${c}`}
-                    style={{
-                      width: 18, height: 18, borderRadius: '50%', background: c,
-                      border: color === c ? '2px solid var(--text, #000)' : '1px solid rgba(255,255,255,0.4)',
-                      cursor: 'pointer', padding: 0,
-                    }}
+                    className={`gsx-color${color === c ? ' is-on' : ''}`}
+                    style={{ '--c': c }}
                   />
                 ))}
               </div>
             </div>
           )}
           {isDefault && (
-            <div style={{
-              fontSize: 12, opacity: 0.7, padding: '6px 10px', borderRadius: 8,
-              background: 'rgba(0,122,255,0.08)', color: 'var(--text-secondary, #555)',
-              lineHeight: 1.45,
-            }}>
+            <div className="gsx-note">
               Diese Berechtigungen gelten für alle Mitglieder, die keine eigene Rolle zugewiesen bekommen.
             </div>
           )}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+          <div className="gsx-perms">
             {PERMISSION_DEFS.map((def) => (
               <PermissionPill
                 key={def.key}
@@ -3139,23 +2880,13 @@ function CustomRoleRow({ role, expanded, onToggle, onUpdate, onDelete, isDefault
                 active={!!perms[def.key]}
                 disabled={!!saving}
                 onToggle={() => togglePerm(def.key)}
-                size="sm"
               />
             ))}
           </div>
           {!isDefault && onDelete && (
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button
-                type="button"
-                onClick={onDelete}
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 5,
-                  padding: '6px 10px', borderRadius: 8,
-                  background: 'rgba(255,59,48,0.12)', color: '#FF3B30',
-                  border: 'none', fontSize: 12, fontWeight: 600, cursor: 'pointer',
-                }}
-              >
-                <Trash2 size={12} /> Rolle löschen
+            <div className="gsx-role-foot">
+              <button type="button" className="gsx-btn-danger" onClick={onDelete}>
+                <Trash2 size={13} /> Rolle löschen
               </button>
             </div>
           )}
@@ -3164,19 +2895,6 @@ function CustomRoleRow({ role, expanded, onToggle, onUpdate, onDelete, isDefault
     </div>
   );
 }
-
-// Inline-Helpers
-const panelStyle = {
-  background: 'var(--surface, #fff)',
-  border: '1px solid var(--border, rgba(120,120,128,0.18))',
-  borderRadius: 14,
-  padding: 12,
-};
-const iconBadgeStyle = (bg, color) => ({
-  width: 30, height: 30, borderRadius: 9,
-  background: bg, color,
-  display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-});
 
 // Compact custom-role assignment select in member rows
 function MemberCustomRoleSelect({ groupId, member, roles }) {
@@ -3552,7 +3270,6 @@ function GroupCategoryManager({ groupId }) {
                   title="Löschen"
                 >
                   <Trash2 size={14} />
-                  <span className="gs-cat-del-label">Löschen</span>
                 </button>
               </div>
             );
@@ -3605,6 +3322,7 @@ function GroupSettings({ group, onUpdate, onDelete, isOwner }) {
         </div>
       </div>
 
+      <div className="gsx-profile-hero" style={{ '--gc': color || '#007AFF' }}>
       <div className="gs-avatar-upload-area" onClick={() => fileInputRef.current?.click()}>
         <AvatarBadge
           name={name || '?'}
@@ -3623,11 +3341,16 @@ function GroupSettings({ group, onUpdate, onDelete, isOwner }) {
           className="gs-file-hidden"
         />
       </div>
-      {imageUrl && (
+      {imageUrl ? (
         <button type="button" className="gs-remove-photo-btn" onClick={() => setImageUrl(null)}>
           Foto entfernen
         </button>
+      ) : (
+        <button type="button" className="gs-remove-photo-btn is-add" onClick={() => fileInputRef.current?.click()}>
+          Foto hinzufügen
+        </button>
       )}
+      </div>
 
       <div className="gs-form">
         <div className="gs-field">
@@ -3668,26 +3391,25 @@ function GroupSettings({ group, onUpdate, onDelete, isOwner }) {
           </div>
         </div>
 
-        <button className="gs-save-btn" onClick={handleSave} disabled={saving}>
+        <div className="gsx-switch-row">
+          <span className="gsx-switch-ic"><Globe size={15} /></span>
+          <div className="gsx-switch-text">
+            <strong>Öffentlich auffindbar</strong>
+            <small>Nutzer finden die Gruppe über die Suche und können eine Beitrittsanfrage senden.</small>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isPublic}
+            aria-label="Gruppe öffentlich auffindbar"
+            className={`manual-task-allday-btn${isPublic ? ' on' : ''}`}
+            onClick={() => setIsPublic((v) => !v)}
+          />
+        </div>
+
+        <button className="gs-save-btn" onClick={handleSave} disabled={saving || !String(name || '').trim()}>
           {saving ? 'Wird gespeichert…' : 'Änderungen speichern'}
         </button>
-
-        <div className="gs-field gs-public-field">
-          <label className="gs-label" style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none' }}>
-            <Globe size={14} style={{ color: '#007AFF' }} />
-            <span style={{ flex: 1 }}>Gruppe öffentlich auffindbar</span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={isPublic}
-              className={`manual-task-allday-btn${isPublic ? ' on' : ''}`}
-              onClick={() => setIsPublic((v) => !v)}
-            />
-          </label>
-          <p style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.4 }}>
-            Wenn aktiv, können Nutzer diese Gruppe über die Suche finden und eine Beitrittsanfrage senden.
-          </p>
-        </div>
       </div>
 
       {isOwner && (
