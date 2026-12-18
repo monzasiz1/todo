@@ -366,14 +366,14 @@ export default function LandingPage() {
             </motion.span>
 
             <motion.h1 className="lp-hero-h1" variants={fadeUp}>
-              Ein Satz genügt.<br />
-              <span className="lp-hero-accent">BeeQu plant den Rest.</span>
+              Gemeinsam planen.<br />
+              <span className="lp-hero-accent">Ohne Chaos.</span>
             </motion.h1>
 
             <motion.p className="lp-hero-sub" variants={fadeUp}>
-              Schreib einfach „Freitag 18 Uhr Grillen mit allen“ — die KI legt Termin,
-              Erinnerung und Kategorie an und teilt ihn mit deiner Gruppe. Aufgaben,
-              Kalender, Notizen und Budget in einer App, für Familie, WG oder Team.
+              Aufgaben, Termine, Notizen und Budget an einem Ort — geteilt mit Familie,
+              WG oder Team. Jeder sieht, was ansteht und wer sich kümmert. Gäste kommen
+              per Link dazu, ganz ohne Konto.
             </motion.p>
 
             <motion.div className="lp-hero-actions" variants={fadeUp}>
