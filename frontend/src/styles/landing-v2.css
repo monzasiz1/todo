@@ -1835,3 +1835,84 @@
   .lp-rv.lp-out-down > .lp-container,
   .lp-rv.lp-out-up > .lp-container { opacity: 1; transform: none; }
 }
+
+/* ============================================================
+   PERFORMANCE II — alles raus, was beim Scrollen pro Frame neu
+   gezeichnet werden muss (Backdrop-Blur, Masken, Endlos-Animationen
+   auf Paint-Eigenschaften). Hintergründe nur noch aus weichen
+   Radial-Verläufen, die von selbst ausblenden → keine Masken nötig.
+   ============================================================ */
+
+/* Backdrop-Blur auf fixen/sticky Elementen = Neuberechnung bei jedem Scroll-Frame */
+.lp-nav-inner {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  background: linear-gradient(180deg, rgba(24,34,62,0.97), rgba(16,22,40,0.97));
+}
+.lp-mobile-cta { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(13,18,31,0.97); }
+.lp-parser,
+.lp-parser-card { -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* Endlos-Animationen, die Paint/Layout auslösen */
+.lp-hive-lit,
+.lp-hive-line::after { animation: none; }
+.lp-orb { animation: none; will-change: auto; }
+.lp-hero-orbs { -webkit-mask-image: none; mask-image: none; }
+
+/* Sektions-Hintergründe ohne Masken und Muster */
+.lp-phone-tour::after,
+.lp-event::after,
+.lp-climate::after,
+.lp-final::after,
+.lp-footer::after {
+  -webkit-mask-image: none !important;
+          mask-image: none !important;
+  transition: none;
+}
+.lp-phone-tour::after {
+  inset: 0;
+  background: radial-gradient(45% 40% at 50% 58%, color-mix(in srgb, var(--lp-active, #2f8bff) 16%, transparent), transparent 75%);
+}
+.lp-event::after {
+  inset: 0;
+  background: radial-gradient(60% 45% at 50% 30%, rgba(77,163,255,0.13), transparent 75%);
+}
+.lp-climate::after {
+  inset: 0;
+  background:
+    radial-gradient(40% 40% at 30% 60%, rgba(48,209,88,0.10), transparent 75%),
+    radial-gradient(35% 35% at 72% 40%, rgba(0,199,190,0.08), transparent 75%);
+}
+.lp-final::after {
+  inset: 0;
+  background: radial-gradient(55% 55% at 50% 100%, rgba(47,139,255,0.18), transparent 75%);
+}
+.lp-footer::after { background: linear-gradient(180deg, transparent, rgba(5,8,15,0.6)); }
+.lp-guest::after {
+  background:
+    radial-gradient(45% 60% at 82% 50%, rgba(0,199,190,0.15), transparent 70%),
+    linear-gradient(160deg, rgba(22,44,58,0.75), rgba(15,22,40,0.8) 55%, rgba(12,18,33,0.85));
+}
+@media (max-width: 720px) {
+  .lp-event::after { background: radial-gradient(80% 35% at 50% 25%, rgba(77,163,255,0.13), transparent 75%); }
+  .lp-guest::after { background: linear-gradient(160deg, rgba(22,44,58,0.75), rgba(15,22,40,0.8) 55%, rgba(12,18,33,0.85)); }
+}
+
+/* Große unscharfe Glows: als eigene Ebene rastern, damit sie nicht neu gezeichnet werden */
+.lp-event-glow,
+.lp-guest-glow,
+.lp-phone-glow { transform: translateZ(0); }
+
+/* Reveal: Ebene nur während der Bewegung */
+.lp-rv.lp-out-down > .lp-container,
+.lp-rv.lp-out-up > .lp-container { will-change: auto; }
+
+/* body hat in index.css einen FIXIERTEN Mehrfach-Verlauf → Chrome zeichnet
+   bei jedem Scroll-Frame den ganzen Viewport neu. Auf der Landing unnötig. */
+body:has(.lp) {
+  background: #0b1220 !important;
+  background-attachment: scroll !important;
+}
+.lp .lp-nav {
+  -webkit-backdrop-filter: none !important;
+          backdrop-filter: none !important;
+}
