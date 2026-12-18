@@ -200,7 +200,18 @@ function WheelCol({ items, initialValue, onChange, loop = false }) {
 
 // pageMode=true → renders as a scrollable page (mobile/tablet)
 // pageMode=false (default) → renders as a modal popup (desktop)
-export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = false, hidePrivateShareInfo = false }) {
+export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pageMode = false, hidePrivateShareInfo = false }) {
+  // Änderungen aus dem Fenster selbst (Uhrzeit-Rad, Bearbeiten) sofort
+  // anzeigen, ohne dass der Aufrufer den Termin neu laden oder schließen muss.
+  const [taskPatch, setTaskPatch] = useState(null);
+  useEffect(() => { setTaskPatch(null); }, [taskProp?.id]);
+  const task = useMemo(
+    () => (taskPatch && taskProp ? { ...taskProp, ...taskPatch } : taskProp),
+    [taskProp, taskPatch]
+  );
+  const applyTaskPatch = (updated) => {
+    if (updated && typeof updated === 'object') setTaskPatch((prev) => ({ ...(prev || {}), ...updated }));
+  };
   const toggleTask = useTaskStore((s) => s.toggleTask);
   const deleteTask = useTaskStore((s) => s.deleteTask);
   const fetchTasks = useTaskStore((s) => s.fetchTasks);
@@ -525,7 +536,8 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
     setShowDateTimeEdit(true);
   };
 
-  const handleSaveDateTime = async () => {
+  const handleSaveDateTime = async (opts = {}) => {
+    const clearDate = opts?.clear === true;
     setDtSaving(true);
     try {
       // Sicherstellen, dass Enddatum nie vor Startdatum liegt
@@ -533,15 +545,16 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
         ? dtDateEnd
         : null;
       const updates = {
-        date: dtDate || null,
-        date_end: safeDateEnd,
-        time: dtHour ? `${dtHour}:${dtMinute}` : null,
-        time_end: dtEndEnabled ? `${dtEndHour}:${dtEndMinute}` : null,
+        date: clearDate ? null : (dtDate || null),
+        date_end: clearDate ? null : safeDateEnd,
+        time: !clearDate && dtHour ? `${dtHour}:${dtMinute}` : null,
+        time_end: !clearDate && dtEndEnabled ? `${dtEndHour}:${dtEndMinute}` : null,
       };
       const { updateTask } = useTaskStore.getState();
-      await updateTask(task.id, updates);
-      addToast('Gespeichert', 'success');
-      if (onUpdated) onUpdated();
+      const updated = await updateTask(task.id, updates);
+      if (!updated) { setDtSaving(false); return; } // Fehler-Meldung kommt aus dem Store
+      applyTaskPatch({ ...updates, ...updated });
+      addToast(updates.date ? 'Datum & Uhrzeit gespeichert' : 'Datum entfernt', 'success');
       setShowDateTimeEdit(false);
     } catch {
       addToast('Fehler beim Speichern', 'error');
@@ -1485,8 +1498,8 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
               </div>
               <div className="drum-panel-footer">
                 <button type="button" className="drum-cancel" onClick={() => setShowDateTimeEdit(false)}>Abbrechen</button>
-                {task.date && <button type="button" className="drum-clear" onClick={() => { setDtDate(''); handleSaveDateTime(); }}>Löschen</button>}
-                <motion.button type="button" className="drum-save" onClick={handleSaveDateTime} disabled={dtSaving} whileTap={{ scale: 0.97 }}>
+                {task.date && <button type="button" className="drum-clear" onClick={() => handleSaveDateTime({ clear: true })}>Löschen</button>}
+                <motion.button type="button" className="drum-save" onClick={() => handleSaveDateTime()} disabled={dtSaving} whileTap={{ scale: 0.97 }}>
                   {dtSaving ? '…' : 'Speichern'}
                 </motion.button>
               </div>
@@ -2002,8 +2015,9 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
         onClose={() => setShowEdit(false)}
         onSaved={(updatedTask) => {
           fetchTasks({ dashboard: 'true', limit: '300', horizon_days: '42', completed_lookback_days: '30' }, { force: true });
-          onUpdated?.(updatedTask);
-          onClose();
+          // Nach dem Bearbeiten bleibt der Termin offen und zeigt die neuen Daten.
+          applyTaskPatch(updatedTask);
+          setShowEdit(false);
         }}
       />
     </Suspense>,
