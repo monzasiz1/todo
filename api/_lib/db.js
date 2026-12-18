@@ -40,6 +40,8 @@ async function runSchemaInit(rawQuery) {
     `CREATE INDEX IF NOT EXISTS idx_notif_log_user_type ON notification_log(user_id, type, sent_at)`,
     `ALTER TABLE users ADD COLUMN IF NOT EXISTS last_active_at TIMESTAMPTZ DEFAULT NOW()`,
     `ALTER TABLE users ADD COLUMN IF NOT EXISTS notification_prefs JSONB DEFAULT '{"reminder":true,"daily_tasks":true,"engagement":true,"team_task":true,"group_message":true}'::jsonb`,
+    // Kalender: Bundesland fuer Feiertage (geraeteuebergreifend gespeichert)
+    `ALTER TABLE users ADD COLUMN IF NOT EXISTS calendar_holiday_state VARCHAR(4) DEFAULT ''`,
     // Task location (free-text Ort / Google-Maps Query)
     `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS location TEXT`,
     // Wer hat die Aufgabe erledigt (geteilte/Gruppen-Aufgaben)
