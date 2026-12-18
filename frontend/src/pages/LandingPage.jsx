@@ -288,6 +288,25 @@ export default function LandingPage() {
     return () => { root.style.colorScheme = prev; };
   }, []);
 
+  // Sektionen blenden beim Hoch- und Runterscrollen weich ein/aus (richtungsabhängig).
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('IntersectionObserver' in window)) return undefined;
+    const els = document.querySelectorAll('.lp-phone-tour, .lp-guest, .lp-event, .lp-pricing, .lp-climate, .lp-dl, .lp-final');
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        const el = e.target;
+        if (e.isIntersecting) {
+          el.classList.remove('lp-out-up', 'lp-out-down');
+        } else {
+          el.classList.toggle('lp-out-up', e.boundingClientRect.top < 0);
+          el.classList.toggle('lp-out-down', e.boundingClientRect.top >= 0);
+        }
+      });
+    }, { threshold: 0, rootMargin: '-10% 0px -10% 0px' });
+    els.forEach((el) => { el.classList.add('lp-rv'); io.observe(el); });
+    return () => io.disconnect();
+  }, []);
+
   // Mobile sticky CTA erscheint nach dem Hero.
   useEffect(() => {
     const onScroll = () => setMobileCtaVisible(window.scrollY > window.innerHeight * 0.7);
