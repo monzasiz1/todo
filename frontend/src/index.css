@@ -41249,12 +41249,12 @@ html[data-theme="dark"] .group-tab-content > .group-task-list .task-card.task-ca
 }
 @media (max-width: 768px) {
   .dashboard-page .dash-section.dash-section .dash-section-list {
-    padding-left: 12px;
-    padding-right: 12px;
+    padding-left: 4px;
+    padding-right: 4px;
   }
   .group-tab-content > .group-task-list.group-task-list {
-    margin-left: 0;
-    margin-right: 0;
+    margin-left: -12px;
+    margin-right: -12px;
   }
 }
 
