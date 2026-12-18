@@ -631,6 +631,8 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
             </button>
           </div>
 
+          <div className="tf-title">Was &amp; Wo</div>
+          <div className="tf-section">
           {/* Title */}
           <div className="task-edit-field">
             <label><FileText size={14} /> Titel</label>
@@ -638,8 +640,8 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Aufgabe..."
-              className="task-edit-input"
+              placeholder="Titel"
+              className="task-edit-input tf-title-input"
             />
           </div>
 
@@ -665,6 +667,10 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
             />
           </div>
 
+          </div>
+
+          <div className="tf-title">Wann</div>
+          <div className="tf-section">
           {/* Date */}
           <div className="task-edit-row">
             <div className="task-edit-field flex-1">
@@ -739,11 +745,13 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
             )}
           </div>
 
-          <div className="task-edit-field" style={{ marginTop: -8 }}>
+          <div className="task-edit-field tf-switch-row">
+            <span>Ganztägig</span>
             <button
               type="button"
-              className={`task-edit-pill ${allDay ? 'active' : ''}`}
-              style={allDay ? { background: 'var(--primary)', color: '#fff' } : undefined}
+              role="switch"
+              aria-checked={allDay}
+              className={`manual-task-allday-btn${allDay ? ' on' : ''}`}
               onClick={() => {
                 setAllDay((v) => {
                   const next = !v;
@@ -755,11 +763,13 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
                   return next;
                 });
               }}
-            >
-              Ganztägig
-            </button>
+            />
           </div>
 
+          </div>
+
+          <div className="tf-title">Einordnung</div>
+          <div className="tf-section">
           {/* Priority */}
           <div className="task-edit-field">
             <label><Flag size={14} /> Priorität</label>
@@ -806,6 +816,10 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
           </div>
           )}
 
+          </div>
+
+          <div className="tf-title">Erinnerung &amp; Wiederholung</div>
+          <div className="tf-section">
           {/* Reminder */}
           <div className="task-edit-field">
             <label><Bell size={14} /> Erinnerung</label>
@@ -858,6 +872,8 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
                 />
               </div>
             )}
+          </div>
+
           </div>
 
           {/* Attachments */}

@@ -40956,3 +40956,265 @@ html[data-theme="dark"] .toast-container .toast__close:hover {
 
 /* Meldungen immer ganz vorne – auch über Vollbild-Kalender (11000) und Termin-Vollbild */
 .toast-container { z-index: 25000 !important; }
+
+/* ==================================================================
+   Erstellen & Bearbeiten: gegliederte Abschnitte statt Kasten pro Feld
+   (ManualTaskForm .tf-form und TaskEditModal .task-edit-body)
+   ================================================================== */
+.manual-task-form-panel.tf-form { gap: 4px; }
+@media (min-width: 769px) {
+  .manual-task-modal-body .manual-task-form-panel.tf-form {
+    display: flex !important;
+    flex-direction: column;
+    gap: 4px;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 24px 32px 28px;
+  }
+}
+
+.tf-title {
+  margin: 14px 8px 6px;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+.tf-section {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 14px;
+  border-radius: 18px;
+  background: var(--card-solid, #fff);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+html[data-theme="dark"] .tf-section {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.07);
+  box-shadow: none;
+}
+/* Alle Zeilen im Abschnitt: kein eigener Kasten, nur Trennlinien */
+.tf-section > *,
+html[data-theme="dark"] .tf-section > *,
+.tf-section > *:hover,
+.tf-section > *:focus-within,
+html[data-theme="dark"] .tf-section > *:hover,
+html[data-theme="dark"] .tf-section > *:focus-within {
+  margin: 0 !important;
+  padding: 12px 0 !important;
+  background: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.tf-section > * + *,
+html[data-theme="dark"] .tf-section > * + * {
+  border-top: 1px solid var(--border) !important;
+}
+html[data-theme="dark"] .tf-section > * + * { border-top-color: rgba(255, 255, 255, 0.06) !important; }
+.tf-section .task-edit-row > .task-edit-field,
+html[data-theme="dark"] .tf-section .task-edit-row > .task-edit-field {
+  margin: 0 !important;
+  padding: 0 !important;
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.tf-section .task-edit-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+}
+.tf-section .task-edit-row > .task-edit-field { flex: 1 1 0; min-width: 0; }
+
+/* Labels */
+.tf-section .task-edit-field label,
+html[data-theme="dark"] .tf-section .task-edit-field label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text-secondary);
+}
+.tf-section .task-edit-field label svg { color: var(--text-tertiary); }
+
+/* Eingaben: gefüllte, ruhige Felder */
+.tf-section .task-edit-input,
+html[data-theme="dark"] .tf-section .task-edit-input {
+  min-height: 44px;
+  padding: 10px 12px;
+  font-size: 15px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: rgba(127, 127, 127, 0.1);
+  box-shadow: none;
+  color: var(--text);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+html[data-theme="dark"] .tf-section .task-edit-input { background: rgba(255, 255, 255, 0.06); }
+.tf-section .task-edit-input:focus,
+html[data-theme="dark"] .tf-section .task-edit-input:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--primary) 60%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
+}
+.tf-section .task-edit-input:disabled { opacity: 0.4; }
+.tf-section .task-edit-textarea { min-height: 72px; resize: vertical; line-height: 1.45; }
+
+/* Titel: groß und ohne Feld-Kasten, wie in Notiz-Apps */
+.tf-section .task-edit-input.tf-title-input,
+html[data-theme="dark"] .tf-section .task-edit-input.tf-title-input {
+  min-height: 40px;
+  padding: 2px 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.tf-section .task-edit-field:has(.tf-title-input) > label { display: none; }
+
+/* Schalter-Zeilen (Ganztägig, Abstimmung, Teams) */
+.tf-section > .manual-task-allday-toggle,
+.tf-section > .tf-switch-row,
+html[data-theme="dark"] .tf-section > .manual-task-allday-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+.tf-section .task-edit-field label:has(> button[role="switch"]) {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* „+ Enddatum / + Endzeit“ als dezente Pille */
+.tf-section .task-edit-add-btn {
+  align-self: flex-end;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+
+/* Priorität: gleichmäßige Segmente */
+.tf-section .task-edit-priority-pills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.tf-section .task-edit-priority-pills .task-edit-pill {
+  min-height: 38px;
+  justify-content: center;
+  border-radius: 11px;
+  font-size: 13px;
+  font-weight: 650;
+  background: rgba(127, 127, 127, 0.1);
+  border: 0;
+}
+
+/* Kategorien: horizontal wischbar statt vieler Zeilen auf dem Handy */
+@media (max-width: 768px) {
+  .tf-section .cat-pill-picker {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin: 0 -14px;
+    padding: 2px 14px 4px;
+    scroll-padding-inline: 14px;
+  }
+  .tf-section .cat-pill-picker::-webkit-scrollbar { display: none; }
+  .tf-section .cat-pill { flex-shrink: 0; }
+}
+
+/* „Weitere Optionen“ */
+.tf-more {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 18px;
+  border: 1px dashed color-mix(in srgb, var(--primary) 35%, var(--border));
+  background: color-mix(in srgb, var(--primary) 5%, transparent);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.tf-more:hover { background: color-mix(in srgb, var(--primary) 9%, transparent); }
+.tf-more.open { border-style: solid; }
+.tf-more-ic {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+}
+.tf-more-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.tf-more-text strong { font-size: 14.5px; font-weight: 700; }
+.tf-more-text small { font-size: 12px; color: var(--text-tertiary); }
+.tf-more-chev { color: var(--text-tertiary); transition: transform 0.2s ease; }
+.tf-more.open .tf-more-chev { transform: rotate(180deg); }
+
+/* Aktionen unten: bleiben beim Scrollen sichtbar */
+.manual-task-form-panel.tf-form > .tf-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin-top: 16px !important;
+  padding: 12px 0 calc(env(safe-area-inset-bottom, 0px) + 12px) !important;
+  border-top: 0 !important;
+  background: linear-gradient(to top, var(--bg, #f2f2f7) 70%, transparent);
+}
+html[data-theme="dark"] .manual-task-form-panel.tf-form > .tf-actions {
+  background: linear-gradient(to top, #12161f 70%, transparent);
+}
+.tf-actions .task-edit-cancel,
+.tf-actions .task-edit-save {
+  min-height: 46px;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.tf-actions .task-edit-save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 26px;
+  border: 0;
+  color: #fff;
+  background: linear-gradient(135deg, #1a8cff, #5856d6);
+  box-shadow: 0 10px 22px -10px rgba(0, 122, 255, 0.6);
+}
+.tf-actions .task-edit-save:disabled { opacity: 0.45; box-shadow: none; }
+@media (max-width: 768px) {
+  .tf-actions .task-edit-save { flex: 1; }
+}
+
+/* Bearbeiten-Fenster: Abschnitte auf dem getönten Hintergrund */
+.task-edit-body > .tf-title:first-of-type { margin-top: 6px; }
