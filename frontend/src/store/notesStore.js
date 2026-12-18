@@ -395,6 +395,66 @@ export const useNotesStore = create((set, get) => ({
     }
   },
 
+  // Mehrere Notizen auf einmal verschieben (Auto-Anordnen): ALLE neuen
+  // Positionen sofort lokal setzen und als Override schuetzen, BEVOR der
+  // erste Request rausgeht. So kann kein Zwischen-Refetch (Realtime, Fokus,
+  // Polling) die Notizen auf die alten Plaetze zuruecksetzen. Gespeichert
+  // wird parallel in kleinen Paketen; schlaegt eine Notiz fehl, springt nur
+  // diese zurueck. Rueckgabe: Anzahl fehlgeschlagener Notizen.
+  moveNotes: async (moves) => {
+    const list = (moves || []).filter((m) => m && m.id != null);
+    if (list.length === 0) return { failed: 0 };
+    const before = new Map();
+    get().notes.forEach((n) => {
+      const m = list.find((mv) => noteMatchesId(n, mv.id));
+      if (m) before.set(String(m.id), { x: n.x, y: n.y });
+    });
+    set((s) => {
+      const notes = s.notes.map((n) => {
+        const m = list.find((mv) => noteMatchesId(n, mv.id));
+        return m ? { ...n, x: m.x, y: m.y } : n;
+      });
+      writeNotesCache(notes);
+      return { notes };
+    });
+    list.forEach((m) => beginOverride(resolveNoteId(m.id), { fields: { x: m.x, y: m.y } }));
+
+    let failed = 0;
+    const saveOne = async (m) => {
+      try {
+        const realId = await awaitRealId(resolveNoteId(m.id));
+        if (realId == null) { endOverride(resolveNoteId(m.id), true); return; }
+        await withRetry(() => api.updateNote?.(realId, { x: m.x, y: m.y }));
+        endOverride(realId, true);
+      } catch (err) {
+        failed += 1;
+        console.warn('[notesStore] moveNotes failed for', m.id, err?.message || err);
+        endOverride(resolveNoteId(m.id), false);
+        const prev = before.get(String(m.id));
+        if (prev) {
+          set((s) => {
+            const notes = s.notes.map((n) => (
+              noteMatchesId(n, m.id) && n.x === m.x && n.y === m.y ? { ...n, x: prev.x, y: prev.y } : n
+            ));
+            writeNotesCache(notes);
+            return { notes };
+          });
+        }
+      }
+    };
+    const CONCURRENCY = 4;
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < list.length) {
+        const m = list[cursor];
+        cursor += 1;
+        await saveOne(m);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, list.length) }, worker));
+    return { failed };
+  },
+
   // Loeschen: sofort weg, bei echtem Fehler wieder zurueck.
   deleteNote: async (noteId) => {
     const before = get();
