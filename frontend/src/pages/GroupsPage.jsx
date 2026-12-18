@@ -846,7 +846,7 @@ function CreateGroup({ onBack, onCreate }) {
               placeholder="z. B. WG Haushalt, Familie, Projekt Alpha"
               className="cg-input"
               maxLength={100}
-              autoFocus
+              autoFocus={typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: fine)').matches}
             />
           </label>
           <div className="cg-sep" />
