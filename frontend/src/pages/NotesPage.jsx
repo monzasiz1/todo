@@ -2062,7 +2062,7 @@ export default function NotesPage() {
       <div className="notes-board-header">
         <div className="board-title">
           <h1>
-            <LayoutGrid className="board-title-icon" size={18} aria-hidden="true" />
+            <span className="nb-title-tile" aria-hidden="true"><LayoutGrid size={16} /></span>
             <span>Notizen Board</span>
           </h1>
           <span className="notes-count">{notes.length} Notizen</span>
@@ -2099,6 +2099,7 @@ export default function NotesPage() {
             )}
           </div>
           <div className="board-controls-secondary">
+            <div className="nb-group" role="group" aria-label="Zoom">
             <button className="board-control-btn" onClick={handleZoomOut} disabled={scale <= MIN_SCALE} title="Verkleinern" aria-label="Board verkleinern">
               <ZoomOut size={16} />
             </button>
@@ -2108,9 +2109,11 @@ export default function NotesPage() {
             </button>
             {notes.length > 0 && (
               <button className="board-control-btn" onClick={handleFitAll} title="Alle Notizen anzeigen" aria-label="Alle Notizen ins Bild zoomen">
-                <ZoomOut size={14} /><ZoomIn size={14} />
+                <Maximize2 size={15} />
               </button>
             )}
+            </div>
+            <div className="nb-group" role="group" aria-label="Anordnung">
             <button
               className={`board-control-btn ${isGrid ? 'active' : ''}`}
               onClick={toggleLayoutMode}
@@ -2141,6 +2144,8 @@ export default function NotesPage() {
             >
               <Link2 size={16} />
             </button>
+            </div>
+            <div className="nb-group" role="group" aria-label="Ansichten">
             <button
               className="board-control-btn"
               onClick={() => navigate('/app/whiteboard')}
@@ -2157,6 +2162,7 @@ export default function NotesPage() {
             >
               <Archive size={16} />
             </button>
+            </div>
           </div>
           {/* Mobile-only: Mehr-Menü öffnet Bottom-Sheet mit den Secondary-Aktionen */}
           <button

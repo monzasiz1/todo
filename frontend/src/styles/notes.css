@@ -3614,3 +3614,159 @@ html[data-theme="dark"] .notes-board .linked-task-item .task-date {
     pointer-events: none;
   }
 }
+
+/* ════════════════════════════════════════════════════════════════
+   Board-Header im App-Design: Icon-Kachel, Zaehler-Pille,
+   gruppierte Werkzeuge (Zoom | Anordnung | Ansichten)
+════════════════════════════════════════════════════════════════ */
+.notes-board-header {
+  background: color-mix(in srgb, var(--surface, #fff) 90%, transparent);
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  border-bottom: 1px solid var(--border, rgba(0, 0, 0, 0.06));
+  box-shadow: none;
+}
+html[data-theme="dark"] .notes-board-header {
+  background: color-mix(in srgb, var(--surface, #131A29) 92%, transparent);
+  border-bottom-color: var(--border, rgba(255, 255, 255, 0.08));
+  box-shadow: none;
+}
+.notes-board-header .board-title h1 {
+  gap: 10px;
+}
+.board-title h1 > .nb-title-tile {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  flex-shrink: 0;
+  color: #fff;
+  background: linear-gradient(135deg, var(--primary, #007AFF), color-mix(in srgb, var(--primary, #007AFF) 55%, #AF52DE));
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--primary, #007AFF) 32%, transparent);
+}
+.notes-board-header .notes-count {
+  border: none;
+  background: color-mix(in srgb, var(--primary, #007AFF) 12%, transparent);
+  color: var(--primary, #007AFF);
+}
+html[data-theme="dark"] .notes-board-header .notes-count {
+  background: color-mix(in srgb, var(--primary, #4DA3FF) 16%, transparent);
+  color: var(--primary, #4DA3FF);
+}
+
+/* Suche */
+.notes-board-header .notes-search {
+  height: 38px;
+  border-radius: 12px;
+  border: 1px solid var(--border, rgba(0, 0, 0, 0.08));
+  background: var(--surface-2, #F2F3F7);
+  min-width: 220px;
+}
+.notes-board-header .notes-search:focus-within,
+.notes-board-header .notes-search.has-value {
+  border-color: var(--primary, #007AFF);
+  background: var(--card-solid, #fff);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #007AFF) 18%, transparent);
+}
+
+/* Werkzeug-Gruppen */
+.notes-board-header .board-controls,
+.notes-board-header .board-controls-secondary {
+  gap: 8px;
+}
+.notes-board-header .nb-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 13px;
+  background: var(--surface-2, #F2F3F7);
+  border: 1px solid var(--border, rgba(0, 0, 0, 0.06));
+}
+.notes-board-header .nb-group .board-control-btn {
+  height: 32px;
+  min-width: 34px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-secondary, #6B6F76);
+}
+.notes-board-header .nb-group .board-control-btn:hover {
+  background: var(--card-solid, #fff);
+  color: var(--text, #1C1C1E);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.10);
+}
+.notes-board-header .nb-group .board-control-btn.active {
+  background: var(--primary, #007AFF);
+  color: #fff;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--primary, #007AFF) 35%, transparent);
+}
+.notes-board-header .nb-group .zoom-indicator {
+  height: 32px;
+  min-width: 48px;
+  border: none;
+  background: transparent;
+  color: var(--text, #1C1C1E);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme="dark"] .notes-board-header .nb-group,
+html[data-theme="dark"] .notes-board-header .notes-search {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+html[data-theme="dark"] .notes-board-header .notes-search:focus-within,
+html[data-theme="dark"] .notes-board-header .notes-search.has-value {
+  background: var(--surface-2, #1B2236);
+  border-color: var(--primary, #4DA3FF);
+}
+html[data-theme="dark"] .notes-board-header .nb-group .board-control-btn {
+  background: transparent;
+  color: var(--text-secondary, rgba(255, 255, 255, 0.65));
+  box-shadow: none;
+}
+html[data-theme="dark"] .notes-board-header .nb-group .board-control-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text, #fff);
+}
+html[data-theme="dark"] .notes-board-header .nb-group .board-control-btn.active {
+  background: var(--primary, #4DA3FF);
+  color: #fff;
+}
+html[data-theme="dark"] .notes-board-header .nb-group .zoom-indicator {
+  background: transparent;
+  color: var(--text, #fff);
+}
+
+/* Neue Notiz + Mehr-Knopf */
+.notes-board-header .board-control-btn.primary.large {
+  height: 38px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--primary, #007AFF), color-mix(in srgb, var(--primary, #007AFF) 70%, #5856D6));
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--primary, #007AFF) 35%, transparent);
+}
+.notes-board-header .board-control-btn.primary.large:hover {
+  filter: brightness(1.06);
+}
+.notes-board-header .board-more-btn {
+  height: 38px;
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+@media (min-width: 901px) {
+  .notes-board-header {
+    height: 68px;
+    padding: 0 20px;
+  }
+  .notes-board-header .board-title h1 {
+    font-size: 1.12rem;
+  }
+  .notes-board-header .board-control-btn.primary.large {
+    padding: 0 16px;
+  }
+}
