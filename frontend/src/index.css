@@ -16636,26 +16636,6 @@ html[data-theme="dark"] .mobile-header-scrim,
   border: 1px solid rgba(255,255,255,0.25);
 }
 
-/* Untergruppen-Badge: bewusst als eckiges "Tag" gestaltet (Hash-Icon +
-   farbiger Balken links), damit es sich klar von den runden Rollen-Pillen
-   (mit Punkt) unterscheidet. */
-.group-subgroup-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  font-weight: 600;
-  padding: 2px 8px 2px 6px;
-  border-radius: 5px;
-  border: 1px solid transparent;
-  border-left-width: 3px;
-  letter-spacing: 0.01em;
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* Body */
 .group-card-body {
   flex: 1;
@@ -17716,136 +17696,150 @@ html[data-theme="dark"] .group-role-chip.role-member {
   color: var(--text-primary);
 }
 
-/* --- Group Members --- */
-.group-member-card {
+/* --- Group Members (Mitgliederverwaltung) --- */
+.gm-card { margin-bottom: 14px; }
+.gm-badge {
+  background: rgba(0,122,255,0.12);
+  color: var(--primary, #007AFF);
+}
+.gm-list {
+  display: flex;
+  flex-direction: column;
+}
+.gm-row {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
-  background: rgba(255, 255, 255, 0.86);
-  background: color-mix(in srgb, var(--surface) 84%, transparent);
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  margin-bottom: 8px;
-  transition: all 0.15s;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border, rgba(0,0,0,0.05));
+  transition: background 0.15s;
 }
-.group-member-card:hover {
-  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
-}
-.group-member-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  font-weight: 700;
-  font-size: 15px;
-  flex-shrink: 0;
-}
-.group-member-info {
+.gm-row:last-child { border-bottom: none; }
+.gm-row:hover { background: var(--hover, rgba(0,0,0,0.02)); }
+.gm-info {
   flex: 1;
   min-width: 0;
-}
-.group-member-name {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-primary);
-  display: block;
-  margin-bottom: 3px;
-}
-.group-member-you {
-  font-size: 11px;
-  color: var(--text-tertiary);
-  font-weight: 400;
-}
-.group-member-actions {
   display: flex;
-  gap: 4px;
+  flex-direction: column;
+  gap: 5px;
 }
-.group-member-action-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  border: none;
-  background: var(--hover);
-  color: var(--text-secondary);
+.gm-name-line {
   display: flex;
   align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-.group-member-action-btn:hover {
-  background: var(--primary-bg);
-  color: var(--primary);
-}
-.group-member-action-btn.danger:hover {
-  background: rgba(255,59,48,0.1);
-  color: var(--danger);
-}
-
-.group-member-action-btn.role {
-  width: auto;
-  min-width: 88px;
-  padding: 0 10px;
   gap: 6px;
-  font-size: 12px;
+  min-width: 0;
+}
+.gm-name {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text, #1C1C1E);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gm-you {
+  font-size: 10px;
   font-weight: 700;
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.92);
-  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--primary, #007AFF) 14%, transparent);
+  color: var(--primary, #007AFF);
+  flex-shrink: 0;
 }
-
-.group-member-action-btn.role.active {
-  border-color: rgba(0, 122, 255, 0.32);
-  border-color: color-mix(in srgb, var(--primary) 42%, var(--border));
-  color: var(--primary);
-  background: rgba(0, 122, 255, 0.12);
-  background: color-mix(in srgb, var(--primary-bg) 62%, var(--surface));
+.gm-you--sg {
+  background: color-mix(in srgb, var(--sg) 18%, transparent);
+  color: var(--sg);
 }
-
-/* Mobile/Tablet: Actions auf eine neue Zeile umbrechen statt den Namen zu quetschen */
-@media (max-width: 720px) {
-  .group-member-card {
-    flex-wrap: wrap;
-    align-items: flex-start;
-    row-gap: 10px;
-    padding: 12px 12px;
-  }
-  .group-member-info {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-  .group-member-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .group-member-actions {
-    flex: 0 0 100%;
-    width: 100%;
-    margin-left: 0;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-  .group-member-action-btn.role {
-    flex: 1 1 auto;
-    min-width: 0;
-    justify-content: center;
-  }
-  .group-member-action-btn:not(.role) {
-    flex: 0 0 36px;
-  }
+.gm-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.gm-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--bg-tertiary, rgba(120,120,128,0.12));
+  color: var(--text-secondary, #8E8E93);
+}
+.gm-role.is-owner {
+  background: rgba(255, 184, 0, 0.16);
+  color: #B07D00;
+}
+.gm-role.is-admin {
+  background: color-mix(in srgb, var(--primary, #007AFF) 14%, transparent);
+  color: var(--primary, #007AFF);
+}
+.gm-subgroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 160px;
+  padding: 3px 8px 3px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--sg) 12%, transparent);
+  color: var(--sg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gm-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.gm-seg {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 12px;
+  background: var(--bg-tertiary, rgba(120,120,128,0.12));
+}
+.gm-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary, #8E8E93);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+}
+.gm-seg-btn:hover:not(.is-on) { color: var(--text, #1C1C1E); }
+.gm-seg-btn.is-on {
+  background: var(--card-solid, #fff);
+  color: var(--primary, #007AFF);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+}
+.gsx-row.gm-sg-in {
+  border-color: color-mix(in srgb, var(--sg) 45%, transparent);
+  background: color-mix(in srgb, var(--sg) 7%, transparent);
 }
 .group-leave-btn {
   width: 100%;
-  padding: 12px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--danger);
+  padding: 13px;
+  border-radius: 16px;
+  border: 1px solid rgba(255,59,48,0.25);
+  background: rgba(255,59,48,0.06);
+  color: var(--danger, #FF3B30);
+  font: inherit;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -17853,12 +17847,34 @@ html[data-theme="dark"] .group-role-chip.role-member {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: all 0.2s;
-  margin-top: 12px;
+  transition: background 0.2s;
+  margin-top: 4px;
 }
 .group-leave-btn:hover {
-  background: rgba(255,59,48,0.08);
+  background: rgba(255,59,48,0.12);
 }
+html[data-theme="dark"] .gm-seg { background: rgba(255,255,255,0.06); }
+html[data-theme="dark"] .gm-seg-btn.is-on {
+  background: var(--surface-2);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+}
+html[data-theme="dark"] .gm-role.is-owner { color: #FFC94D; }
+
+/* Handy: Aktionen unter den Namen, volle Breite */
+@media (max-width: 720px) {
+  .gm-row {
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    row-gap: 10px;
+  }
+  .gm-actions {
+    flex: 0 0 100%;
+  }
+  .gm-seg { flex: 1; }
+  .gm-seg-btn { flex: 1; height: 34px; }
+  .gm-actions .gsx-icon-btn { width: 40px; height: 40px; }
+}
+
 
 /* â”€â”€ Group action: tertiary button â”€â”€ */
 .group-action-btn.tertiary {

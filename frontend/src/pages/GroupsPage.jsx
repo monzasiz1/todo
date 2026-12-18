@@ -1746,9 +1746,14 @@ function GroupDetail({ groupId, onBack }) {
       {/* Members Tab */}
       {tab === 'members' && (
         <div className="group-tab-content">
-          <div className="group-tab-heading-wrap" style={{ marginBottom: 12 }}>
-            <h3 className="group-tab-heading">Mitgliederverwaltung</h3>
-            <p>Rollen, Verantwortlichkeiten und Zugriffe im Team steuern.</p>
+          <div className="gs-page-header">
+            <div className="gs-page-header-icon">
+              <Users size={18} />
+            </div>
+            <div>
+              <h3 className="gs-page-title">Mitgliederverwaltung</h3>
+              <p className="gs-page-sub">Rollen, Verantwortlichkeiten und Zugriffe im Team steuern.</p>
+            </div>
           </div>
 
           {/* Pending join requests (admin only) */}
@@ -1880,182 +1885,170 @@ function GroupDetail({ groupId, onBack }) {
             </div>
           )}
 
-          {/* Untergruppen-Übersicht — für ALLE Mitglieder sichtbar (read-only) */}
-          {Array.isArray(subgroups) && subgroups.length > 0 && (
-            <div className="group-subgroups-overview" style={{
-              background: 'var(--bg-secondary)',
-              border: '1px solid var(--border)',
-              borderRadius: 12,
-              padding: 12,
-              marginBottom: 12,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 10,
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Users size={14} style={{ color: 'var(--text-secondary)' }} />
-                <strong style={{ fontSize: 13 }}>Untergruppen</strong>
-                <span style={{ fontSize: 11, color: 'var(--text-tertiary)', marginLeft: 'auto' }}>
-                  {isAdmin ? 'Bearbeiten unter Einstellungen' : 'Nur Admins können bearbeiten'}
-                </span>
+          {/* Mitgliederliste */}
+          <section className="gs-card gm-card">
+            <div className="gs-card-header">
+              <div className="gs-card-header-icon" style={{ background: 'rgba(0,122,255,0.12)', color: '#007AFF' }}>
+                <Users size={16} />
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {subgroups.map((sg) => {
-                  const sgMembers = Array.isArray(sg.members) ? sg.members : [];
-                  const youAreIn = sgMembers.some((sgm) => String(sgm.user_id) === String(user?.id));
-                  return (
-                    <div key={sg.id} style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 10,
-                      padding: '8px 10px',
-                      borderRadius: 10,
-                      background: youAreIn ? `${sg.color || '#007AFF'}12` : 'var(--bg-tertiary)',
-                      border: youAreIn ? `1px solid ${sg.color || '#007AFF'}55` : '1px solid transparent',
-                    }}>
-                      <span style={{
-                        width: 10, height: 10, borderRadius: '50%',
-                        background: sg.color || '#007AFF', flexShrink: 0,
-                      }} />
-                      <span style={{ fontWeight: 600, fontSize: 13 }}>{sg.name}</span>
-                      {youAreIn && (
-                        <span style={{
-                          fontSize: 10, fontWeight: 700, textTransform: 'uppercase',
-                          color: sg.color || '#007AFF',
-                          background: `${sg.color || '#007AFF'}22`,
-                          padding: '2px 6px', borderRadius: 6, letterSpacing: 0.3,
-                        }}>Du</span>
-                      )}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 'auto', flexWrap: 'wrap' }}>
-                        {sgMembers.slice(0, 6).map((sgm) => (
-                          <AvatarBadge
-                            key={sgm.user_id}
-                            name={sgm.name}
-                            color={sgm.avatar_color || '#007AFF'}
-                            avatarUrl={sgm.avatar_url}
-                            size={22}
-                            title={sgm.name}
+              <div className="gs-card-header-text">
+                <h4>Mitglieder</h4>
+                <p>{isAdmin ? 'Rollen vergeben und Mitglieder verwalten' : 'Alle Personen in dieser Gruppe'}</p>
+              </div>
+              <span className="gs-badge gm-badge">{sortedMembers.length}</span>
+            </div>
+            <div className="gm-list">
+              {sortedMembers.map((m) => {
+                const RoleIcon = ROLE_CONFIG[m.role]?.icon || Users;
+                const isMe = m.user_id === user?.id;
+                const canOwnerManageRole = isAdmin && !isMe && m.role !== 'owner';
+                const canRemoveMember = isAdmin && !isMe && m.role !== 'owner';
+                const memberSubgroups = (subgroups || []).filter((sg) =>
+                  Array.isArray(sg.members) && sg.members.some((sgm) => String(sgm.user_id) === String(m.user_id))
+                );
+                const setRole = async (role) => {
+                  if (m.role === role) return;
+                  try {
+                    await changeMemberRole(groupId, m.user_id, role);
+                    addToast(role === 'admin' ? 'Rolle auf Admin gesetzt' : 'Rolle auf Mitglied gesetzt');
+                  } catch (err) {
+                    addToast(err?.message || 'Rolle konnte nicht geändert werden', 'error');
+                  }
+                };
+                return (
+                  <div key={m.user_id} className={`gm-row${isMe ? ' is-me' : ''}`}>
+                    <AvatarBadge
+                      name={m.name}
+                      color={m.avatar_color || '#007AFF'}
+                      avatarUrl={m.avatar_url}
+                      size={42}
+                    />
+                    <div className="gm-info">
+                      <div className="gm-name-line">
+                        <span className="gm-name">{m.name}</span>
+                        {isMe && <span className="gm-you">Du</span>}
+                      </div>
+                      <div className="gm-meta">
+                        <span className={`gm-role is-${m.role}`}>
+                          <RoleIcon size={11} /> {ROLE_CONFIG[m.role]?.label || 'Mitglied'}
+                        </span>
+                        {isAdmin && m.role === 'member' && Array.isArray(currentGroup?.custom_roles) && currentGroup.custom_roles.length > 0 && (
+                          <MemberCustomRoleSelect
+                            groupId={groupId}
+                            member={m}
+                            roles={currentGroup.custom_roles}
                           />
+                        )}
+                        {memberSubgroups.map((sg) => (
+                          <span
+                            key={sg.id}
+                            className="gm-subgroup"
+                            title={`Untergruppe: ${sg.name}`}
+                            style={{ '--sg': sg.color || '#007AFF' }}
+                          >
+                            <Hash size={10} />
+                            {sg.name}
+                          </span>
                         ))}
-                        {sgMembers.length > 6 && (
-                          <span style={{ fontSize: 11, color: 'var(--text-tertiary)', marginLeft: 4 }}>
-                            +{sgMembers.length - 6}
-                          </span>
-                        )}
-                        {sgMembers.length === 0 && (
-                          <span style={{ fontSize: 11, fontStyle: 'italic', color: 'var(--text-tertiary)' }}>
-                            Alle Mitglieder
-                          </span>
-                        )}
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {sortedMembers.map((m) => {
-            const RoleIcon = ROLE_CONFIG[m.role]?.icon || Users;
-            const canOwnerManageRole = isAdmin && m.user_id !== user?.id && m.role !== 'owner';
-            const canRemoveMember = (
-              (isAdmin && m.user_id !== user?.id && m.role !== 'owner')
-            );
-            const memberSubgroups = (subgroups || []).filter((sg) =>
-              Array.isArray(sg.members) && sg.members.some((sgm) => String(sgm.user_id) === String(m.user_id))
-            );
-            return (
-              <div key={m.user_id} className="group-member-card">
-                <AvatarBadge
-                  className="group-member-avatar"
-                  name={m.name}
-                  color={m.avatar_color || '#007AFF'}
-                  avatarUrl={m.avatar_url}
-                  size={40}
-                />
-                <div className="group-member-info">
-                  <span className="group-member-name">
-                    {m.name} {m.user_id === user?.id && <span className="group-member-you">(Du)</span>}
-                  </span>
-                  <span className={`group-role-badge ${m.role}`}>
-                    <RoleIcon size={11} /> {ROLE_CONFIG[m.role]?.label}
-                  </span>
-                  {isAdmin && m.role === 'member' && Array.isArray(currentGroup?.custom_roles) && currentGroup.custom_roles.length > 0 && (
-                    <MemberCustomRoleSelect
-                      groupId={groupId}
-                      member={m}
-                      roles={currentGroup.custom_roles}
-                    />
-                  )}
-                  {memberSubgroups.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
-                      {memberSubgroups.map((sg) => (
-                        <span
-                          key={sg.id}
-                          className="group-subgroup-badge"
-                          title={`Untergruppe: ${sg.name}`}
-                          style={{
-                            color: sg.color || '#007AFF',
-                            background: `${sg.color || '#007AFF'}14`,
-                            borderColor: `${sg.color || '#007AFF'}40`,
-                          }}
-                        >
-                          <Hash size={10} style={{ flexShrink: 0 }} />
-                          {sg.name}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                {(canOwnerManageRole || canRemoveMember) && (
-                  <div className="group-member-actions">
-                    {canOwnerManageRole && (
-                      <>
-                        <button
-                          className={`group-member-action-btn role ${m.role === 'admin' ? 'active' : ''}`}
-                          onClick={() => {
-                            changeMemberRole(groupId, m.user_id, 'admin');
-                            addToast('Rolle auf Admin gesetzt');
-                          }}
-                          title="Als Admin setzen"
-                        >
-                          <Shield size={13} /> Admin
-                        </button>
-                        <button
-                          className={`group-member-action-btn role ${m.role === 'member' ? 'active' : ''}`}
-                          onClick={() => {
-                            changeMemberRole(groupId, m.user_id, 'member');
-                            addToast('Rolle auf Mitglied gesetzt');
-                          }}
-                          title="Als Mitglied setzen"
-                        >
-                          <Users size={13} /> Mitglied
-                        </button>
-                      </>
-                    )}
-                    {canRemoveMember && (
-                      <button
-                        className="group-member-action-btn remove"
-                        onClick={async () => {
-                          // Sicherheitsabfrage – ein Fehltipp darf niemanden rauswerfen.
-                          if (!window.confirm(`${m.name || 'Mitglied'} wirklich aus der Gruppe entfernen?\n\nBist du sicher? Die Person verliert sofort den Zugriff auf alle Termine und Aufgaben dieser Gruppe.`)) return;
-                          try {
-                            await removeMember(groupId, m.user_id);
-                            addToast('Mitglied entfernt');
-                          } catch (err) {
-                            addToast(err?.message || 'Mitglied konnte nicht entfernt werden', 'error');
-                          }
-                        }}
-                        title="Entfernen"
-                      >
-                        <UserMinus size={14} />
-                      </button>
+                    {(canOwnerManageRole || canRemoveMember) && (
+                      <div className="gm-actions">
+                        {canOwnerManageRole && (
+                          <div className="gm-seg" role="group" aria-label="Rolle">
+                            <button
+                              type="button"
+                              className={`gm-seg-btn${m.role === 'admin' ? ' is-on' : ''}`}
+                              aria-pressed={m.role === 'admin'}
+                              onClick={() => setRole('admin')}
+                              title="Als Admin setzen"
+                            >
+                              <Shield size={13} /> Admin
+                            </button>
+                            <button
+                              type="button"
+                              className={`gm-seg-btn${m.role === 'member' ? ' is-on' : ''}`}
+                              aria-pressed={m.role === 'member'}
+                              onClick={() => setRole('member')}
+                              title="Als Mitglied setzen"
+                            >
+                              <Users size={13} /> Mitglied
+                            </button>
+                          </div>
+                        )}
+                        {canRemoveMember && (
+                          <button
+                            type="button"
+                            className="gsx-icon-btn is-danger"
+                            onClick={async () => {
+                              // Sicherheitsabfrage – ein Fehltipp darf niemanden rauswerfen.
+                              if (!window.confirm(`${m.name || 'Mitglied'} wirklich aus der Gruppe entfernen?\n\nBist du sicher? Die Person verliert sofort den Zugriff auf alle Termine und Aufgaben dieser Gruppe.`)) return;
+                              try {
+                                await removeMember(groupId, m.user_id);
+                                addToast('Mitglied entfernt');
+                              } catch (err) {
+                                addToast(err?.message || 'Mitglied konnte nicht entfernt werden', 'error');
+                              }
+                            }}
+                            title="Aus Gruppe entfernen"
+                            aria-label="Aus Gruppe entfernen"
+                          >
+                            <UserMinus size={15} />
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
-                )}
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Untergruppen-Übersicht — für ALLE Mitglieder sichtbar (read-only) */}
+          {Array.isArray(subgroups) && subgroups.length > 0 && (
+            <section className="gs-card gm-card">
+              <div className="gs-card-header">
+                <div className="gs-card-header-icon" style={{ background: 'rgba(52,199,89,0.13)', color: '#34C759' }}>
+                  <Hash size={16} />
+                </div>
+                <div className="gs-card-header-text">
+                  <h4>Untergruppen</h4>
+                  <p>{isAdmin ? 'Bearbeiten unter Einstellungen' : 'Nur Admins können bearbeiten'}</p>
+                </div>
+                <span className="gs-badge gm-badge">{subgroups.length}</span>
               </div>
-            );
-          })}
+              <div className="gsx-body">
+                <div className="gsx-list">
+                  {subgroups.map((sg) => {
+                    const sgMembers = Array.isArray(sg.members) ? sg.members : [];
+                    const youAreIn = sgMembers.some((sgm) => String(sgm.user_id) === String(user?.id));
+                    return (
+                      <div key={sg.id} className={`gsx-row${youAreIn ? ' gm-sg-in' : ''}`} style={{ '--sg': sg.color || '#007AFF' }}>
+                        <span className="gsx-dot" style={{ background: sg.color || '#007AFF' }} />
+                        <div className="gsx-row-main">
+                          <div className="gsx-row-title">
+                            <span className="gsx-row-name">{sg.name}</span>
+                            {youAreIn && <span className="gm-you gm-you--sg">Du</span>}
+                            <span className="gsx-chip">
+                              {sgMembers.length === 0 ? 'Alle Mitglieder' : `${sgMembers.length} ${sgMembers.length === 1 ? 'Person' : 'Personen'}`}
+                            </span>
+                          </div>
+                          {sgMembers.length > 0 && (
+                            <div className="gsx-avatars">
+                              {sgMembers.slice(0, 8).map((sgm) => (
+                                <AvatarBadge key={sgm.user_id} name={sgm.name} color={sgm.avatar_color || '#007AFF'} avatarUrl={sgm.avatar_url} size={24} title={sgm.name} />
+                              ))}
+                              {sgMembers.length > 8 && <span className="gsx-avatar-more">+{sgMembers.length - 8}</span>}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+          )}
 
           {/* Leave */}
           {myRole !== 'owner' && (
@@ -2971,7 +2964,7 @@ function MemberCustomRoleSelect({ groupId, member, roles }) {
     : '1px dashed var(--border, rgba(120,120,128,0.35))';
 
   return (
-    <span ref={wrapRef} style={{ position: 'relative', display: 'inline-block', marginTop: 6 }}>
+    <span ref={wrapRef} style={{ position: 'relative', display: 'inline-flex' }}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
