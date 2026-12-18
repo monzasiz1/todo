@@ -989,6 +989,9 @@ function JoinGroup({ onBack, onJoin }) {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [joining, setJoining] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const codeInputRef = useRef(null);
+  const CODE_LEN = 8;
   const addToast = useTaskStore((s) => s.addToast);
 
   const handleJoin = async (e) => {
@@ -1013,32 +1016,48 @@ function JoinGroup({ onBack, onJoin }) {
         <h2>Gruppe beitreten</h2>
       </div>
 
-      <form className="group-form" onSubmit={handleJoin}>
-        <div className="group-join-icon">
-          <Hash size={40} />
+      <form className="group-join-card" onSubmit={handleJoin}>
+        <div className="group-join-hero">
+          <div className="group-join-badge"><Hash size={30} strokeWidth={2.4} /></div>
+          <h3>Mit Code beitreten</h3>
+          <p>Gib den Einladungscode ein, den du von einem Gruppenmitglied bekommen hast.</p>
         </div>
-        <p style={{ textAlign: 'center', color: 'var(--text-secondary)', fontSize: 14, marginBottom: 16 }}>
-          Gib den Einladungscode ein, den du erhalten hast
-        </p>
 
-        <div className="task-edit-field">
-          <label>Einladungscode</label>
+        <label className="group-join-code" onClick={() => codeInputRef.current?.focus()}>
+          <span className="group-join-code-label">Einladungscode</span>
+          <span className="group-join-boxes" aria-hidden="true">
+            {Array.from({ length: CODE_LEN }).map((_, i) => (
+              <span
+                key={i}
+                className={`group-join-box${code[i] ? ' is-filled' : ''}${focused && i === Math.min(code.length, CODE_LEN - 1) ? ' is-active' : ''}`}
+              >
+                {code[i] || ''}
+              </span>
+            ))}
+          </span>
           <input
+            ref={codeInputRef}
             type="text"
+            inputMode="text"
+            autoComplete="one-time-code"
+            autoCapitalize="characters"
+            spellCheck={false}
             value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="z.B. A1B2C3D4"
-            className="task-edit-input"
-            style={{ textAlign: 'center', fontSize: 20, fontWeight: 700, letterSpacing: 4 }}
-            maxLength={8}
+            onChange={(e) => { setError(''); setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LEN)); }}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            className="group-join-input"
+            aria-label="Einladungscode"
+            maxLength={CODE_LEN}
           />
-        </div>
+        </label>
 
-        {error && <p className="group-error">{error}</p>}
+        {error && <p className="group-join-error"><AlertTriangle size={14} /> {error}</p>}
 
-        <button type="submit" className="group-submit-btn" disabled={code.length < 4 || joining}>
-          {joining ? 'Beitretend...' : 'Beitreten'}
+        <button type="submit" className="group-join-submit" disabled={code.length < 4 || joining}>
+          {joining ? 'Trete bei …' : <><UserPlus size={17} /> Gruppe beitreten</>}
         </button>
+        <p className="group-join-foot">Den Code findet jeder Admin der Gruppe oben unter dem Gruppennamen – einmal antippen kopiert ihn.</p>
       </form>
     </motion.div>
   );
