@@ -40953,3 +40953,6 @@ html[data-theme="dark"] .toast-container .toast__close:hover {
 @media (min-width: 900px) {
   .task-detail-main > * { flex-shrink: 0; }
 }
+
+/* Meldungen immer ganz vorne – auch über Vollbild-Kalender (11000) und Termin-Vollbild */
+.toast-container { z-index: 25000 !important; }
