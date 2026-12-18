@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bell, Calendar, CalendarCheck, ChevronDown, Clock, Edit3, Eye, FileText, Flag, ListChecks, ListTodo, Lock, MapPin, Plus, Repeat, Save, Tag, ThumbsUp, UserCheck, Users, UsersRound, Video, X } from 'lucide-react';
+import { Bell, Calendar, CalendarCheck, ChevronDown, Clock, SlidersHorizontal, Edit3, Eye, FileText, Flag, ListChecks, ListTodo, Lock, MapPin, Plus, Repeat, Save, Tag, ThumbsUp, UserCheck, Users, UsersRound, Video, X } from 'lucide-react';
 import { useTaskStore } from '../store/taskStore';
 import { api } from '../utils/api';
 import AvatarBadge from './AvatarBadge';
@@ -119,11 +119,17 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
   const [visibility, setVisibility] = useState('private');
   const [permissions, setPermissions] = useState([]);
   const [showSharing, setShowSharing] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const [addTeamsMeeting, setAddTeamsMeeting] = useState(false);
   const [showNewCat, setShowNewCat] = useState(false);
   const [showNewGroupCat, setShowNewGroupCat] = useState(false);
   const [teamsConnected, setTeamsConnected] = useState(null); // null=unknown, true/false
   const [saving, setSaving] = useState(false);
+
+  // „Weitere Optionen“ automatisch aufklappen, sobald dort etwas gesetzt ist
+  // (z. B. beim Erstellen aus einer Gruppe oder mit Vorbelegung).
+  const moreActive = !!(reminderAt || recurrenceRule || groupId || permissions.length || enableGroupRsvp || enableEventItems || addTeamsMeeting);
+  useEffect(() => { if (moreActive) setShowMore(true); }, [moreActive]);
 
   useEffect(() => {
     if (categories.length === 0) fetchCategories();
@@ -389,7 +395,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
             exit={embedded ? { opacity: 0 } : { opacity: 0, height: 0, y: -12 }}
             transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
             style={embedded ? {} : { overflow: 'hidden', transformOrigin: 'top' }}
-            className="manual-task-form-panel"
+            className="manual-task-form-panel tf-form"
           >
             <div>
               <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 4 }}>Manuell erstellen</div>
@@ -417,6 +423,8 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
               </button>
             </div>
 
+            <div className="tf-title">Was &amp; Wo</div>
+            <div className="tf-section">
             <div className="task-edit-field" style={{ marginBottom: 0 }}>
               <label><FileText size={14} /> Titel</label>
               <input
@@ -424,7 +432,8 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="z.B. Probe, Zahnarzt, Rechnung bezahlen"
-                className="task-edit-input"
+                className="task-edit-input tf-title-input"
+                autoFocus
               />
             </div>
 
@@ -447,6 +456,10 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
                 placeholder="Straße, PLZ, Ort... (Vorschläge erscheinen)"
               />
             </div>
+            </div>
+
+            <div className="tf-title">Wann</div>
+            <div className="tf-section">
 
             <div className="task-edit-row manual-task-two-col">
               <div className="task-edit-field flex-1" style={{ marginBottom: 0 }}>
@@ -493,6 +506,10 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
                 onClick={() => { setAllDay(v => !v); if (!allDay) { setTime(''); setTimeEnd(''); } }}
               />
             </label>
+            </div>
+
+            <div className="tf-title">Einordnung</div>
+            <div className="tf-section">
 
             <div className="task-edit-field" style={{ marginBottom: 0 }}>
               <label><Flag size={14} /> Priorität</label>
@@ -556,6 +573,25 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
               </div>
             </div>
 
+            </div>
+
+            <button
+              type="button"
+              className={`tf-more`}
+              onClick={() => setShowMore((v) => !v)}
+              aria-expanded={showMore}
+            >
+              <span className="tf-more-ic"><SlidersHorizontal size={16} /></span>
+              <span className="tf-more-text">
+                <strong>{showMore ? 'Weniger Optionen' : 'Weitere Optionen'}</strong>
+                <small>Erinnerung, Wiederholung, Gruppe, Teilen</small>
+              </span>
+              <ChevronDown size={18} className="tf-more-chev" />
+            </button>
+
+            {showMore && (<>
+            <div className="tf-title">Erinnerung &amp; Wiederholung</div>
+            <div className="tf-section">
             <div className="task-edit-field" style={{ marginBottom: 0 }}>
               <label><Bell size={14} /> Erinnerung</label>
               <div className="manual-task-clearable">
@@ -625,6 +661,10 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
               <UpgradeModal feature="recurringTasks" onClose={() => setShowRecurUpgrade(false)} />
             )}
 
+            </div>
+
+            <div className="tf-title">Gruppe &amp; Teilen</div>
+            <div className="tf-section">
             {!lockedGroupId && (
             <div className="task-edit-field" style={{ marginBottom: 0 }}>
               <label><UsersRound size={14} /> Gruppe</label>
@@ -928,7 +968,10 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
               </div>
             )}
 
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+            </div>
+            </>)}
+
+            <div className="tf-actions" style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
               <button
                 type="button"
                 className="task-edit-cancel"
