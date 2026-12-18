@@ -561,29 +561,23 @@ function GroupList({ groups, loading, onOpenGroup, onCreateClick, onJoinClick, o
           </article>
         </div>
 
-        {/* Quick Actions */}
-        <div className="bq-groups-actions">
-          <button className="bq-groups-action is-primary" onClick={onCreateClick}>
-            <span className="bq-groups-action-ico"><Plus size={16} /></span>
-            <span className="bq-groups-action-text">
-              <strong>Neue Gruppe</strong>
-              <small>Eigenen Team-Space starten</small>
-            </span>
+        {/* Quick Actions: Hauptaktion + schlanke Zweitaktionen */}
+        <div className="bq-gact">
+          <button type="button" className="bq-gact-primary" onClick={onCreateClick}>
+            <Plus size={18} strokeWidth={2.4} />
+            <span>Neue Gruppe</span>
           </button>
-          <button className="bq-groups-action" onClick={onJoinClick}>
-            <span className="bq-groups-action-ico"><Hash size={16} /></span>
-            <span className="bq-groups-action-text">
-              <strong>Per Code beitreten</strong>
-              <small>Einladung einlösen</small>
-            </span>
-          </button>
-          <button className="bq-groups-action" onClick={onSearchGroupsClick}>
-            <span className="bq-groups-action-ico"><Globe size={16} /></span>
-            <span className="bq-groups-action-text">
-              <strong>Öffentliche finden</strong>
-              <small>Communities entdecken</small>
-            </span>
-          </button>
+          <div className="bq-gact-seg" role="group" aria-label="Gruppe beitreten">
+            <button type="button" className="bq-gact-btn" onClick={onJoinClick} title="Per Einladungscode beitreten">
+              <Hash size={16} />
+              <span>Per Code</span>
+            </button>
+            <span className="bq-gact-div" aria-hidden="true" />
+            <button type="button" className="bq-gact-btn" onClick={onSearchGroupsClick} title="Öffentliche Gruppen entdecken">
+              <Globe size={16} />
+              <span>Entdecken</span>
+            </button>
+          </div>
         </div>
 
         {/* Search */}
