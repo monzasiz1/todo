@@ -40422,3 +40422,33 @@ html[data-theme="dark"] .tdm .tdm-item:hover {
 html[data-theme="dark"] .tdm .tdm-item:hover { background: rgba(255, 255, 255, 0.06); }
 html[data-theme="dark"] .tdm .tdm-item.danger:hover { background: rgba(255, 69, 58, 0.12); }
 .tdm .tdm-item.danger:hover { background: rgba(255, 69, 58, 0.08); }
+
+/* ── Termin-Detail: langes Datum bekommt eine eigene, volle Zeile ──
+   Danach verschiebt sich die Spalten-Parität: das letzte Element steht
+   allein, wenn es eine gerade Position hat. */
+.task-detail-grid > .task-detail-item--wide { grid-column: 1 / -1; }
+.task-detail-grid > .task-detail-item--wide .task-detail-item-value {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.task-detail-grid.task-detail-grid--date-wide > *:last-child:nth-child(odd):not(.task-detail-item--location) {
+  grid-column: auto;
+  border-bottom-left-radius: 0;
+}
+.task-detail-grid.task-detail-grid--date-wide > *:last-child:nth-child(even) {
+  grid-column: 1 / -1;
+  border-bottom-left-radius: var(--radius-md);
+}
+.task-detail-grid.task-detail-grid--date-wide > *:first-child {
+  border-top-right-radius: var(--radius-md);
+}
+.task-detail-grid.task-detail-grid--date-wide > *:nth-child(2) {
+  border-top-right-radius: 0;
+}
+.task-detail-grid.task-detail-grid--date-wide > *:nth-last-child(2):nth-child(odd) {
+  border-bottom-left-radius: 0;
+}
+.task-detail-grid.task-detail-grid--date-wide > *:nth-last-child(2):nth-child(even) {
+  border-bottom-left-radius: var(--radius-md);
+}
