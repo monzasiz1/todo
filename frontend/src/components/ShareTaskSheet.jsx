@@ -286,7 +286,7 @@ export default function ShareTaskSheet({ task, open, onClose }) {
         >
           <motion.div
             ref={sheetRef}
-            className="share-sheet"
+            className={`share-sheet${isSheet && dragY > 0 ? ' is-pulling' : ''}`}
             initial={isSheet ? { y: '100%' } : { opacity: 0, y: 16, scale: 0.97 }}
             animate={isSheet ? { y: dragY } : { opacity: 1, y: 0, scale: 1 }}
             exit={isSheet ? { y: '100%' } : { opacity: 0, y: 16, scale: 0.97 }}

@@ -102,33 +102,97 @@ const DRUM_H = 44;
 const HOUR_ITEMS = Array.from({ length: 24 }, (_, i) => { const s = String(i).padStart(2, '0'); return { value: s, label: s }; });
 const MINUTE_ITEMS = Array.from({ length: 12 }, (_, i) => { const s = String(i * 5).padStart(2, '0'); return { value: s, label: s }; });
 
-function WheelCol({ items, initialValue, onChange }) {
+// Endlos-Rad: Stunden/Minuten laufen nach 23 → 00 bzw. 55 → 00 weiter.
+const WHEEL_LOOP_COPIES = 9;
+function findWheelIndex(items, value) {
+  const exact = items.findIndex((it) => it.value === value);
+  if (exact >= 0) return exact;
+  const n = Number(value);
+  if (value !== '' && value != null && Number.isFinite(n)) {
+    let best = 0;
+    let bestDiff = Infinity;
+    items.forEach((it, i) => {
+      const d = Math.abs(Number(it.value) - n);
+      if (d < bestDiff) { bestDiff = d; best = i; }
+    });
+    return best;
+  }
+  return 0;
+}
+
+function WheelCol({ items, initialValue, onChange, loop = false }) {
   const ref = useRef(null);
   const timerRef = useRef(null);
-  const [selIdx, setSelIdx] = useState(() => Math.max(0, items.findIndex((it) => it.value === initialValue)));
-  useEffect(() => { if (ref.current) ref.current.scrollTop = selIdx * DRUM_H; }, []); // eslint-disable-line
-  const onScroll = () => {
-    clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => {
-      if (!ref.current) return;
-      const idx = Math.round(ref.current.scrollTop / DRUM_H);
-      const c = Math.max(0, Math.min(idx, items.length - 1));
-      setSelIdx(c);
-      onChange(items[c].value);
-    }, 100);
+  const len = items.length;
+  const copies = loop ? WHEEL_LOOP_COPIES : 1;
+  const midBase = loop ? Math.floor(WHEEL_LOOP_COPIES / 2) * len : 0;
+  const [rawIdx, setRawIdx] = useState(() => midBase + findWheelIndex(items, initialValue));
+  const rawRef = useRef(rawIdx);
+
+  useEffect(() => {
+    if (ref.current) ref.current.scrollTop = rawRef.current * DRUM_H;
+    return () => clearTimeout(timerRef.current);
+  }, []); // eslint-disable-line
+
+  const settle = () => {
+    const el = ref.current;
+    if (!el) return;
+    let raw = Math.round(el.scrollTop / DRUM_H);
+    raw = Math.max(0, Math.min(raw, len * copies - 1));
+    const real = ((raw % len) + len) % len;
+    // Bei Endlos-Rädern unauffällig in die mittlere Kopie zurückspringen,
+    // damit man in beide Richtungen beliebig weiterdrehen kann.
+    if (loop && Math.abs(raw - (midBase + real)) >= len) {
+      raw = midBase + real;
+      el.scrollTop = raw * DRUM_H;
+    }
+    rawRef.current = raw;
+    setRawIdx(raw);
+    onChange(items[real].value);
   };
+
+  const onScroll = () => {
+    const el = ref.current;
+    if (el) {
+      const live = Math.max(0, Math.min(Math.round(el.scrollTop / DRUM_H), len * copies - 1));
+      if (live !== rawRef.current) { rawRef.current = live; setRawIdx(live); }
+    }
+    clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(settle, 120);
+  };
+
+  const pick = (raw) => {
+    if (!ref.current) return;
+    ref.current.scrollTo({ top: raw * DRUM_H, behavior: 'smooth' });
+  };
+
+  const rows = [];
+  for (let c = 0; c < copies; c += 1) {
+    for (let i = 0; i < len; i += 1) {
+      const raw = c * len + i;
+      const dist = Math.abs(raw - rawIdx);
+      rows.push(
+        <div
+          key={`${c}-${items[i].value}`}
+          className={`drum-item${dist === 0 ? ' sel' : dist === 1 ? ' near' : ''}`}
+          onClick={() => pick(raw)}
+        >
+          {items[i].label}
+        </div>
+      );
+    }
+  }
+
   return (
-    <div className="drum-col-wrap">
+    <div className="drum-col-wrap" data-no-swipe="true">
+      <div className="drum-sel-stripe" />
       <div className="drum-col" ref={ref} onScroll={onScroll}>
         <div className="drum-spacer" />
-        {items.map((it, i) => (
-          <div key={it.value} className={`drum-item${i === selIdx ? ' sel' : ''}`}>{it.label}</div>
-        ))}
+        {rows}
         <div className="drum-spacer" />
       </div>
       <div className="drum-fade-t" />
       <div className="drum-fade-b" />
-      <div className="drum-sel-stripe" />
     </div>
   );
 }
@@ -261,6 +325,8 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
 
   const handleTouchStart = (e) => {
     if (!isMobile) return;
+    // Räder (Datum/Uhrzeit) und andere Scroll-Bereiche dürfen das Fenster nicht schließen.
+    if (e.target?.closest?.('[data-no-swipe]')) { swipeRef.current = { startY: 0, active: false }; return; }
     swipeRef.current = { startY: e.touches[0].clientY, active: true };
   };
   const handleTouchMove = (e) => {
@@ -1392,9 +1458,9 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
                 <div className="drum-section">
                   <div className="drum-section-label">Von</div>
                   <div className="drum-time-pair">
-                    <WheelCol key={`vh-${showDateTimeEdit}`} items={HOUR_ITEMS} initialValue={dtHour} onChange={setDtHour} />
+                    <WheelCol key={`vh-${showDateTimeEdit}`} items={HOUR_ITEMS} loop initialValue={dtHour} onChange={setDtHour} />
                     <div className="drum-colon">:</div>
-                    <WheelCol key={`vm-${showDateTimeEdit}`} items={MINUTE_ITEMS} initialValue={dtMinute} onChange={setDtMinute} />
+                    <WheelCol key={`vm-${showDateTimeEdit}`} items={MINUTE_ITEMS} loop initialValue={dtMinute} onChange={setDtMinute} />
                   </div>
                 </div>
                 <div className="drum-divider" />
@@ -1408,9 +1474,9 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
                   </div>
                   {dtEndEnabled ? (
                     <div className="drum-time-pair">
-                      <WheelCol key={`bh-${showDateTimeEdit}`} items={HOUR_ITEMS} initialValue={dtEndHour} onChange={setDtEndHour} />
+                      <WheelCol key={`bh-${showDateTimeEdit}`} items={HOUR_ITEMS} loop initialValue={dtEndHour} onChange={setDtEndHour} />
                       <div className="drum-colon">:</div>
-                      <WheelCol key={`bm-${showDateTimeEdit}`} items={MINUTE_ITEMS} initialValue={dtEndMinute} onChange={setDtEndMinute} />
+                      <WheelCol key={`bm-${showDateTimeEdit}`} items={MINUTE_ITEMS} loop initialValue={dtEndMinute} onChange={setDtEndMinute} />
                     </div>
                   ) : (
                     <div className="drum-no-end">—</div>

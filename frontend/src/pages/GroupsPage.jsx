@@ -814,106 +814,99 @@ function CreateGroup({ onBack, onCreate }) {
         <h2>Neue Gruppe</h2>
       </div>
 
-      <form className="group-form" onSubmit={handleSubmit}>
-        <div className="group-form-preview">
-          <AvatarBadge
-            className="group-big-avatar"
-            name={name || '?'}
-            color={color}
-            avatarUrl={imageUrl} group
-            size={68}
-          />
-        </div>
-
-        <div className="task-edit-field">
-          <label>Gruppenbild (optional)</label>
-          <input type="file" accept="image/*" onChange={handleImageChange} className="task-edit-input" />
-          {imageUrl && (
-            <button type="button" className="group-cancel-btn" onClick={() => setImageUrl(null)} style={{ marginTop: 8 }}>
-              Bild entfernen
+      <form className="group-form cg-form" onSubmit={handleSubmit}>
+        <div className="cg-hero" style={{ '--cg-color': color }}>
+          <label className="cg-avatar" title="Gruppenbild wählen">
+            <AvatarBadge
+              name={name || '?'}
+              color={color}
+              avatarUrl={imageUrl} group
+              size={84}
+            />
+            <span className="cg-avatar-cam"><Camera size={15} /></span>
+            <input type="file" accept="image/*" onChange={handleImageChange} className="cg-file" />
+          </label>
+          <div className="cg-hero-name">{name.trim() || 'Deine neue Gruppe'}</div>
+          {imageUrl ? (
+            <button type="button" className="cg-chip cg-chip--danger" onClick={() => setImageUrl(null)}>
+              <Trash2 size={13} /> Bild entfernen
             </button>
+          ) : (
+            <span className="cg-hero-hint">Tippe auf das Bild, um ein Gruppenbild zu wählen</span>
           )}
         </div>
 
-        <div className="task-edit-field">
-          <label>Gruppenname</label>
-          <input
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="z.B. WG Haushalt, Projekt Alpha..."
-            className="task-edit-input"
-            maxLength={100}
-          />
+        <div className="cg-card">
+          <label className="cg-field">
+            <span className="cg-label">Gruppenname</span>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="z. B. WG Haushalt, Familie, Projekt Alpha"
+              className="cg-input"
+              maxLength={100}
+              autoFocus
+            />
+          </label>
+          <div className="cg-sep" />
+          <label className="cg-field">
+            <span className="cg-label">Beschreibung <em>optional</em></span>
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Wofür ist die Gruppe?"
+              className="cg-input cg-textarea"
+              rows={2}
+            />
+          </label>
         </div>
 
-        <div className="task-edit-field">
-          <label>Beschreibung (optional)</label>
-          <textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Wofür ist die Gruppe?"
-            className="task-edit-input task-edit-textarea"
-            rows={2}
-          />
-        </div>
-
-        <div className="task-edit-field">
-          <label>Farbe</label>
-          <div className="group-color-picker">
+        <div className="cg-card">
+          <div className="cg-label cg-label--row"><Palette size={14} /> Farbe</div>
+          <div className="cg-colors">
             {GROUP_COLORS.map((c) => (
               <button
                 key={c}
                 type="button"
-                className={`group-color-dot ${color === c ? 'active' : ''}`}
-                style={{ background: c }}
+                className={`cg-color${color === c ? ' active' : ''}`}
+                style={{ '--c': c }}
                 onClick={() => setColor(c)}
-              />
+                aria-label={`Farbe ${c}`}
+              >
+                {color === c && <Check size={15} strokeWidth={3} />}
+              </button>
             ))}
           </div>
         </div>
 
-        <div className="task-edit-field">
-          <label>
-            Freunde direkt einladen (optional)
+        <div className="cg-card">
+          <div className="cg-label cg-label--row">
+            <UserPlus size={14} /> Freunde einladen <em>optional</em>
             {selectedFriendIds.length > 0 && (
-              <span style={{ marginLeft: 8, opacity: 0.7, fontWeight: 400 }}>
-                {selectedFriendIds.length} ausgewählt
-              </span>
+              <span className="cg-count">{selectedFriendIds.length} ausgewählt</span>
             )}
-          </label>
+          </div>
           {friendsLoading ? (
-            <div style={{ padding: '8px 0', opacity: 0.6, fontSize: 13 }}>Lade Freunde...</div>
+            <div className="cg-muted">Lade Freunde …</div>
           ) : friends.length === 0 ? (
-            <div style={{ padding: '8px 0', opacity: 0.6, fontSize: 13 }}>
-              Noch keine Freunde. Du kannst später Mitglieder einladen.
-            </div>
+            <div className="cg-muted">Noch keine Freunde. Mitglieder kannst du später jederzeit einladen.</div>
           ) : (
             <>
               {friends.length > 5 && (
-                <input
-                  type="text"
-                  value={friendQuery}
-                  onChange={(e) => setFriendQuery(e.target.value)}
-                  placeholder="Freunde durchsuchen..."
-                  className="task-edit-input"
-                  style={{ marginBottom: 8 }}
-                />
+                <div className="cg-search">
+                  <Search size={15} />
+                  <input
+                    type="text"
+                    value={friendQuery}
+                    onChange={(e) => setFriendQuery(e.target.value)}
+                    placeholder="Freunde durchsuchen …"
+                  />
+                </div>
               )}
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 6,
-                  maxHeight: 220,
-                  overflowY: 'auto',
-                  border: '1px solid var(--border, rgba(0,0,0,0.08))',
-                  borderRadius: 10,
-                  padding: 6,
-                }}
-              >
+              <div className="cg-friends">
                 {filteredFriends.length === 0 ? (
-                  <div style={{ padding: 8, opacity: 0.6, fontSize: 13 }}>Keine Treffer</div>
+                  <div className="cg-muted">Keine Treffer</div>
                 ) : (
                   filteredFriends.map((f) => {
                     const uid = f.friend_user_id || f.id;
@@ -923,48 +916,20 @@ function CreateGroup({ onBack, onCreate }) {
                         type="button"
                         key={uid}
                         onClick={() => toggleFriend(uid)}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 10,
-                          padding: '8px 10px',
-                          borderRadius: 8,
-                          border: 'none',
-                          background: checked ? 'rgba(0,122,255,0.12)' : 'transparent',
-                          cursor: 'pointer',
-                          textAlign: 'left',
-                          width: '100%',
-                        }}
+                        className={`cg-friend${checked ? ' is-checked' : ''}`}
+                        aria-pressed={checked}
                       >
                         <AvatarBadge
                           name={f.name}
                           color={f.avatar_color || '#007AFF'}
                           avatarUrl={f.avatar_url}
-                          size={32}
+                          size={38}
                         />
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontWeight: 500, fontSize: 14, lineHeight: 1.2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</div>
-                          {f.email && (
-                            <div style={{ fontSize: 12, opacity: 0.6, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.email}</div>
-                          )}
-                        </div>
-                        <span
-                          style={{
-                            width: 22,
-                            height: 22,
-                            borderRadius: '50%',
-                            border: `2px solid ${checked ? '#007AFF' : 'rgba(0,0,0,0.2)'}`,
-                            background: checked ? '#007AFF' : 'transparent',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: '#fff',
-                            fontSize: 13,
-                            flexShrink: 0,
-                          }}
-                        >
-                          {checked ? <Check size={14} strokeWidth={3} /> : null}
+                        <span className="cg-friend-info">
+                          <strong>{f.name}</strong>
+                          {f.email && <small>{f.email}</small>}
                         </span>
+                        <span className="cg-check">{checked && <Check size={14} strokeWidth={3} />}</span>
                       </button>
                     );
                   })
@@ -974,8 +939,9 @@ function CreateGroup({ onBack, onCreate }) {
           )}
         </div>
 
-        <button type="submit" className="group-submit-btn" disabled={!name.trim() || saving}>
-          {saving ? 'Erstellen...' : 'Gruppe erstellen'}
+        <button type="submit" className="cg-submit" disabled={!name.trim() || saving}>
+          <Plus size={18} />
+          {saving ? 'Wird erstellt …' : 'Gruppe erstellen'}
         </button>
       </form>
     </motion.div>
