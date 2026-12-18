@@ -15,7 +15,7 @@ import { de } from 'date-fns/locale';
 import { useTaskStore } from '../store/taskStore';
 import { useAuthStore } from '../store/authStore';
 import { useFriendsStore } from '../store/friendsStore';
-import { useNotesStore } from '../store/notesStore';
+import { useNotesStore, isTempNoteId } from '../store/notesStore';
 import { toEditorHtml, undecorateLinks, sanitizeHtml, htmlToMarkdown, safeFileName } from '../lib/noteFormat';
 import { walkEditorBlocks } from '../lib/noteAuthorship';
 import { api } from '../utils/api';
@@ -307,20 +307,26 @@ function FormatToolbar({ onAction, onAiAction, aiBusy = false }) {
   );
 }
 
-export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onComplete, readOnly: readOnlyProp = false }) {
+export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onComplete, readOnly: readOnlyProp = false, stableKey = null }) {
   const sheetRef = useRef(null);
+  // Fester Schluessel fuer diese Editor-Sitzung: Eine neue Notiz hat erst
+  // eine vorlaeufige ID, die nach dem Speichern gegen die echte getauscht
+  // wird. Der Editor darf dabei NICHT neu initialisieren (sonst springt der
+  // Cursor / gerade Getipptes waere weg).
+  const noteKey = stableKey ?? note?.id;
+  const noteIsTemp = isTempNoteId(note?.id);
   // Color-DB-Spalte: wenn note.color gesetzt ist, hat sie Vorrang vor
   // Legacy '[COLOR:Name]'-Prefix im content. Backend strippt den Prefix
   // beim Save und backfilled die Spalte beim ersten GET; parseColor
   // bleibt nur als Fallback für Race-Conditions / alte Cache-Stände.
-  const initialParsed = useMemo(() => parseColor(note?.content || ''), [note?.id]);
+  const initialParsed = useMemo(() => parseColor(note?.content || ''), [noteKey]);
   const initialColor = useMemo(() => {
     if (note?.color) {
       const match = NOTE_COLORS.find((c) => c.name.toLowerCase() === String(note.color).toLowerCase());
       if (match) return match;
     }
     return initialParsed.color;
-  }, [note?.id, note?.color, initialParsed.color]);
+  }, [noteKey, note?.color, initialParsed.color]);
   const [title, setTitle] = useState(note?.title || '');
   // Content wird ab sofort als HTML gespeichert (WYSIWYG-Editor). Bestands-
   // Notizen sind Markdown -> on-load nach HTML konvertieren.
@@ -645,7 +651,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
   };
   const editorRef = useRef(null);
   const saveTimerRef = useRef(null);
-  const initialKeyRef = useRef(`${note?.id}|${note?.title || ''}|${note?.content || ''}|${note?.color || ''}|${note?.importance || ''}`);
+  const initialKeyRef = useRef(`${noteKey}|${note?.title || ''}|${note?.content || ''}|${note?.color || ''}|${note?.importance || ''}`);
   // Letzter Stand, der serverseitig als "in sync" gilt - verhindert
   // den Loop "externe Aktualisierung -> setContent -> scheduleSave ->
   // PATCH -> Broadcast -> externe Aktualisierung ...". Wir vergleichen
@@ -696,7 +702,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
     const html = toEditorHtml(initialParsed.rest);
     el.innerHTML = html;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [note?.id]);
+  }, [noteKey]);
 
   // Per-Block-Authorship aus dem Versionsverlauf laden. Liefert eine
   // Map {blockKey: userId} für die aktuellen Blöcke der Notiz +
@@ -705,7 +711,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
   // gedrosselt (~30s), daher kein Spam.
   useEffect(() => {
     let cancelled = false;
-    if (!note?.id) { setAuthorMap({}); setAuthors({}); return undefined; }
+    if (!note?.id || isTempNoteId(note.id)) { setAuthorMap({}); setAuthors({}); return undefined; }
     (async () => {
       try {
         const data = await api.getNoteAuthorship(note.id);
@@ -749,7 +755,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
     // Signatur immer auf den vom Server bestätigten Stand setzen,
     // auch wenn sich der innerHTML-Vergleich nicht ändert (z.B. nach
     // dem ersten echten Save kommt der Inhalt identisch zurück).
-    lastSavedKeyRef.current = `${note?.id}|${nextTitle}|${buildContent(nextHtml, parsed.color || color)}|${nextColorName}|${nextImportance}`;
+    lastSavedKeyRef.current = `${noteKey}|${nextTitle}|${buildContent(nextHtml, parsed.color || color)}|${nextColorName}|${nextImportance}`;
     if (nextHtml === el.innerHTML) return; // nichts zu rendern
     el.innerHTML = nextHtml;
     setContent(nextHtml);
@@ -767,7 +773,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
     const trimmedTitle = (nextTitle || '').trim();
     const builtContent = buildContent(nextContent, nextColor);
     const colorName = nextColor?.name || '';
-    const sig = `${note.id}|${trimmedTitle}|${builtContent}|${colorName}|${nextImportance}`;
+    const sig = `${noteKey}|${trimmedTitle}|${builtContent}|${colorName}|${nextImportance}`;
     if (sig === lastSavedKeyRef.current) {
       setSaveState('idle');
       if (saveTimerRef.current) {
@@ -800,7 +806,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
         setTimeout(() => { savingInFlightRef.current = false; }, 250);
       }
     }, 700);
-  }, [note?.id, onUpdate, readOnly]);
+  }, [note?.id, noteKey, onUpdate, readOnly]);
 
   const flushSave = useCallback(() => {
     if (saveTimerRef.current) {
@@ -817,7 +823,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
     }
     const builtContent = buildContent(liveContent, color);
     const colorName = color?.name || '';
-    const key = `${note?.id}|${title}|${builtContent}|${colorName}|${importance}`;
+    const key = `${noteKey}|${title}|${builtContent}|${colorName}|${importance}`;
     if (key === initialKeyRef.current) return;
     if (key === lastSavedKeyRef.current) return; // nichts neues seit dem letzten Save
     lastSentContentRef.current = builtContent;
@@ -829,7 +835,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
     })
       .then(() => { lastSavedKeyRef.current = key; })
       .catch((err) => console.error('[NoteEditorModal] flush save failed:', err));
-  }, [note?.id, title, content, color, importance, onUpdate, readOnly]);
+  }, [note?.id, noteKey, title, content, color, importance, onUpdate, readOnly]);
 
   useEffect(() => {
     scheduleSave(title, content, color, importance);
@@ -910,8 +916,6 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
       window.scrollTo(0, scrollY);
     };
   }, []);
-
-  if (!note) return null;
 
   const handleClose = () => {
     flushSave();
@@ -1050,7 +1054,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
       isComposing: () => composingRef.current,
       isReadOnly: () => readOnlyRef.current,
     });
-  }, [onEditorInput, note?.id]);
+  }, [onEditorInput, noteKey]);
 
   // Klick im Editor: Checkbox-Toggle ODER Klick in den Leerraum
   // unter dem letzten Block -> Caret ans Ende (damit man unter
@@ -1321,6 +1325,8 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
     }
     onEditorInput();
   }, [readOnly, onEditorInput, moveCaretToEnd]);
+
+  if (!note) return null;
 
   return createPortal(
     <AnimatePresence>
@@ -1717,7 +1723,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
               sich. Ausgeklappt spannt die jeweilige Karte beide Spalten
               über die :has(.is-open)-Regel im CSS, damit das Panel volle
               Breite bekommt. */}
-          {note?.id && (
+          {note?.id && !noteIsTemp && (
             <div className="nem-insights-row">
               <NoteActivityPanel
                 noteId={note.id}
@@ -1733,7 +1739,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
           )}
 
           <AnimatePresence>
-            {showVersions && note?.id && (
+            {showVersions && note?.id && !noteIsTemp && (
               <NoteVersionsPanel
                 key={`ver-${note.id}`}
                 noteId={note.id}

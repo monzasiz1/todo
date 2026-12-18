@@ -7,10 +7,26 @@ import { useOpenTask } from '../hooks/useOpenTask';
 import TaskDetailModal from '../components/TaskDetailModal';
 import NoteEditorModal from '../components/NoteEditorModal';
 import NoteShareRequestsBanner from '../components/NoteShareRequestsBanner';
-import { useNotesStore } from '../store/notesStore';
+import { useNotesStore, noteMatchesId } from '../store/notesStore';
 import { useTaskStore } from '../store/taskStore';
 import { looksLikeHtml, toDisplayHtml, sanitizeHtml, shortenUrlLabel } from '../lib/noteFormat';
 import '../styles/notes.css';
+// Drosselt Fehler-Toasts beim Auto-Save (max. alle 8 s)
+const notesUpdateToastState = { at: 0 };
+
+// Leere Notiz? (kein Titel, kein sichtbarer Text, nichts verknuepft)
+function isNoteBlank(n) {
+  if (!n) return false;
+  if (String(n.title || '').trim()) return false;
+  if (n.linked_task_id) return false;
+  const text = String(n.content || '')
+    .replace(/^\[COLOR:[^\]]+\]\s*/, '')
+    .replace(/<(img|video|iframe|input)\b/gi, 'X')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;|\u00a0|\u200b/g, '')
+    .trim();
+  return text.length === 0;
+}
 import BeeAvatar from '../components/BeeAvatar';
 
 // Profilbild mit Fallback: kaputte URL -> Biene statt Bild-Symbol.
@@ -277,10 +293,10 @@ function StickyNoteImpl({ note, onUpdate, onDelete, onComplete, onPositionChange
 
   // 0 = pin+curl-BR, 1 = sheen, 2 = tape, 3 = clip+curl-BL
   const variantIndex = useMemo(() => {
-    const id = String(note?.id ?? Math.random());
+    const id = String(note?.__tempId ?? note?.id ?? Math.random());
     const sum = id.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
     return sum % 4;
-  }, [note?.id]);
+  }, [note?.__tempId, note?.id]);
 
   const linkedTasks = useMemo(() => {
     if (!Array.isArray(tasks) || !note.linked_task_id) return [];
@@ -465,7 +481,7 @@ function StickyNoteImpl({ note, onUpdate, onDelete, onComplete, onPositionChange
       setShowTaskPicker(false);
     } catch (error) {
       console.error('Task-Linking fehlgeschlagen:', error);
-      alert('Termin konnte nicht angeheftet werden. Versuche es später erneut.');
+      try { useTaskStore.getState().addToast('Termin konnte nicht angeheftet werden.', 'error'); } catch {}
       setShowTaskPicker(false);
     }
   }, [note.id, onUpdate]);
@@ -1092,6 +1108,8 @@ export default function NotesPage() {
   const [showMobileHint, setShowMobileHint] = useState(false);
   // Vollbild-Editor-Modal ("Notizblatt"): id der Notiz oder null.
   const [editorNoteId, setEditorNoteId] = useState(null);
+  // In dieser Sitzung neu angelegte Notizen (fuer "leer geschlossen -> entfernen")
+  const createdNoteKeysRef = useRef(new Set());
 
   // Unread-Comments-Map: noteId -> { count, hasMention }. Wird vom
   // /api/note-comments?action=unread Endpoint befüllt und nach jedem
@@ -1397,6 +1415,7 @@ export default function NotesPage() {
       });
       // Direkt im Vollbild-Editor öffnen (Erstellungs-Flow wie iOS Notes).
       if (created && created.id != null) {
+        createdNoteKeysRef.current.add(String(created.id));
         setEditorNoteId(created.id);
       }
     } catch (err) {
@@ -1415,8 +1434,12 @@ export default function NotesPage() {
       await updateNote(noteId, updates);
     } catch (error) {
       console.error('Note update failed:', error);
-      if (!('x' in updates || 'y' in updates)) {
-        alert('Notiz-Update fehlgeschlagen. Versuche es später erneut.');
+      // Kein blockierendes alert() bei jedem Auto-Save – ruhiger Toast,
+      // hoechstens alle 8 s. Der lokale Stand bleibt erhalten.
+      const nowTs = Date.now();
+      if (nowTs - (notesUpdateToastState.at || 0) > 8000) {
+        notesUpdateToastState.at = nowTs;
+        try { useTaskStore.getState().addToast('Änderung konnte nicht gespeichert werden – bitte Verbindung prüfen.', 'error'); } catch {}
       }
       throw error;
     }
@@ -1429,7 +1452,7 @@ export default function NotesPage() {
         setSelectedNoteIds(prev => prev.filter(id => id !== noteId));
       } catch (error) {
         console.error('Note deletion failed:', error);
-        alert('Notiz löschen fehlgeschlagen. Versuche es später erneut.');
+        try { useTaskStore.getState().addToast('Notiz konnte nicht gelöscht werden. Sie ist wieder da.', 'error'); } catch {}
       }
     }
   }, [deleteNote]);
@@ -1440,12 +1463,16 @@ export default function NotesPage() {
       setSelectedNoteIds(prev => prev.filter(id => id !== noteId));
     } catch (error) {
       console.error('Note complete failed:', error);
+      try { useTaskStore.getState().addToast('Notiz konnte nicht archiviert werden.', 'error'); } catch {}
     }
   }, [completeNote]);
 
   const handleRestoreArchived = useCallback(async (noteId) => {
     try { await restoreArchivedNote(noteId); }
-    catch (error) { console.error('Restore failed:', error); }
+    catch (error) {
+      console.error('Restore failed:', error);
+      try { useTaskStore.getState().addToast('Notiz konnte nicht wiederhergestellt werden.', 'error'); } catch {}
+    }
   }, [restoreArchivedNote]);
 
   // Beim Öffnen des Archivs frisch laden
@@ -2369,7 +2396,7 @@ export default function NotesPage() {
 
           {notes.filter(note => note != null && note.id != null).map((note) => (
             <StickyNote
-              key={note.id}
+              key={note.__tempId || note.id}
               note={note}
               onUpdate={handleUpdateNote}
               onDelete={handleDeleteNote}
@@ -2384,7 +2411,7 @@ export default function NotesPage() {
               dragDisabled={isGrid}
               onDragLive={handleDragLive}
               onOpenEditor={openEditorClearUnread}
-              isBeingEdited={editorNoteId != null && String(editorNoteId) === String(note.id)}
+              isBeingEdited={editorNoteId != null && noteMatchesId(note, editorNoteId)}
               isDimmed={matchedNoteIds != null && !matchedNoteIds.has(note.id)}
               noteTags={tagsByNoteId.get(note.id) || []}
               onTagClick={toggleTag}
@@ -2603,12 +2630,26 @@ export default function NotesPage() {
 
       {/* Vollbild-Editor („Notizblatt") — wird per Doppelklick oder Maximize-Button geöffnet */}
       {editorNoteId != null && (() => {
-        const editorNote = notes.find((n) => n && n.id === editorNoteId);
+        const editorNote = notes.find((n) => noteMatchesId(n, editorNoteId));
         if (!editorNote) return null;
         return (
           <NoteEditorModal
             note={editorNote}
-            onClose={() => setEditorNoteId(null)}
+            stableKey={String(editorNoteId)}
+            onClose={() => {
+              const closingId = editorNoteId;
+              setEditorNoteId(null);
+              // Neu erstellte Notiz leer geschlossen -> wieder entfernen
+              // (wie Apple Notizen), statt leere Zettel liegen zu lassen.
+              const k = closingId != null ? String(closingId) : null;
+              if (k && createdNoteKeysRef.current.has(k)) {
+                createdNoteKeysRef.current.delete(k);
+                setTimeout(() => {
+                  const n = useNotesStore.getState().notes.find((x) => noteMatchesId(x, closingId));
+                  if (n && isNoteBlank(n)) deleteNote(closingId).catch(() => {});
+                }, 120);
+              }
+            }}
             onUpdate={handleUpdateNote}
             onDelete={handleDeleteNote}
             onComplete={handleCompleteNote}
