@@ -41257,3 +41257,13 @@ html[data-theme="dark"] .group-tab-content > .group-task-list .task-card.task-ca
     margin-right: 0;
   }
 }
+
+/* Kalender Tag/Woche: Zeitraster 00:00–24:00. Oben etwas Luft, damit die
+   erste Beschriftung (00:00) nicht halb abgeschnitten wird. */
+.desktop-week-time-wrap,
+.mobile-week-grid-scroll {
+  padding-top: 10px;
+}
+.mobile-day-grid {
+  margin-top: 12px;
+}
