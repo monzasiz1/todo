@@ -7,7 +7,6 @@ import AppLaunchSplash from './components/AppLaunchSplash';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
-import InstallPrompt from './components/InstallPrompt';
 import OfflineBanner from './components/OfflineBanner';
 import AiConsentDialog from './components/AiConsentDialog';
 
@@ -318,7 +317,6 @@ export default function App() {
         <Suspense fallback={null}>
           <DesktopTitleBar />
         </Suspense>
-        <InstallPrompt />
         <OfflineBanner />
         <AiConsentDialog />
         <Routes>
