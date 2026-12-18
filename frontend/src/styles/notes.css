@@ -3770,3 +3770,36 @@ html[data-theme="dark"] .notes-board-header .nb-group .zoom-indicator {
     padding: 0 16px;
   }
 }
+
+/* Notizen-Board am Desktop: als abgerundete App-Karte statt kantiger
+   Vollflaeche (Header oben + Board unten werden mit abgerundet). */
+@media (min-width: 1025px) {
+  .app-layout:has(.notes-board-container) .app-main {
+    padding: 16px 16px 16px 20px;
+    overflow: hidden;
+  }
+  .app-layout:has(.notes-board-container) .app-content-shell.notes-full-width {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding-right: 0;
+    height: 100%;
+  }
+  .notes-board-container {
+    height: calc(100dvh - 32px);
+    min-height: 0;
+    max-height: calc(100dvh - 32px);
+    border-radius: var(--radius-lg, 20px);
+    border: 1px solid var(--border, rgba(0, 0, 0, 0.06));
+    box-shadow: 0 12px 32px -14px rgba(15, 23, 42, 0.22), 0 2px 6px rgba(15, 23, 42, 0.05);
+    isolation: isolate;
+  }
+  .notes-board-container .notes-board-header {
+    border-top-left-radius: var(--radius-lg, 20px);
+    border-top-right-radius: var(--radius-lg, 20px);
+  }
+  html[data-theme="dark"] .notes-board-container {
+    border-color: var(--border, rgba(255, 255, 255, 0.08));
+    box-shadow: 0 16px 40px -16px rgba(0, 0, 0, 0.6);
+  }
+}
