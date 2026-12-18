@@ -41218,3 +41218,13 @@ html[data-theme="dark"] .manual-task-form-panel.tf-form > .tf-actions {
 
 /* Bearbeiten-Fenster: Abschnitte auf dem getönten Hintergrund */
 .task-edit-body > .tf-title:first-of-type { margin-top: 6px; }
+
+/* Aktionsleiste ohne eigenen Hintergrund-Balken */
+.manual-task-form-panel.tf-form > .tf-actions,
+html[data-theme="dark"] .manual-task-form-panel.tf-form > .tf-actions {
+  position: static;
+  background: none !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  padding: 4px 0 calc(env(safe-area-inset-bottom, 0px) + 8px) !important;
+}
