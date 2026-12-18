@@ -1050,6 +1050,9 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
   }, [view, selectedDayKey]);
 
   const isMobile = !viewportState.isDesktop;
+  const isCoarsePointer = typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(pointer: coarse)').matches;
 
   // â”€â”€ Universal device type detection for optimized animations â”€â”€
   const deviceType = useMemo(() => {
@@ -1545,7 +1548,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
       
       const newTime = minsToTime(totalMins);
       resizeInfoRef.current = { task, edge, previewTime: newTime };
-      setResizeInfo({ task, edge, previewTime: newTime });
+      setResizeInfo({ task, edge, previewTime: newTime, x: ev.clientX, y: ev.clientY });
     }, 40); // Throttle to 40ms for smooth performance
 
     const onUp = async () => {
@@ -3020,7 +3023,29 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
         isCalendarFullscreen && calendarWrapperRef.current ? calendarWrapperRef.current : document.body
       )}
 
-      {dragInfo && createPortal(
+      {/* Handy/Tablet: Uhrzeit als Pille UEBER dem Finger (nicht darunter verdeckt) */}
+      {isCoarsePointer && (dragInfo || (resizeInfo && resizeInfo.y != null)) && createPortal(
+        (() => {
+          const info = dragInfo || resizeInfo;
+          const accent = getTaskAccentColor(info.task);
+          const vw = window.innerWidth || 360;
+          const pillW = 200;
+          const left = Math.max(10, Math.min(vw - pillW - 10, info.x - pillW / 2));
+          const top = Math.max(12, info.y - 86);
+          const label = !dragInfo && resizeInfo
+            ? `${resizeInfo.edge === 'start' ? 'Beginn' : 'Ende'} ${resizeInfo.previewTime}`
+            : info.previewTime;
+          return (
+            <div className="cal-touch-pill" style={{ left, top, width: pillW, '--pill-accent': accent }}>
+              <span className="cal-touch-pill-time">{label}</span>
+              <span className="cal-touch-pill-title">{info.task.title}</span>
+            </div>
+          );
+        })(),
+        document.body
+      )}
+
+      {!isCoarsePointer && dragInfo && createPortal(
         <div style={{
           position: 'fixed',
           left: dragInfo.x + 12,
@@ -3052,7 +3077,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
       )}
 
       {/* Resize time preview badge */}
-      {resizeInfo && createPortal(
+      {resizeInfo && !(isCoarsePointer && resizeInfo.y != null) && createPortal(
         <div className="cal-resize-preview">
           {resizeInfo.edge === 'date-end' ? '→' : resizeInfo.edge === 'date-start' ? '←' : resizeInfo.edge === 'start' ? '▲' : '▼'} {resizeInfo.previewTime}
         </div>,

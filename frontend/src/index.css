@@ -41345,3 +41345,40 @@ html[data-theme="dark"] .task-detail-modal.is-mobile-fullscreen .task-detail-asi
 .is-mobile-fullscreen .task-detail-item .tdt { gap: 6px; padding-right: 4px; }
 .is-mobile-fullscreen .task-detail-item .tdt-time { font-size: 0.98rem; }
 .is-mobile-fullscreen .task-detail-item .tdt-line { min-width: 10px; }
+
+/* Kalender (Touch): Uhrzeit beim Ziehen/Ändern als Pille über dem Finger */
+.cal-touch-pill {
+  position: fixed;
+  z-index: 25000;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 8px 14px 9px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--card-solid, #fff) 90%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+  border: 1px solid color-mix(in srgb, var(--pill-accent, #007AFF) 40%, transparent);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28), 0 0 0 4px color-mix(in srgb, var(--pill-accent, #007AFF) 10%, transparent);
+  box-sizing: border-box;
+  text-align: center;
+}
+.cal-touch-pill-time {
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--pill-accent, #007AFF);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cal-touch-pill-title {
+  max-width: 100%;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
