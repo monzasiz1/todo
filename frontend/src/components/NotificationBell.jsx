@@ -362,7 +362,7 @@ export default function NotificationBell() {
               <>
                 {!subscribed && (
                   <div className="notif-perm-card">
-                    <span className="notif-perm-icon"><AlertCircle size={18} /></span>
+                    <span className="notif-perm-icon"><BellRing size={18} /></span>
                     <div className="notif-perm-text">
                       <strong>Push ist nicht aktiviert</strong>
                       <span>Ohne Push bekommst du nichts mit, wenn die App geschlossen ist.</span>
