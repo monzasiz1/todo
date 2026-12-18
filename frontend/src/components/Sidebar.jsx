@@ -268,6 +268,7 @@ export default function Sidebar({ isOpen, onClose, isCollapsed, onToggleCollapse
             color={user?.avatar_color || '#007AFF'}
             avatarUrl={user?.avatar_url}
             size={36}
+            ring
           />
           <div className="sidebar-user-info">
             <div className="sidebar-user-name">

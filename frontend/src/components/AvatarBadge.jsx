@@ -9,6 +9,9 @@ export default function AvatarBadge({
   className = '',
   // Gruppen/Quellen behalten ihre Initiale; Personen ohne Bild bekommen die Biene.
   group = false,
+  // Farbiger Ring in der Avatar-Farbe (z. B. eigener Avatar in der Sidebar),
+  // damit die gewaehlte Farbe auch mit Profilfoto sichtbar ist.
+  ring = false,
 }) {
   const initial = name?.trim()?.charAt(0)?.toUpperCase() || '?';
   // Bild-URL kaputt (geloeschte Datei, veralteter Cache) -> Biene statt Alt-Text.
@@ -31,6 +34,7 @@ export default function AvatarBadge({
         justifyContent: 'center',
         overflow: 'hidden',
         flexShrink: 0,
+        ...(ring ? { boxShadow: `0 0 0 2px var(--surface, #fff), 0 0 0 4px ${color}` } : null),
       }}
       aria-label={name || 'Avatar'}
       title={name || 'Avatar'}

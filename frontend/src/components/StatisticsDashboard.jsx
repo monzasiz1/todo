@@ -109,7 +109,10 @@ export default function StatisticsDashboard({ advanced, basic, isPreview = false
           <span>Aktivität · letzte 30 Tage</span>
           {peakHour != null && <span className="stats-dash-block-note">Produktivste Zeit: {String(peakHour).padStart(2, '0')}:00 Uhr</span>}
         </div>
-        <div className="stats-dash-spark">
+        <div className={`stats-dash-spark${!isPreview && total30 === 0 ? ' is-empty' : ''}`}>
+          {!isPreview && total30 === 0 && (
+            <span className="stats-dash-spark-empty">Noch nichts erledigt in den letzten 30 Tagen</span>
+          )}
           {dailyBars.map((c, i) => (
             <div
               key={i}
