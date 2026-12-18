@@ -289,8 +289,8 @@ export default function Login() {
           </form>
           {isResetFlow ? (
             <div className="bq-auth-switch">
-              <button type="button" onClick={backToLogin}>
-                <ArrowLeft size={14} style={{ verticalAlign: '-2px', marginRight: 4 }} />Zurück zur Anmeldung
+              <button type="button" className="bq-auth-back-link" onClick={backToLogin}>
+                <ArrowLeft size={15} />Zurück zur Anmeldung
               </button>
             </div>
           ) : (

@@ -42801,3 +42801,28 @@ html[data-theme="dark"] .calendar-wrapper .mobile-week-event.completed {
     top: 0;
   }
 }
+
+/* Passwort vergessen: "Zurueck zur Anmeldung" gut sichtbar als dezente Pille */
+.bq-auth-switch button.bq-auth-back-link,
+html[data-theme="dark"] .bq-auth-switch button.bq-auth-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(0, 122, 255, 0.08) !important;
+  color: #007AFF !important;
+  font-size: 0.88rem;
+  font-weight: 700;
+  opacity: 1;
+  text-decoration: none;
+  transition: background 0.18s ease, transform 0.12s ease;
+}
+.bq-auth-switch button.bq-auth-back-link:hover {
+  background: rgba(0, 122, 255, 0.14) !important;
+  opacity: 1;
+  text-decoration: none;
+}
+.bq-auth-switch button.bq-auth-back-link:active {
+  transform: scale(0.97);
+}
