@@ -1028,6 +1028,27 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
     return () => cancelAnimationFrame(raf);
   }, [view, wkHState, viewportState.isWideDesktopCalendar, viewportState.isDesktop]);
 
+  // Handy-Tagesansicht: beim Oeffnen direkt zur aktuellen Uhrzeit springen
+  // (rote Jetzt-Linie mittig), statt oben bei 07:00 stehen zu bleiben.
+  const selectedDayKey = selectedDate ? new Date(selectedDate).toDateString() : '';
+  useEffect(() => {
+    if (view !== 'day') return undefined;
+    let cancelled = false;
+    const timers = [];
+    const jump = (attempt) => {
+      if (cancelled) return;
+      const grid = mobileDayRef.current;
+      const line = grid?.querySelector('.mobile-day-now-line');
+      if (line && typeof line.scrollIntoView === 'function') {
+        line.scrollIntoView({ block: 'center', inline: 'nearest', behavior: attempt === 0 ? 'auto' : 'smooth' });
+        return;
+      }
+      if (attempt < 4) timers.push(setTimeout(() => jump(attempt + 1), 120));
+    };
+    timers.push(setTimeout(() => jump(0), 60));
+    return () => { cancelled = true; timers.forEach(clearTimeout); };
+  }, [view, selectedDayKey]);
+
   const isMobile = !viewportState.isDesktop;
 
   // â”€â”€ Universal device type detection for optimized animations â”€â”€
