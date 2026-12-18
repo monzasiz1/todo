@@ -1093,37 +1093,41 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
                 <MoreVertical size={18} />
               </button>
               {showMenu && (
-                <div className="task-detail-more-menu">
+                <div className="task-detail-more-menu tdm">
                   {canEdit && (
-                    <button className="task-detail-more-item" onClick={() => { setShowMenu(false); setShowEdit(true); }}>
-                      Bearbeiten
+                    <button className="task-detail-more-item tdm-item" onClick={() => { setShowMenu(false); setShowEdit(true); }}>
+                      <span className="tdm-ic tdm-ic--edit"><Edit3 size={15} /></span>
+                      <span className="tdm-txt"><strong>Bearbeiten</strong><small>Titel, Zeit und Details ändern</small></span>
                     </button>
                   )}
                   <div className="task-detail-more-item-wrap">
                     <button
-                      className="task-detail-more-item"
+                      className="task-detail-more-item tdm-item"
                       onClick={() => { setShowMenu(false); setShowShareMenu(false); setShareSheetOpen(true); }}
                     >
-                      <Share2 size={14} style={{ marginRight: 6 }} />
-                      Teilen…
+                      <span className="tdm-ic tdm-ic--share"><Share2 size={15} /></span>
+                      <span className="tdm-txt"><strong>Teilen</strong><small>Mit Freunden oder Gruppe</small></span>
                     </button>
                   </div>
                   {isEvent && isOwnerResolved && (
                     <button
-                      className="task-detail-more-item"
+                      className="task-detail-more-item tdm-item"
                       onClick={() => { setShowMenu(false); setGuestSheetOpen(true); }}
                     >
-                      <UserPlus size={14} style={{ marginRight: 6 }} />
-                      Gast einladen…
+                      <span className="tdm-ic tdm-ic--guest"><UserPlus size={15} /></span>
+                      <span className="tdm-txt"><strong>Gast einladen</strong><small>Per Link, ohne Konto</small></span>
                     </button>
                   )}
+                  <div className="tdm-sep" aria-hidden="true" />
                   {(isOwnerResolved || isGroupAdminTask) ? (
-                    <button className="task-detail-more-item danger" onClick={() => { setShowMenu(false); handleDelete(); }}>
-                      {task?.type === 'event' ? 'Termin löschen…' : 'Aufgabe löschen…'}
+                    <button className="task-detail-more-item tdm-item danger" onClick={() => { setShowMenu(false); handleDelete(); }}>
+                      <span className="tdm-ic tdm-ic--danger"><Trash2 size={15} /></span>
+                      <span className="tdm-txt"><strong>{task?.type === 'event' ? 'Termin löschen' : 'Aufgabe löschen'}</strong></span>
                     </button>
                   ) : (
-                    <button className="task-detail-more-item danger" onClick={() => { setShowMenu(false); handleDelete(); }}>
-                      {task?.type === 'event' ? 'Termin aus meinem Kalender entfernen' : 'Aufgabe aus meinem Kalender entfernen'}
+                    <button className="task-detail-more-item tdm-item danger" onClick={() => { setShowMenu(false); handleDelete(); }}>
+                      <span className="tdm-ic tdm-ic--danger"><Trash2 size={15} /></span>
+                      <span className="tdm-txt"><strong>Aus meinem Kalender entfernen</strong></span>
                     </button>
                   )}
                 </div>
