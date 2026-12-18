@@ -40946,3 +40946,10 @@ html[data-theme="dark"] .toast-container .toast__close:hover {
   .toast-container .toast__icon { width: 30px; height: 30px; border-radius: 10px; }
   .toast-container .toast__msg { font-size: 0.84rem; }
 }
+
+/* Desktop: Inhalte der Termin-Spalte nie stauchen (sonst wurde z. B. die
+   Speichern-Leiste des Datum/Uhrzeit-Rads abgeschnitten) */
+.drum-panel { flex-shrink: 0; }
+@media (min-width: 900px) {
+  .task-detail-main > * { flex-shrink: 0; }
+}
