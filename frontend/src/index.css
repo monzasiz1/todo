@@ -41228,3 +41228,16 @@ html[data-theme="dark"] .manual-task-form-panel.tf-form > .tf-actions {
   border: 0 !important;
   padding: 4px 0 calc(env(safe-area-inset-bottom, 0px) + 8px) !important;
 }
+
+/* Handy: Karten sind randlos und eckig – der Wisch-Rahmen darf sie dann
+   nicht rund abschneiden (sonst endet die untere Linie abrupt an der Ecke). */
+@media (max-width: 768px) {
+  .dashboard-page .dash-section-list .task-card-swipe-wrap,
+  .group-tab-content > .group-task-list .task-card-swipe-wrap {
+    border-radius: 0;
+  }
+}
+/* Dunkel: untere Kante so dezent wie die obere */
+html[data-theme="dark"] .dashboard-page .dash-section-list .task-card.task-card {
+  border-bottom-color: rgba(77, 163, 255, 0.12);
+}

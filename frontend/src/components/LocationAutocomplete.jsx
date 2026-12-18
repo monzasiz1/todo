@@ -55,6 +55,9 @@ export default function LocationAutocomplete({
   const debounceRef = useRef(null);
   // Verhindert direktes Re-Suchen nachdem User einen Vorschlag ausgewaehlt hat.
   const suppressNextSearchRef = useRef(false);
+  // Vorschlaege erst suchen, wenn der Nutzer selbst tippt – nicht schon,
+  // weil ein gespeicherter Ort beim Bearbeiten vorbelegt ist.
+  const userTypedRef = useRef(false);
 
   // Debounce + Suche
   useEffect(() => {
@@ -63,6 +66,7 @@ export default function LocationAutocomplete({
       return;
     }
     if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (!userTypedRef.current) return undefined;
 
     const q = (value || '').trim();
     if (q.length < 3) {
@@ -150,7 +154,7 @@ export default function LocationAutocomplete({
           <input
             type="text"
             value={value || ''}
-            onChange={(e) => onChange?.(e.target.value)}
+            onChange={(e) => { userTypedRef.current = true; onChange?.(e.target.value); }}
             onFocus={() => { if (suggestions.length > 0) setOpen(true); }}
             onKeyDown={onKeyDown}
             placeholder={placeholder}
