@@ -357,6 +357,14 @@ export default function LandingPage() {
     return () => io.disconnect();
   }, []);
 
+  // Preis-Karussell (Handy/Tablet): mit dem beliebtesten Abo in der Mitte starten.
+  useEffect(() => {
+    const box = document.querySelector('.lp-plans');
+    const feat = box?.querySelector('.lp-plan.featured');
+    if (!box || !feat || box.scrollWidth <= box.clientWidth + 4) return;
+    box.scrollLeft = feat.offsetLeft - (box.clientWidth - feat.offsetWidth) / 2;
+  }, []);
+
   // Mobile sticky CTA erscheint nach dem Hero.
   useEffect(() => {
     const onScroll = () => setMobileCtaVisible(window.scrollY > window.innerHeight * 0.7);
