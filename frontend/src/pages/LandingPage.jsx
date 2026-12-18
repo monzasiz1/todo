@@ -76,7 +76,7 @@ const storyChapters = [
     plan: 'Alle Pläne',
   },
   {
-    id: 'notes', src: '/bilder/notes.png', navLabel: 'Notes',
+    id: 'notes', src: '/bilder/notes-2026.png', navLabel: 'Notes',
     icon: FileText, color: '#00C7BE',
     eyebrow: 'Notes',
     title: 'Ideen, die kleben bleiben.',
@@ -84,7 +84,7 @@ const storyChapters = [
     plan: 'Alle Pläne',
   },
   {
-    id: 'gruppen', src: '/bilder/gruppenhandy.png', navLabel: 'Gruppen',
+    id: 'gruppen', src: '/bilder/gruppenhandy-2026.png', navLabel: 'Gruppen',
     icon: UsersRound, color: '#FF9500',
     eyebrow: 'Gruppen',
     title: 'Gemeinsam organisieren.',
@@ -100,7 +100,7 @@ const storyChapters = [
     plan: 'Alle Pläne',
   },
   {
-    id: 'profil', src: '/bilder/profil.png', navLabel: 'Profil',
+    id: 'profil', src: '/bilder/profil-2026.png', navLabel: 'Profil',
     icon: User, color: '#7CC0FF',
     eyebrow: 'Profil',
     title: 'Dein BeeQu, dein Stil.',
