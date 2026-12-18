@@ -39588,3 +39588,193 @@ html[data-theme="dark"] .friends-panel .friend-avatar {
   box-shadow: 0 4px 12px rgba(255, 59, 48, 0.3);
 }
 .friend-remove-yes:hover { background: #e0352b; }
+
+/* ========== Letzte Einträge: Karten mit Datums-Kachel ========== */
+.group-recent .group-recent-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 10px;
+  margin-top: 4px;
+}
+.group-recent .group-recent-item {
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(127, 127, 127, 0.05);
+  border: 1px solid var(--border);
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+.group-recent .group-recent-item + .group-recent-item { border-top: 1px solid var(--border); }
+.group-recent .group-recent-item::before { display: none; }
+.group-recent .group-recent-item:hover {
+  background: rgba(127, 127, 127, 0.09);
+  border-color: color-mix(in srgb, var(--gr-accent) 45%, var(--border));
+  transform: translateY(-1px);
+}
+html[data-theme="dark"] .group-recent .group-recent-item {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.07);
+}
+html[data-theme="dark"] .group-recent .group-recent-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: color-mix(in srgb, var(--gr-accent) 50%, transparent);
+}
+
+/* Datums-Kachel (Monat oben, Tag gross) in Typ-Farbe */
+.group-recent-tile {
+  width: 46px;
+  height: 50px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--gr-accent);
+  background: color-mix(in srgb, var(--gr-accent) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gr-accent) 30%, transparent);
+}
+.group-recent-tile-mon {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+.group-recent-tile-day {
+  margin-top: 3px;
+  font-size: 19px;
+  font-weight: 750;
+  line-height: 1;
+  color: var(--text);
+}
+
+.group-recent .group-recent-body { gap: 4px; }
+.group-recent-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.group-recent .group-recent-title { flex: 1; min-width: 0; font-size: 0.95rem; }
+.group-recent .group-recent-time {
+  padding: 0;
+  background: none;
+  font-size: 0.72rem;
+  color: var(--text-tertiary);
+}
+.group-recent-when {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.group-recent-when svg { color: var(--gr-accent); flex-shrink: 0; }
+.group-recent .group-recent-meta { gap: 6px 10px; font-size: 0.74rem; }
+.group-recent .group-recent-cat { padding: 1px 8px; }
+.group-recent .group-recent-by { gap: 5px; color: var(--text-tertiary); }
+.group-recent .group-recent-chevron { opacity: 0.35; }
+@media (max-width: 520px) {
+  .group-recent .group-recent-list { grid-template-columns: 1fr; }
+  .group-recent .group-recent-time { display: inline; }
+}
+
+/* ========== Daten exportieren: an App-Modals angepasst ========== */
+.data-export-modal { background: var(--card-solid, #fff); }
+html[data-theme="dark"] .data-export-overlay .data-export-modal {
+  background:
+    radial-gradient(120% 50% at 50% -10%, rgba(0, 122, 255, 0.12), transparent 60%),
+    linear-gradient(180deg, #1c1f27 0%, #161922 100%);
+  border-color: rgba(255, 255, 255, 0.08);
+  backdrop-filter: none;
+}
+.data-export-head { border-bottom: 0; padding-bottom: 8px; }
+.data-export-head-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  color: #fff;
+  background: linear-gradient(135deg, #2f8cff, #5856d6);
+  box-shadow: 0 8px 20px rgba(0, 122, 255, 0.3);
+}
+.data-export-head-text h3 { font-size: 18px; }
+.data-export-body { flex: 1; padding: 12px 20px 8px; }
+
+.data-export-stat {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(127, 127, 127, 0.06);
+}
+html[data-theme="dark"] .data-export-overlay .data-export-stat {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.07);
+}
+.data-export-stat strong { font-size: 20px; }
+
+.data-export-format {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  background: rgba(127, 127, 127, 0.04);
+}
+html[data-theme="dark"] .data-export-overlay .data-export-format {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+.data-export-format:hover { border-color: rgba(0, 122, 255, 0.4); }
+.data-export-format.is-active,
+html[data-theme="dark"] .data-export-overlay .data-export-format.is-active {
+  border-color: rgba(0, 122, 255, 0.7);
+  background: rgba(0, 122, 255, 0.1);
+  box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.12);
+}
+.data-export-radio,
+html[data-theme="dark"] .data-export-overlay .data-export-radio {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: transparent;
+  border: 2px solid rgba(127, 127, 127, 0.4);
+}
+.data-export-radio.is-on,
+html[data-theme="dark"] .data-export-overlay .data-export-radio.is-on {
+  border-color: transparent;
+  background: linear-gradient(135deg, #2f8cff, #5856d6);
+}
+.data-export-radio.is-on::after,
+html[data-theme="dark"] .data-export-overlay .data-export-radio.is-on::after { display: none; }
+
+.data-export-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 14px 0 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(0, 122, 255, 0.08);
+  color: var(--text-secondary);
+}
+.data-export-hint svg { color: var(--primary, #007AFF); flex-shrink: 0; margin-top: 1px; }
+
+.data-export-foot,
+html[data-theme="dark"] .data-export-overlay .data-export-foot {
+  background: transparent;
+  border-top: 1px solid var(--border);
+}
+html[data-theme="dark"] .data-export-overlay .data-export-foot { border-top-color: rgba(255, 255, 255, 0.07); }
+.data-export-btn { height: 44px; border-radius: 999px; }
+.data-export-btn.primary {
+  background: linear-gradient(135deg, #2f8cff, #5856d6);
+  box-shadow: 0 8px 20px rgba(0, 122, 255, 0.3);
+}
+@media (max-width: 600px) {
+  .data-export-foot {
+    padding-bottom: max(14px, calc(env(safe-area-inset-bottom, 0px) + 10px));
+  }
+  .data-export-btn.primary { flex: 1; justify-content: center; }
+}
