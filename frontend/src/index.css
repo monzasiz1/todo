@@ -42665,3 +42665,40 @@ html[data-theme="dark"] .bq-groups-actions .bq-groups-action:not(.is-primary) .b
   height: 6px;
   background: var(--pv2-ring-track);
 }
+
+/* Handy/Tablet: wie am PC vier Kacheln nebeneinander (kompakter) */
+@container (min-width: 330px) and (max-width: 519px) {
+  .pv2-stats-card .pv2-stats-grid,
+  .stats-dash .stats-dash-kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .pv2-stats-card .pv2-stat,
+  .stats-dash .stats-dash-kpi {
+    padding: 10px 9px;
+    gap: 7px;
+    border-radius: 14px;
+  }
+  .pv2-stats-card .pv2-stat-icon,
+  .stats-dash .stats-dash-kpi-ic {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+  }
+  .pv2-stats-card .pv2-stat-val,
+  .stats-dash .stats-dash-kpi-val {
+    font-size: 1.15rem;
+    flex-wrap: wrap;
+    gap: 2px 3px;
+  }
+  .stats-dash .stats-dash-kpi-val span {
+    font-size: 0.64rem;
+  }
+  .pv2-stats-card .pv2-stat-label,
+  .stats-dash .stats-dash-kpi-label {
+    font-size: 0.66rem;
+    line-height: 1.25;
+    white-space: normal;
+    overflow: visible;
+  }
+}
