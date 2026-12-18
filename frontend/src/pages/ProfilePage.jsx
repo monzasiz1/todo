@@ -534,6 +534,7 @@ export default function ProfilePage() {
         {/* Hero card — avatar + name + bio */}
         <div className="pv2-card pv2-hero">
           <motion.div className="pv2-avatar-wrap" whileTap={{ scale: 0.95 }}
+            style={{ '--avatar-ring': profile?.avatar_color || '#007AFF' }}
             onClick={() => fileInputRef.current?.click()}>
             {profile?.avatar_url && !avatarBroken
               ? <img src={profile.avatar_url} alt="" className="pv2-avatar-img" onError={() => setAvatarBroken(true)} />
@@ -598,7 +599,7 @@ export default function ProfilePage() {
 
         {/* Stats */}
         {stats && (
-          <div className="pv2-card">
+          <div className="pv2-card pv2-stats-card">
             <div className="pv2-section-head"><Target size={15} /><span>Statistiken</span></div>
             <PlanGate feature="statistics">
             <div className="pv2-stats-grid">
@@ -619,7 +620,7 @@ export default function ProfilePage() {
             <div className="pv2-ring-wrap">
               <div className="pv2-ring-container">
                 <svg viewBox="0 0 120 120" className="pv2-ring">
-                  <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(0,0,0,0.06)" strokeWidth="10"/>
+                  <circle cx="60" cy="60" r="52" fill="none" stroke="var(--pv2-ring-track, rgba(127,127,127,0.16))" strokeWidth="10"/>
                   <motion.circle cx="60" cy="60" r="52" fill="none" stroke="var(--primary)" strokeWidth="10"
                     strokeLinecap="round" strokeDasharray={`${2*Math.PI*52}`}
                     initial={{ strokeDashoffset: 2*Math.PI*52 }}

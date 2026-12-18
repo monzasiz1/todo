@@ -42560,3 +42560,108 @@ html[data-theme="dark"] .bq-groups-actions .bq-groups-action:not(.is-primary) .b
     font-size: 0.8rem;
   }
 }
+
+/* ── Profil: Avatar-Farbe als Ring (auch mit Foto sichtbar) ── */
+.pv2-avatar-wrap .pv2-avatar-img,
+.pv2-avatar-wrap .pv2-avatar-placeholder {
+  border: 3px solid var(--card-solid, #fff);
+  box-shadow: 0 0 0 3px var(--avatar-ring, var(--primary, #007AFF)), 0 10px 24px -10px rgba(15, 23, 42, 0.45);
+}
+
+/* ── Profil: Statistik im gleichen Kachel-Look wie das Dashboard ── */
+.pv2-stats-card {
+  --pv2-tile-bg: color-mix(in srgb, var(--text, #1C1C1E) 3.5%, transparent);
+  --pv2-ring-track: color-mix(in srgb, var(--text, #1C1C1E) 8%, transparent);
+  container-type: inline-size;
+}
+.pv2-stats-card .pv2-stats-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 16px 16px 10px;
+}
+@container (min-width: 520px) {
+  .pv2-stats-card .pv2-stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.pv2-stats-card .pv2-stat {
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--pv2-tile-bg);
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.14));
+}
+.pv2-stats-card .pv2-stat-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+}
+.pv2-stats-card .pv2-stat-val {
+  font-size: 1.45rem;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.pv2-stats-card .pv2-stat-label {
+  font-size: 0.74rem;
+  text-align: left;
+}
+.pv2-stats-card .pv2-ring-wrap {
+  margin: 0 16px 12px;
+  padding: 16px;
+  gap: 18px;
+  border-radius: 16px;
+  background: var(--pv2-tile-bg);
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.14));
+  flex-direction: row;
+  align-items: center;
+}
+.pv2-stats-card .pv2-ring-container,
+.pv2-stats-card .pv2-ring {
+  width: 92px;
+  height: 92px;
+}
+.pv2-stats-card .pv2-ring-label {
+  font-size: 0.6rem;
+}
+.pv2-stats-card .pv2-ring-details {
+  gap: 10px;
+  min-width: 0;
+}
+.pv2-stats-card .pv2-ring-item {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.pv2-stats-card .pv2-ring-item svg {
+  width: 26px;
+  height: 26px;
+  padding: 6px;
+  border-radius: 8px;
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--primary, #007AFF) 12%, transparent);
+}
+.pv2-stats-card .pv2-cats {
+  margin: 0 16px 16px;
+  padding: 14px 16px 16px;
+  gap: 12px;
+  border-radius: 16px;
+  background: var(--pv2-tile-bg);
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.14));
+}
+.pv2-stats-card .pv2-cats-label {
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text);
+  margin-bottom: 0;
+}
+.pv2-stats-card .pv2-cat-row { gap: 6px; }
+.pv2-stats-card .pv2-cat-count {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.pv2-stats-card .pv2-cat-track {
+  height: 6px;
+  background: var(--pv2-ring-track);
+}
