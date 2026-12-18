@@ -39446,3 +39446,145 @@ html[data-theme="dark"] .ai-answer-inner {
   .ai-answer-inner { margin: 0 16px 16px; }
   .ai-answer-text { max-width: 100%; font-size: 14px; }
 }
+
+/* ========== Freunde-Panel (Freunde + Anfragen) ========== */
+/* Kein Kasten um die Liste: theme-dark gab .friends-list den grauen Modal-Hintergrund. */
+.friends-panel .friends-list,
+html[data-theme="dark"] .friends-panel .friends-list {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-radius: 0;
+  padding: 0;
+  gap: 8px;
+}
+.friends-panel .friends-content { padding: 16px; }
+.friends-panel .friends-section-label {
+  padding: 4px 4px 2px;
+  font-size: 11px;
+  letter-spacing: 0.6px;
+}
+
+/* Leerer Zustand */
+.friends-panel .friends-empty { padding: 56px 24px 40px; }
+.friends-empty-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  color: var(--primary);
+  background: linear-gradient(135deg, rgba(0, 122, 255, 0.16), rgba(88, 86, 214, 0.16));
+  box-shadow: inset 0 0 0 1px rgba(0, 122, 255, 0.2), 0 10px 28px rgba(0, 122, 255, 0.14);
+}
+.friends-panel .friends-empty p {
+  margin: 18px 0 0;
+  font-size: 16px;
+  font-weight: 650;
+  color: var(--text);
+}
+.friends-panel .friends-empty span {
+  max-width: 260px;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-tertiary);
+}
+.friends-empty-cta {
+  margin-top: 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #2f8cff, #5856d6);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(0, 122, 255, 0.3);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.friends-empty-cta:hover { transform: translateY(-1px); box-shadow: 0 10px 26px rgba(0, 122, 255, 0.38); }
+.friends-empty-cta:active { transform: translateY(0); }
+
+/* Karten */
+.friends-panel .friend-card {
+  gap: 10px;
+  padding: 10px 10px 10px 12px;
+  border-radius: 16px;
+}
+html[data-theme="dark"] .friends-panel .friend-card {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+html[data-theme="dark"] .friends-panel .friend-card:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(0, 122, 255, 0.35);
+}
+html[data-theme="dark"] .friends-panel .friend-card.outgoing {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+}
+.friend-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.friends-panel .friend-avatar {
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--card-solid, #fff), 0 0 0 3.5px rgba(0, 122, 255, 0.35);
+}
+html[data-theme="dark"] .friends-panel .friend-avatar {
+  box-shadow: 0 0 0 2px #1a1d25, 0 0 0 3.5px rgba(0, 122, 255, 0.45);
+}
+.friends-panel .friend-card.pending .friend-avatar {
+  box-shadow: 0 0 0 2px var(--card-solid, #fff), 0 0 0 3.5px rgba(255, 149, 0, 0.5);
+}
+.friends-panel .friend-name { font-size: 15px; font-weight: 600; }
+.friends-panel .friend-email { font-size: 12.5px; }
+
+/* Aktionen: ruhig, Farbe erst beim Hover */
+.friends-panel .friend-actions { display: inline-flex; gap: 6px; }
+.friends-panel .friend-action-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 0;
+  background: rgba(127, 127, 127, 0.1);
+  color: var(--text-secondary);
+}
+.friends-panel .friend-action-btn:hover {
+  background: rgba(0, 122, 255, 0.14);
+  color: var(--primary);
+}
+.friends-panel .friend-action-btn.danger { background: rgba(127, 127, 127, 0.1); color: var(--text-secondary); }
+.friends-panel .friend-action-btn.danger:hover { background: rgba(255, 59, 48, 0.15); color: #ff453a; }
+.friends-panel .friend-action-btn.success { background: rgba(52, 199, 89, 0.15); color: #30d158; }
+.friends-panel .friend-action-btn.success:hover { background: #34c759; color: #fff; }
+
+.friend-remove-confirm { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.friend-remove-yes {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #ff3b30;
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(255, 59, 48, 0.3);
+}
+.friend-remove-yes:hover { background: #e0352b; }

@@ -15,6 +15,7 @@ export default function FriendsList({ onClose }) {
   const [message, setMessage] = useState(null);
   const [sending, setSending] = useState(false);
   const [viewProfile, setViewProfile] = useState(null); // { loading, data, error }
+  const [confirmRemove, setConfirmRemove] = useState(null); // friend.id, das gerade bestaetigt wird
 
   const openFriendProfile = async (friend) => {
     setViewProfile({ loading: true, friend });
@@ -140,46 +141,83 @@ export default function FriendsList({ onClose }) {
             <div className="friends-list">
               {friends.length === 0 ? (
                 <div className="friends-empty">
-                  <Users size={40} strokeWidth={1.5} />
+                  <div className="friends-empty-icon"><Users size={26} /></div>
                   <p>Noch keine Freunde</p>
-                  <span>Lade Freunde ein, um Tasks zu teilen</span>
+                  <span>Lade Freunde ein, um Termine und Aufgaben miteinander zu teilen.</span>
+                  <button type="button" className="friends-empty-cta" onClick={() => setTab('invite')}>
+                    <UserPlus size={15} /> Freunde einladen
+                  </button>
                 </div>
               ) : (
-                friends.map((friend) => (
-                  <motion.div
-                    key={friend.id}
-                    className="friend-card"
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    layout
-                  >
-                    <AvatarBadge
-                      className="friend-avatar"
-                      name={friend.name}
-                      color={friend.avatar_color || '#007AFF'}
-                      avatarUrl={friend.avatar_url}
-                      size={42}
-                    />
-                    <div className="friend-info">
-                      <span className="friend-name">{friend.name}</span>
-                      <span className="friend-email">{friend.email}</span>
-                    </div>
-                    <button
-                      className="friend-action-btn"
-                      onClick={() => openFriendProfile(friend)}
-                      title="Profil ansehen"
+                <>
+                  <div className="friends-section-label">Deine Freunde · {friends.length}</div>
+                  {friends.map((friend) => (
+                    <motion.div
+                      key={friend.id}
+                      className="friend-card"
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      layout
                     >
-                      <Eye size={16} />
-                    </button>
-                    <button
-                      className="friend-action-btn danger"
-                      onClick={() => removeFriend(friend.id)}
-                      title="Entfernen"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </motion.div>
-                ))
+                      <button
+                        type="button"
+                        className="friend-main"
+                        onClick={() => openFriendProfile(friend)}
+                        title="Profil ansehen"
+                      >
+                        <AvatarBadge
+                          className="friend-avatar"
+                          name={friend.name}
+                          color={friend.avatar_color || '#007AFF'}
+                          avatarUrl={friend.avatar_url}
+                          size={44}
+                        />
+                        <span className="friend-info">
+                          <span className="friend-name">{friend.name}</span>
+                          <span className="friend-email">{friend.email}</span>
+                        </span>
+                      </button>
+                      {confirmRemove === friend.id ? (
+                        <div className="friend-remove-confirm">
+                          <button
+                            type="button"
+                            className="friend-remove-yes"
+                            onClick={() => { setConfirmRemove(null); removeFriend(friend.id); }}
+                          >
+                            Entfernen
+                          </button>
+                          <button
+                            type="button"
+                            className="friend-action-btn"
+                            onClick={() => setConfirmRemove(null)}
+                            title="Abbrechen"
+                          >
+                            <X size={15} />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="friend-actions">
+                          <button
+                            type="button"
+                            className="friend-action-btn"
+                            onClick={() => openFriendProfile(friend)}
+                            title="Profil ansehen"
+                          >
+                            <Eye size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            className="friend-action-btn danger"
+                            onClick={() => setConfirmRemove(friend.id)}
+                            title="Entfernen"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      )}
+                    </motion.div>
+                  ))}
+                </>
               )}
             </div>
           )}
@@ -188,7 +226,7 @@ export default function FriendsList({ onClose }) {
             <div className="friends-list">
               {incomingPending.length > 0 && (
                 <>
-                  <div className="friends-section-label">Eingehend</div>
+                  <div className="friends-section-label">Eingehend · {incomingPending.length}</div>
                   {incomingPending.map((req) => (
                     <motion.div
                       key={req.id}
@@ -205,7 +243,7 @@ export default function FriendsList({ onClose }) {
                       />
                       <div className="friend-info">
                         <span className="friend-name">{req.name}</span>
-                        <span className="friend-email">{req.email}</span>
+                        <span className="friend-email">möchte mit dir befreundet sein</span>
                       </div>
                       <div className="friend-actions">
                         <button
@@ -229,7 +267,7 @@ export default function FriendsList({ onClose }) {
               )}
               {outgoingPending.length > 0 && (
                 <>
-                  <div className="friends-section-label">Gesendet</div>
+                  <div className="friends-section-label">Gesendet · {outgoingPending.length}</div>
                   {outgoingPending.map((req) => (
                     <motion.div
                       key={req.id}
@@ -255,8 +293,12 @@ export default function FriendsList({ onClose }) {
               )}
               {pending.length === 0 && (
                 <div className="friends-empty">
-                  <Clock size={40} strokeWidth={1.5} />
-                  <p>Keine Anfragen</p>
+                  <div className="friends-empty-icon"><Clock size={26} /></div>
+                  <p>Keine offenen Anfragen</p>
+                  <span>Wenn dir jemand eine Freundschaftsanfrage schickt, erscheint sie hier.</span>
+                  <button type="button" className="friends-empty-cta" onClick={() => setTab('invite')}>
+                    <UserPlus size={15} /> Freunde einladen
+                  </button>
                 </div>
               )}
             </div>
