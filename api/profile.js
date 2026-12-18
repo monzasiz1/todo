@@ -5,6 +5,18 @@ const { sendPasswordChangedMail } = require('./_lib/mailer');
 const { getUserPlan, canUseFeature } = require('./_lib/plans');
 const storage = require('./_lib/storage');
 
+// Spalte fuer das Kalender-Bundesland einmal pro Instanz sicherstellen
+// (Schema-Init laeuft in Produktion nicht automatisch).
+let holidayStateColumnReady = null;
+function ensureHolidayStateColumn(pool) {
+  if (!holidayStateColumnReady) {
+    holidayStateColumnReady = pool
+      .query("ALTER TABLE users ADD COLUMN IF NOT EXISTS calendar_holiday_state VARCHAR(4) DEFAULT ''")
+      .catch((e) => { holidayStateColumnReady = null; throw e; });
+  }
+  return holidayStateColumnReady;
+}
+
 // Erweiterte Produktivitaets-Statistiken (Pro/Team). Bewusst nur fuer
 // berechtigte Plaene berechnet, damit der Free-Profil-Load leicht bleibt.
 async function computeAdvancedStats(pool, userId) {
@@ -119,6 +131,13 @@ module.exports = async function handler(req, res) {
       if (userResult.rows.length === 0) {
         return res.status(404).json({ error: 'Benutzer nicht gefunden' });
       }
+      try {
+        await ensureHolidayStateColumn(pool);
+        const hs = await pool.query('SELECT calendar_holiday_state FROM users WHERE id = $1', [user.id]);
+        userResult.rows[0].calendar_holiday_state = hs.rows[0]?.calendar_holiday_state || '';
+      } catch {
+        // Spalte existiert noch nicht
+      }
 
       // Task statistics
       const stats = await pool.query(
@@ -219,7 +238,7 @@ module.exports = async function handler(req, res) {
   // PUT /api/profile — Update name, bio, avatar_color, theme, calendar_holiday_color
   if (!action && req.method === 'PUT') {
     try {
-      const { name, bio, avatar_color, theme, calendar_holiday_color } = req.body;
+      const { name, bio, avatar_color, theme, calendar_holiday_color, calendar_holiday_state } = req.body;
 
       if (name !== undefined && (!name || name.trim().length < 1)) {
         return res.status(400).json({ error: 'Name darf nicht leer sein' });
@@ -238,6 +257,10 @@ module.exports = async function handler(req, res) {
       }
       if (theme !== undefined && !['light', 'dark', 'auto'].includes(theme)) {
         return res.status(400).json({ error: 'Ungültiges Theme' });
+      }
+      const HOLIDAY_STATES = ['', 'BW', 'BY', 'BE', 'BB', 'HB', 'HH', 'HE', 'MV', 'NI', 'NW', 'RP', 'SL', 'SN', 'ST', 'SH', 'TH'];
+      if (calendar_holiday_state !== undefined && !HOLIDAY_STATES.includes(calendar_holiday_state)) {
+        return res.status(400).json({ error: 'Ungültiges Bundesland' });
       }
 
       const result = calendar_holiday_color !== undefined
@@ -267,6 +290,16 @@ module.exports = async function handler(req, res) {
         ...result.rows[0],
         calendar_holiday_color: result.rows[0]?.calendar_holiday_color || calendar_holiday_color || '#D92C2C',
       };
+      try {
+        await ensureHolidayStateColumn(pool);
+        if (calendar_holiday_state !== undefined) {
+          await pool.query('UPDATE users SET calendar_holiday_state = $2 WHERE id = $1', [user.id, calendar_holiday_state]);
+        }
+        const hs = await pool.query('SELECT calendar_holiday_state FROM users WHERE id = $1', [user.id]);
+        updatedUser.calendar_holiday_state = hs.rows[0]?.calendar_holiday_state || '';
+      } catch (e) {
+        console.error('Holiday state update error:', e.message);
+      }
       const token = generateToken(updatedUser);
       return res.json({ user: updatedUser, twofa_enabled: updatedUser.twofa_enabled, token });
     } catch (err) {

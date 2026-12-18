@@ -429,6 +429,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
   });
   const [holidayColorProfileLoaded, setHolidayColorProfileLoaded] = useState(false);
   const lastSyncedHolidayColorRef = useRef(null);
+  const lastSyncedHolidayStateRef = useRef(null);
   const setHolidayColor = useCallback((color) => {
     setHolidayColorState(color);
     try { setUserCalendarSetting(CALENDAR_HOLIDAY_COLOR_KEY, color); } catch { /* ignore */ }
@@ -508,12 +509,36 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
     setUserCalendarSetting(CALENDAR_HOLIDAY_STATE_KEY, holidayStateCode);
   }, [holidayStateCode]);
 
+  // Bundesland im Profil speichern (geraeteuebergreifend), sobald das Profil geladen ist
+  useEffect(() => {
+    if (!holidayColorProfileLoaded) return undefined;
+    if (lastSyncedHolidayStateRef.current === null) return undefined; // Server kennt das Feld (noch) nicht
+    if (holidayStateCode === lastSyncedHolidayStateRef.current) return undefined;
+    const timeoutId = window.setTimeout(() => {
+      api.updateProfile({ calendar_holiday_state: holidayStateCode })
+        .then(() => { lastSyncedHolidayStateRef.current = holidayStateCode; })
+        .catch(() => { /* lokal bleibt gespeichert, naechster Versuch bei Aenderung */ });
+    }, 400);
+    return () => window.clearTimeout(timeoutId);
+  }, [holidayStateCode, holidayColorProfileLoaded]);
+
   useEffect(() => {
     let cancelled = false;
 
     api.getProfile()
       .then((res) => {
         if (cancelled) return;
+        // Bundesland: Server ist die Quelle (lokaler Speicher geht z. B. in der iOS-App verloren)
+        const remoteState = res?.user?.calendar_holiday_state;
+        if (typeof remoteState === 'string') {
+          if (remoteState) {
+            setHolidayStateCode(remoteState);
+            lastSyncedHolidayStateRef.current = remoteState;
+          } else {
+            // Server leer, lokal gesetzt -> einmalig hochladen
+            lastSyncedHolidayStateRef.current = '';
+          }
+        }
         const remoteColor = res?.user?.calendar_holiday_color;
         if (/^#[0-9A-Fa-f]{6}$/.test(remoteColor)) {
           setHolidayColorState(remoteColor);
