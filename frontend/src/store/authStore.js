@@ -166,7 +166,7 @@ function finishSessionSwitch(newUser) {
   memoryOwnerId = newId;
   if (switched) {
     // Laeuft gerade der Login-Jubel der Buddies, erst danach neu laden.
-    const delay = useAuthStore.getState().celebrating ? 1400 : 0;
+    const delay = useAuthStore.getState().celebrating ? 750 : 0;
     setTimeout(() => reloadApp(), delay);
   }
   return switched;
