@@ -11327,8 +11327,9 @@ html[data-theme="dark"] .mobile-header-scrim,
     display: grid;
     grid-template-columns: 72px repeat(7, minmax(0, 1fr));
     border-bottom: 1px solid #dfe3eb;
-    /* Reserve same width as time-wrap scrollbar so day columns align vertically */
-    padding-right: 10px;
+    /* Reserve same width as time-wrap scrollbar so day columns align vertically
+       (--dw-sb wird per JS gemessen; iPad/Touch = 0px) */
+    padding-right: var(--dw-sb, 10px);
     background: #f8f9fc;
   }
 
