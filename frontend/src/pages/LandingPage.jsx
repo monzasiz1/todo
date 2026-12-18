@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { PLANS } from '../lib/plans';
 import '../styles/landing-v2.css';
+import '../styles/landing-2027.css';
 import PeekingBuddies from '../components/PeekingBuddies';
 import LandingGuestPreview from '../components/LandingGuestPreview';
 
@@ -262,6 +263,55 @@ function PhoneTour({ onCta }) {
   );
 }
 
+/* ─────────────── Scroll-Fortschritt (Sofi-Stil): "scroll ── 42%" ─────────────── */
+function ScrollProgress() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const num = el.querySelector('.lp-progress-num');
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const p = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      el.style.setProperty('--p', p.toFixed(4));
+      if (num) num.textContent = `${Math.round(p * 100)}%`;
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
+  return (
+    <div className="lp-progress" ref={ref} aria-hidden>
+      <span>scroll</span>
+      <i className="lp-progress-track"><b /></i>
+      <span className="lp-progress-num">0%</span>
+    </div>
+  );
+}
+
+/* ─────────────── Große Wort-Bänder, die beim Scrollen gegenläufig wandern ─────────────── */
+function WordBand({ rows }) {
+  return (
+    <div className="lp-words" aria-hidden>
+      {rows.map((row, i) => (
+        <div key={i} className={`lp-words-row${i % 2 ? ' is-rev' : ''}`}>
+          {[...row, ...row].map((w, j) => (
+            <span key={j} className={j % 3 === 1 ? 'is-fill' : ''}>{w}</span>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /* ─────────────── component ─────────────── */
 
 export default function LandingPage() {
@@ -324,6 +374,7 @@ export default function LandingPage() {
         <div className="lp-bloom lp-bloom-3" />
       </div>
       <div className="lp-grain" aria-hidden />
+      <ScrollProgress />
 
       {/* ══════════ NAV ══════════ */}
       <nav className="lp-nav">
@@ -353,6 +404,7 @@ export default function LandingPage() {
           <span className="lp-orb lp-orb-3" />
         </div>
         <div className="lp-hero-grain" aria-hidden />
+        <div className="lp-hero-ribbon" aria-hidden />
 
         <div className="lp-hero-split">
           {/* ── linke Spalte: Copy ── */}
@@ -473,7 +525,16 @@ export default function LandingPage() {
             </motion.div>
           </motion.div>
         </div>
+
+        <div className="lp-hero-foot" aria-hidden>
+          <span>Familie</span><i /><span>WG</span><i /><span>Team</span><i /><span>Verein</span>
+        </div>
       </header>
+
+      <WordBand rows={[
+        ['Aufgaben', 'Termine', 'Notizen', 'Budget', 'Gruppen', 'Gäste'],
+        ['Familie', 'WG', 'Team', 'Verein', 'Freunde', 'Nachbarn'],
+      ]} />
 
       {/* ══════════ SIGNATURE: PINNED SCROLL-STORY ══════════ */}
       <PhoneTour onCta={openRegister} />
@@ -790,6 +851,8 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+
+      <WordBand rows={[['Gemeinsam', 'planen', 'ohne', 'Chaos', 'BeeQu', '—']]} />
 
       {/* ══════════ FINAL CTA ══════════ */}
       <section className="lp-final">
