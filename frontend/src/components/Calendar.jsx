@@ -2160,7 +2160,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
     const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
     const mwStartH = 0; const mwEndH = 24; const mwHourH = 44;
     const mwTotalH = (mwEndH - mwStartH) * mwHourH + 24;
-    const mwHours = Array.from({ length: mwEndH - mwStartH }, (_, i) => mwStartH + i);
+    const mwHours = Array.from({ length: mwEndH - mwStartH + 1 }, (_, i) => mwStartH + i);
 
     return (
       <div className="mobile-week-grid-wrap">
@@ -2417,8 +2417,10 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
 
   const renderMobileDayView = () => {
     const dayTasks = getTasksForSelectedDay();
-    const startHour = 7;
-    const endHour = 23;
+    // Ganzer Tag 00:00–24:00 (wie Wochenansicht); beim Oeffnen wird zur
+    // aktuellen Uhrzeit gescrollt.
+    const startHour = WK_START;
+    const endHour = WK_END;
     const hourHeight = 56;
     const totalHeight = (endHour - startHour) * hourHeight + 28;
     const hours = Array.from({ length: endHour - startHour + 1 }, (_, i) => startHour + i);
@@ -2499,7 +2501,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
         <div className="mobile-day-grid" ref={mobileDayRef} style={{ height: `${totalHeight}px` }} onClick={handleGridClick}>
           {hours.map((h) => (
             <div key={`h-${h}`} className="mobile-day-hour-row" style={{ top: `${(h - startHour) * hourHeight}px` }}>
-              <span className="mobile-day-hour-label">{String(h).padStart(2, '0')}:00</span>
+              <span className="mobile-day-hour-label">{String(h === 24 ? 0 : h).padStart(2, '0')}:00</span>
             </div>
           ))}
 
