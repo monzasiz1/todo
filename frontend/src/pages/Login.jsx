@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import '../styles/auth.css';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
-import { api } from '../utils/api';
+import { api, API_BASE_URL } from '../utils/api';
 import PeekingBuddies from '../components/PeekingBuddies';
 import { useAuthKeyboardDock } from '../hooks/useAuthKeyboardDock';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -30,6 +30,12 @@ export default function Login() {
   const setCelebrating = useAuthStore((s) => s.setCelebrating);
   const [party, setParty] = useState(false);
 
+  // Server schon beim Öffnen der Login-Seite "aufwecken" (Vercel-Kaltstart),
+  // während der Nutzer noch tippt — dann ist der eigentliche Login schneller.
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/auth/me?warm=1`, { cache: 'no-store' }).catch(() => {});
+  }, []);
+
   // Geschafft: Kerlchen jubeln kurz, dann weiter in die App.
   const finishWithParty = (to) => {
     document.activeElement?.blur?.();
@@ -37,7 +43,7 @@ export default function Login() {
     setTimeout(() => {
       navigate(to, { replace: true });
       setCelebrating(false);
-    }, 1300);
+    }, 650);
   };
 
   const goForgot = () => {
