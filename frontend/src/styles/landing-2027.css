@@ -506,3 +506,42 @@ body:has(.lp) { background: #101827 !important; }
   .lp-plans { margin: 0 -18px; padding-left: max(18px, calc((100% - 80%) / 2)); padding-right: max(18px, calc((100% - 80%) / 2)); }
   .lp-plan { padding: 26px 22px; }
 }
+
+/* ============================================================
+   HERO — kompakter: Überschrift in 2 ruhigen Zeilen ohne
+   Silbentrennung, unten Social-Proof + Stores nebeneinander
+   ============================================================ */
+.lp h1, .lp h2 { hyphens: manual; -webkit-hyphens: manual; }
+@media (min-width: 1081px) {
+  .lp-hero-split { grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr); }
+}
+.lp .lp-hero-h1 {
+  margin-top: 0;
+  font-size: clamp(2.8rem, 5.5vw, 6.4rem);
+  line-height: 0.95;
+}
+.lp-hero-copy {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  align-items: end;
+  column-gap: 36px;
+}
+.lp-hero-copy > * { grid-column: 1 / -1; }
+.lp-hero-copy > .lp-hero-social,
+.lp-hero-copy > .lp-hero-stores { grid-column: auto; margin-top: 34px; }
+.lp-hero-social-text { max-width: 22em; }
+.lp-hero-sub { margin-top: 20px; }
+.lp-hero-actions { margin-top: 30px; }
+
+@media (max-width: 1080px) {
+  .lp-hero-copy { justify-content: center; justify-items: center; }
+  .lp-hero-stores { align-items: center; }
+  .lp .lp-hero-h1 { font-size: clamp(2.8rem, 9vw, 5rem); }
+}
+@media (max-width: 720px) {
+  .lp-hero-copy { grid-template-columns: minmax(0, 1fr); }
+  .lp-hero-copy > .lp-hero-social,
+  .lp-hero-copy > .lp-hero-stores { grid-column: 1 / -1; margin-top: 24px; }
+  .lp .lp-hero-h1 { font-size: clamp(2.5rem, 11vw, 3.4rem); }
+}
