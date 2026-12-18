@@ -41267,3 +41267,81 @@ html[data-theme="dark"] .group-tab-content > .group-task-list .task-card.task-ca
 .mobile-day-grid {
   margin-top: 12px;
 }
+
+/* ════════════════════════════════════════════════════════════════════
+   TASK-DETAIL Handy/Tablet (Vollbild, <=1024px): ein durchgehendes Design.
+   Desktop (zweispaltiges Modal) bleibt unveraendert.
+   ════════════════════════════════════════════════════════════════════ */
+.task-detail-footer-info.tdc-created.tdc-created--end { display: none; }
+
+/* „Erstellt am" ganz ans Ende */
+.is-mobile-fullscreen .task-detail-footer-info.tdc-created.tdc-created--main { display: none; }
+.is-mobile-fullscreen .task-detail-footer-info.tdc-created.tdc-created--end { display: flex; margin-top: 10px; }
+
+/* Ein Hintergrund ohne Naht zwischen Haupt- und Nebenbereich */
+.task-detail-modal.is-mobile-fullscreen,
+html[data-theme="dark"] .task-detail-modal.is-mobile-fullscreen {
+  background: var(--card-solid) !important;
+}
+.task-detail-modal.is-mobile-fullscreen .task-detail-aside,
+html[data-theme="dark"] .task-detail-modal.is-mobile-fullscreen .task-detail-aside {
+  background: transparent !important;
+  border: 0 !important;
+  padding-top: 0 !important;
+}
+
+/* Alle Karten gleich breit wie Datum/Uhrzeit (22px Rand) */
+.task-detail-modal.is-mobile-fullscreen .task-detail-aside > .shared-with-me-card,
+.task-detail-modal.is-mobile-fullscreen .task-detail-aside > .task-detail-section.rsvp-card {
+  margin: 16px 22px 0 !important;
+  padding: 14px 16px !important;
+  border-radius: 16px !important;
+  border: 1px solid var(--border) !important;
+  background: color-mix(in srgb, var(--text, #000) 3%, transparent) !important;
+  box-shadow: none !important;
+}
+html[data-theme="dark"] .task-detail-modal.is-mobile-fullscreen .task-detail-aside > .shared-with-me-card,
+html[data-theme="dark"] .task-detail-modal.is-mobile-fullscreen .task-detail-aside > .task-detail-section.rsvp-card {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  background: rgba(255, 255, 255, 0.03) !important;
+}
+.task-detail-modal.is-mobile-fullscreen .task-detail-aside > .shared-with-me-card::before { display: none; }
+.task-detail-modal.is-mobile-fullscreen .task-detail-aside > .task-detail-section {
+  border-bottom: 0 !important;
+}
+
+/* Ueberschriften im selben Stil wie DETAILS / NOTIZEN / KOMMENTARE */
+.task-detail-modal.is-mobile-fullscreen .shared-with-me-header {
+  gap: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.task-detail-modal.is-mobile-fullscreen .ev-guests-card .rsvp-head-ic {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+}
+.task-detail-modal.is-mobile-fullscreen .ev-guests-card .rsvp-head-text strong {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Gäste-Hinweis: schlichter Text statt gestrichelter Box */
+.task-detail-modal.is-mobile-fullscreen .task-detail-section.ev-guests-card > .ev-guests-empty {
+  padding: 2px 0 0 !important;
+  border: 0 !important;
+  background: none !important;
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+}
+
+/* Uhrzeit-Kachel: etwas Luft rechts, Zeiten nicht am Rand */
+.is-mobile-fullscreen .task-detail-item .tdt { gap: 6px; padding-right: 4px; }
+.is-mobile-fullscreen .task-detail-item .tdt-time { font-size: 0.98rem; }
+.is-mobile-fullscreen .task-detail-item .tdt-line { min-width: 10px; }
