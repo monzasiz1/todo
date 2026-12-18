@@ -5,7 +5,7 @@ import TaskDetailModal from './TaskDetailModal';
 import { useOpenTask } from '../hooks/useOpenTask';
 import { useTaskStore } from '../store/taskStore';
 import { api } from '../utils/api';
-import { ChevronLeft, ChevronRight, ChevronDown, Maximize2, Minimize2, Video, Settings, User, Upload } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronDown, Maximize2, Minimize2, Video, Settings, User, Upload, Check } from 'lucide-react';
 import DayCreateModal from './DayCreateModal';
 import CalendarImportModal from './CalendarImportModal';
 import AvatarBadge from './AvatarBadge';
@@ -1804,6 +1804,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                     <button
                       key={source.key}
                       className={`desktop-calendar-source-item${isActive ? ' active' : ' inactive'}`}
+                      style={{ '--src': source.color }}
                       onClick={() => setVisibleSources((s) => ({ ...s, [source.key]: !isActive }))}
                       title={isActive ? `${source.name} ausblenden` : `${source.name} einblenden`}
                     >
@@ -1812,7 +1813,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                         style={{ background: isActive ? source.color : 'transparent', border: `2px solid ${source.color}` }}
                       />
                       <span className="desktop-calendar-source-name">{source.name}</span>
-                      <span className={`desktop-source-check${isActive ? ' visible' : ''}`}>✓</span>
+                      <span className={`desktop-source-check${isActive ? ' visible' : ''}`}><Check size={11} strokeWidth={3.2} /></span>
                     </button>
                   );
                 })}
@@ -1829,15 +1830,16 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                 key={`head-${d.toISOString()}`}
                 className={`desktop-week-day-head ${isToday(d) ? 'today' : ''}`}
                 onClick={() => handleDayClick(d)}
+                title={format(d, 'EEEE, d. MMMM yyyy', { locale: de })}
               >
-                <span>{format(d, 'EEE', { locale: de })}</span>
-                <strong>{format(d, 'd.M')}</strong>
+                <span className="dwh-dow">{format(d, 'EEE', { locale: de }).replace('.', '')}</span>
+                <strong className="dwh-num">{format(d, 'd')}</strong>
               </button>
             ))}
           </div>
 
           <div className="desktop-week-all-day-row">
-            <div className="desktop-week-left-label">all-day</div>
+            <div className="desktop-week-left-label">ganztägig</div>
             {(() => {
               // Build segments for ALL all-day events (single- and multi-day) so
               // they share the same lane system and stack cleanly per cell.
@@ -1943,7 +1945,8 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                           key={t.id}
                           className={`desktop-week-all-day-event ${spanClass}${getEventGlowClass(t) ? ` ${getEventGlowClass(t)}` : ''}${ended ? ' ended-event' : ''}${t.completed ? ' completed' : ''}${multiDayPct != null ? ' has-progress' : ''}${getCalendarSourceClass(t)}`}
                           style={{
-                            background: doneOrOld ? 'rgba(142,142,147,0.4)' : (multiDayBg || accent),
+                            background: doneOrOld ? undefined : (multiDayBg || accent),
+                            '--ev-accent': accent,
                             position: 'absolute',
                             top: `${topPx}px`,
                             left: '4px',
@@ -2084,9 +2087,8 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                   const singleDayLeft = `calc(${(startIdx * dayPercent) + (lane * lanePercent)}% + 4px)`;
                   const singleDayWidth = `calc(${lanePercent}% - 8px)`;
                   const minDisplayHeight = 28;
-                  const eventBg = doneOrEnded
-                    ? 'rgba(142, 142, 147, 0.72)'
-                    : (getTaskAccentColor(t));
+                  const eventAccent = getTaskAccentColor(t);
+                  const eventBg = doneOrEnded ? undefined : eventAccent;
                   const desktopWeekRenderKey = `${String(t.id)}_${taskStart}_${taskEnd}_${t.time || 'na'}_${t.time_end || 'na'}`;
 
                   return (
@@ -2099,6 +2101,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                         top: `${top}px`,
                         height: `${Math.max(minDisplayHeight, height)}px`,
                         background: eventBg,
+                        '--ev-accent': eventAccent,
                         touchAction: 'none',
                       }}
                       onPointerDown={(e) => {
