@@ -201,8 +201,19 @@ export const useTaskStore = create((set, get) => ({
 
   // Toast management
   addToast: (message, type = 'success', options = {}) => {
-    const id = Date.now();
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const duration = typeof options.duration === 'number' ? options.duration : 4000;
+    const hasAction = !!(options.actionLabel && typeof options.onAction === 'function');
+    const norm = (m) => String(m ?? '').replace(/^[^\p{L}\p{N}]+/u, '').trim().toLowerCase();
+    const isSaved = (m) => /gespeichert/.test(norm(m));
+    const current = get().toasts;
+    // Doppelte Meldungen vermeiden: gleicher Text schon sichtbar, oder ein
+    // schlichtes „Gespeichert“ neben „Änderung gespeichert – Rückgängig“.
+    if (!hasAction && current.some((t) => norm(t.message) === norm(message))) return;
+    if (!hasAction && type !== 'error' && isSaved(message) && current.some((t) => t.onAction && isSaved(t.message))) return;
+    const pruned = hasAction && isSaved(message)
+      ? current.filter((t) => t.onAction || !isSaved(t.message))
+      : current;
     const toast = {
       id,
       message,
@@ -211,7 +222,8 @@ export const useTaskStore = create((set, get) => ({
       actionLabel: options.actionLabel || null,
       onAction: typeof options.onAction === 'function' ? options.onAction : null,
     };
-    set((s) => ({ toasts: [...s.toasts, toast] }));
+    // Höchstens 3 gleichzeitig – die älteste fällt weg.
+    set({ toasts: [...pruned, toast].slice(-3) });
     setTimeout(() => {
       set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
     }, duration);
