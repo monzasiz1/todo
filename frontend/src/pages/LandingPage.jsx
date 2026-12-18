@@ -754,12 +754,12 @@ export default function LandingPage() {
           <div className="lp-section-head center">
             <span className="lp-kicker" style={{ justifyContent: 'center' }}><Download size={13} /> Desktop</span>
             <h2>Überall produktiv.<br /><span className="lp-h2-muted">Auch nativ am Desktop.</span></h2>
-            <p>BeeQu als native Desktop-App für Windows und macOS. Schneller Start, offline verfügbar, automatische Updates.</p>
+            <p>BeeQu kommt bald als native Desktop-App für Windows und macOS. Bis dahin läuft alles direkt im Browser — ohne Installation.</p>
           </div>
 
           <div className="lp-dl-grid">
             <motion.div
-              className="lp-dl-card"
+              className="lp-dl-card soon"
               initial="hidden" whileInView="visible" viewport={{ once: true }} variants={fadeUp}
             >
               <div className="lp-dl-ico lp-dl-ico-win">
@@ -769,12 +769,8 @@ export default function LandingPage() {
               </div>
               <h3>Windows</h3>
               <p className="lp-dl-card-sub">Windows 10/11 (64-bit)</p>
-              <a href="/api/download?platform=windows" className="lp-btn lp-primary lp-btn-full">
-                <Download size={16} /> Installer (.exe)
-              </a>
-              <a href="/api/download?platform=windows-portable" target="_blank" rel="noopener noreferrer" className="lp-dl-link">
-                Portable Version →
-              </a>
+              <button disabled className="lp-btn lp-btn-full lp-dl-disabled">In Kürze verfügbar</button>
+              <span className="lp-dl-link muted">Installer (.exe) in Vorbereitung</span>
             </motion.div>
 
             <motion.div
@@ -796,7 +792,7 @@ export default function LandingPage() {
           </div>
 
           <div className="lp-dl-note">
-            <span><Check size={15} /> Keine Anmeldung für Download erforderlich</span>
+            <span><Check size={15} /> Schon jetzt im Browser nutzbar</span>
             <span><Check size={15} /> Open Source auf <a href="https://github.com/monzasiz1/todo" target="_blank" rel="noopener noreferrer">GitHub</a></span>
           </div>
         </div>
