@@ -13,6 +13,18 @@ import { api } from '../utils/api';
 
 // Im Kalender-Vollbild ist nur das Vollbild-Element sichtbar: Fenster dort
 // einhaengen, sonst oeffnen sie unsichtbar "im Hintergrund".
+function formatTimeSpan(start, end) {
+  if (!start || !end) return '';
+  const toMin = (t) => { const [h, m] = String(t).split(':').map(Number); return h * 60 + (m || 0); };
+  let diff = toMin(end) - toMin(start);
+  if (diff <= 0) diff += 24 * 60;
+  if (!Number.isFinite(diff) || diff <= 0) return '';
+  const h = Math.floor(diff / 60);
+  const m = diff % 60;
+  if (!h) return `${m} Min`;
+  return m ? `${h} Std ${m} Min` : `${h} Std`;
+}
+
 function getPortalRoot() {
   if (typeof document === 'undefined') return null;
   return document.fullscreenElement
@@ -1217,15 +1229,21 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
             >
               <div className="task-detail-item-icon"><Clock size={18} /></div>
               <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-                <div className="task-detail-item-label">Uhrzeit</div>
-                <div className="task-detail-time-range">
-                  <span className="task-detail-time-chip">{task.time.slice(0, 5)}</span>
+                <div className="tdt-head">
+                  <span className="task-detail-item-label">Uhrzeit</span>
+                  {task.time_end && formatTimeSpan(task.time, task.time_end) && (
+                    <span className="tdt-dur">{formatTimeSpan(task.time, task.time_end)}</span>
+                  )}
+                </div>
+                <div className={`tdt${task.time_end ? '' : ' tdt--single'}`}>
+                  <span className="tdt-time">{task.time.slice(0, 5)}</span>
                   {task.time_end && (
                     <>
-                      <span className="task-detail-time-arrow">→</span>
-                      <span className="task-detail-time-chip task-detail-time-chip--end">{task.time_end.slice(0, 5)}</span>
+                      <span className="tdt-line" aria-hidden="true" />
+                      <span className="tdt-time tdt-time--end">{task.time_end.slice(0, 5)}</span>
                     </>
                   )}
+                  {!task.time_end && <span className="tdt-suffix">Uhr</span>}
                 </div>
               </div>
               {canEdit && <Settings2 size={12} className="task-detail-item-edit-hint" />}
