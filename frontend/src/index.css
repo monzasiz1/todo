@@ -42043,3 +42043,372 @@ html[data-theme="dark"] .task-edit-shared-item.addable.tgp-item.selected {
   background: color-mix(in srgb, var(--primary) 16%, transparent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
 }
+
+/* ────────────────────────────────────────────────────────────────────
+   Kalender — Desktop-Wochenansicht im App-Design
+   (Sidebar, Tageskoepfe, Ganztags-Leiste, Raster, Termin-Karten)
+   ──────────────────────────────────────────────────────────────────── */
+.calendar-wrapper .desktop-week-layout {
+  background: var(--bg-elevated);
+}
+
+/* Sidebar */
+.calendar-wrapper .desktop-week-layout .desktop-calendar-sidebar {
+  background: var(--surface-2);
+  border-right: 1px solid var(--border);
+  padding: 20px 14px 14px;
+  gap: 4px;
+}
+.calendar-wrapper .desktop-week-layout .desktop-calendar-sidebar-title {
+  font-size: 1.12rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  margin: 0 4px 10px;
+}
+.calendar-wrapper .desktop-week-layout .desktop-sidebar-all-toggle {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-weight: 650;
+  box-shadow: none;
+}
+.calendar-wrapper .desktop-week-layout .desktop-sidebar-all-toggle:hover {
+  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+  background: color-mix(in srgb, var(--primary) 6%, var(--surface));
+}
+.calendar-wrapper .desktop-week-layout .desktop-sidebar-all-toggle.all-active {
+  border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface));
+  color: var(--primary);
+}
+.calendar-wrapper .desktop-week-layout .desktop-sidebar-section-toggle {
+  color: var(--text-tertiary);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  padding: 12px 6px 6px;
+}
+.calendar-wrapper .desktop-week-layout .desktop-sidebar-section-toggle:hover {
+  color: var(--text-secondary);
+}
+.calendar-wrapper .desktop-week-layout .desktop-calendar-source-list {
+  gap: 2px;
+}
+.calendar-wrapper .desktop-week-layout .desktop-calendar-source-item {
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 10px;
+  padding: 8px 10px;
+  color: var(--text);
+  opacity: 1;
+}
+.calendar-wrapper .desktop-week-layout .desktop-calendar-source-item:hover {
+  background: color-mix(in srgb, var(--src, var(--primary)) 9%, transparent);
+  border-color: transparent;
+  box-shadow: none;
+}
+.calendar-wrapper .desktop-week-layout .desktop-calendar-source-item.active {
+  background: transparent;
+  border-color: transparent;
+}
+.calendar-wrapper .desktop-week-layout .desktop-calendar-source-item.active:hover {
+  background: color-mix(in srgb, var(--src, var(--primary)) 9%, transparent);
+}
+.calendar-wrapper .desktop-week-layout .desktop-calendar-source-item.inactive {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary);
+  opacity: 1;
+}
+.calendar-wrapper .desktop-week-layout .desktop-calendar-source-item.inactive .desktop-calendar-source-name {
+  font-weight: 500;
+}
+.calendar-wrapper .desktop-week-layout .desktop-calendar-source-dot {
+  width: 9px;
+  height: 9px;
+}
+.calendar-wrapper .desktop-week-layout .desktop-source-check {
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--border-strong);
+  color: transparent;
+  opacity: 1;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.calendar-wrapper .desktop-week-layout .desktop-source-check.visible {
+  background: var(--src, var(--primary));
+  border-color: var(--src, var(--primary));
+  color: #fff;
+}
+
+/* Hauptbereich + Kopfzeilen */
+.calendar-wrapper .desktop-week-layout .desktop-week-main {
+  background: var(--bg-elevated);
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-days-row,
+.calendar-wrapper .desktop-week-layout .desktop-week-all-day-row {
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border);
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-left-head,
+.calendar-wrapper .desktop-week-layout .desktop-week-left-label {
+  background: transparent;
+  border-right: 1px solid var(--border);
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-left-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  letter-spacing: 0.02em;
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-day-head {
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--border);
+  border-bottom: none;
+  padding: 10px 6px 9px;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-secondary);
+  transition: background 0.15s;
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-day-head:hover {
+  background: color-mix(in srgb, var(--primary) 5%, transparent);
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-day-head .dwh-dow {
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  opacity: 1;
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-day-head .dwh-num {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-day-head.today {
+  background: transparent;
+  border-bottom: none;
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-day-head.today .dwh-dow {
+  color: var(--primary);
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-day-head.today .dwh-num {
+  background: var(--primary);
+  color: #fff;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--primary) 38%, transparent);
+}
+
+/* Ganztags-Leiste */
+.calendar-wrapper .desktop-week-layout .desktop-week-all-day-cell {
+  border-right: 1px solid var(--border);
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-all-day-event {
+  border-radius: 7px;
+  font-weight: 650;
+  padding: 3px 8px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-all-day-event.ended-event,
+.calendar-wrapper .desktop-week-layout .desktop-week-all-day-event.completed {
+  background: color-mix(in srgb, var(--ev-accent, #8E8E93) 10%, var(--surface-2));
+  color: var(--text-secondary);
+  box-shadow: inset 3px 0 0 var(--ev-accent, #8E8E93), inset 0 0 0 1px var(--border);
+  opacity: 1;
+  filter: none;
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-allday-more {
+  font-size: 10.5px;
+  font-weight: 650;
+  color: var(--text-secondary);
+}
+
+/* Zeitraster */
+.calendar-wrapper .desktop-week-layout .desktop-week-hours-col {
+  background: transparent;
+  border-right: 1px solid var(--border);
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-hour-label {
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: 10.5px;
+  font-weight: 600;
+  right: 10px;
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-day-col {
+  background: transparent;
+  border-right: 1px solid var(--border);
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-day-col.today {
+  background: color-mix(in srgb, var(--primary) 4%, transparent);
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-hour-line {
+  border-top: 1px solid var(--border);
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-half-hour-line {
+  border-top: 1px dashed color-mix(in srgb, var(--border) 60%, transparent);
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-time-wrap::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-color: transparent;
+  background-clip: padding-box;
+}
+
+/* Jetzt-Linie */
+.calendar-wrapper .desktop-week-layout .desktop-week-now-line {
+  border-top: 2px solid #FF3B30;
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-now-line::before {
+  left: -6px;
+  top: -6px;
+  width: 10px;
+  height: 10px;
+  background: #FF3B30;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #FF3B30 22%, transparent);
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-now-line span {
+  left: 12px;
+  top: -10px;
+  background: #FF3B30;
+  font-size: 10px;
+  padding: 2px 8px;
+  box-shadow: 0 3px 10px rgba(255, 59, 48, 0.35);
+}
+
+/* Termin-Karten */
+.calendar-wrapper .desktop-week-layout .desktop-week-event {
+  border-radius: 10px;
+  padding: 7px 9px;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 60%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 4px 12px -4px color-mix(in srgb, var(--ev-accent, #4C7BD9) 55%, transparent);
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-event:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    0 8px 20px -6px color-mix(in srgb, var(--ev-accent, #4C7BD9) 65%, transparent);
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-event-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-event-time {
+  font-size: 11px;
+  font-weight: 550;
+  opacity: 0.88;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Vergangene / erledigte Termine: ruhige Karte mit Farbkante statt grauem Block */
+.calendar-wrapper .desktop-week-layout .desktop-week-event.ended-event,
+.calendar-wrapper .desktop-week-layout .desktop-week-event.completed {
+  background: color-mix(in srgb, var(--ev-accent, #8E8E93) 9%, var(--surface-2));
+  background-image: none;
+  color: var(--text-secondary);
+  opacity: 1;
+  filter: none;
+  padding-left: 12px;
+  box-shadow: inset 3px 0 0 var(--ev-accent, #8E8E93), inset 0 0 0 1px var(--border);
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-event.ended-event:hover,
+.calendar-wrapper .desktop-week-layout .desktop-week-event.completed:hover {
+  box-shadow: inset 3px 0 0 var(--ev-accent, #8E8E93), inset 0 0 0 1px var(--border-strong), 0 6px 16px -8px rgba(0, 0, 0, 0.3);
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-event.ended-event .desktop-week-event-title,
+.calendar-wrapper .desktop-week-layout .desktop-week-event.completed .desktop-week-event-title {
+  color: var(--text);
+  opacity: 0.8;
+}
+.calendar-wrapper .desktop-week-layout .desktop-week-event-ended {
+  margin-top: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: color-mix(in srgb, var(--text-secondary) 14%, transparent);
+  color: var(--text-secondary);
+}
+
+/* Dark Mode (schlaegt theme-dark.css) */
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout,
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-main,
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-days-row,
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-all-day-row {
+  background: var(--bg);
+}
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-day-head,
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-day-head.today,
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-left-head,
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-left-label,
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-hours-col,
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-day-col {
+  background: transparent;
+  border-color: var(--border);
+}
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-day-head:hover {
+  background: rgba(77, 163, 255, 0.06);
+}
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-day-col.today {
+  background: rgba(77, 163, 255, 0.045);
+}
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-hour-line {
+  border-top-color: rgba(255, 255, 255, 0.06);
+}
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-half-hour-line {
+  border-top-color: rgba(255, 255, 255, 0.03);
+}
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-calendar-sidebar {
+  background: var(--surface) !important;
+  border-right-color: var(--border) !important;
+}
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-sidebar-all-toggle {
+  background: var(--surface-2) !important;
+  border-color: var(--border-strong) !important;
+  color: var(--text) !important;
+}
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-sidebar-all-toggle.all-active {
+  background: rgba(77, 163, 255, 0.14) !important;
+  border-color: rgba(77, 163, 255, 0.4) !important;
+  color: var(--primary) !important;
+}
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-calendar-source-item,
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-calendar-source-item.active,
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-calendar-source-item.inactive {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-calendar-source-item:hover {
+  background: color-mix(in srgb, var(--src, var(--primary)) 12%, transparent) !important;
+}
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-calendar-source-item.inactive {
+  color: var(--text-secondary) !important;
+}
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-event.ended-event,
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-event.completed,
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-all-day-event.ended-event,
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-all-day-event.completed {
+  background: color-mix(in srgb, var(--ev-accent, #8E8E93) 12%, var(--surface-2));
+}
