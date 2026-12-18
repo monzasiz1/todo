@@ -475,13 +475,6 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* ══════════ WABEN-BAND — reiner Effekt, keine Infos ══════════ */}
-      <div className="lp-hive" aria-hidden>
-        <div className="lp-hive-grid" />
-        <div className="lp-hive-grid lp-hive-lit" />
-        <div className="lp-hive-line" />
-      </div>
-
       {/* ══════════ SIGNATURE: PINNED SCROLL-STORY ══════════ */}
       <PhoneTour onCta={openRegister} />
 
