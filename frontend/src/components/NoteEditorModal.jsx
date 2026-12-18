@@ -365,6 +365,9 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
   // Unterer Bereich (Link-/Insights-Row + Footer-Sekundäraktionen) ist auf
   // Handy/Tablet standardmäßig eingeklappt, damit der Editor max. Platz hat.
   const [bottomOpen, setBottomOpen] = useState(false);
+  const [asideFocus, setAsideFocus] = useState(false);
+  const asideBlurTimerRef = useRef(0);
+  useEffect(() => () => clearTimeout(asideBlurTimerRef.current), []);
   // Per-Block-Authorship: ein leichter farbiger Balken links neben jedem
   // Absatz markiert den ursprünglichen Autor. Daten werden on-the-fly
   // aus dem Versionsverlauf rekonstruiert (siehe api/notes.js /authorship).
@@ -871,7 +874,10 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         const top = Math.max(0, Math.round(vv.offsetTop));
-        const height = Math.max(0, Math.round(Math.min(vv.height, window.innerHeight - top)));
+        // Volle sichtbare Hoehe. Frueher auf innerHeight - top begrenzt:
+        // schob iOS die Seite beim Fokus eines Feldes weiter unten (z. B.
+        // Kommentar) hoch, schrumpfte der Editor dadurch auf einen Streifen.
+        const height = Math.max(0, Math.round(vv.height));
         const key = `${top}|${height}`;
         if (key === last) return; // nichts geaendert -> kein Layout anstossen
         last = key;
@@ -1326,6 +1332,27 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
     onEditorInput();
   }, [readOnly, onEditorInput, moveCaretToEnd]);
 
+  // Handy/Tablet: Fokus in Kommentar- oder Such-Feldern unter dem Editor.
+  // Dann Editor + Bottom-Bar ausblenden und nur diesen Bereich zeigen,
+  // damit das Feld sauber ueber der Tastatur steht.
+  const isAsideField = (el) => !!(el && el.matches?.('input, textarea')
+    && el.closest?.('.nem-insights-row, .nem-link-row'));
+  const handleSheetFocus = (e) => {
+    if (!isAsideField(e.target)) return;
+    clearTimeout(asideBlurTimerRef.current);
+    if (!window.matchMedia?.('(max-width: 1024px)').matches) return;
+    setAsideFocus(true);
+    const el = e.target;
+    setTimeout(() => { try { el.scrollIntoView({ block: 'nearest' }); } catch { /* ignore */ } }, 300);
+  };
+  const handleSheetBlur = (e) => {
+    if (!isAsideField(e.target)) return;
+    clearTimeout(asideBlurTimerRef.current);
+    asideBlurTimerRef.current = setTimeout(() => {
+      if (!isAsideField(document.activeElement)) setAsideFocus(false);
+    }, 180);
+  };
+
   if (!note) return null;
 
   return createPortal(
@@ -1340,7 +1367,9 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
       >
         <motion.div
           ref={sheetRef}
-          className={`nem-sheet${canResizeDesktop ? ' is-desktop-resizable' : ''}${sheetSize.maximized ? ' is-maximized' : ''}${bottomOpen ? ' nem-bottom-open' : ''}`}
+          className={`nem-sheet${canResizeDesktop ? ' is-desktop-resizable' : ''}${sheetSize.maximized ? ' is-maximized' : ''}${bottomOpen ? ' nem-bottom-open' : ''}${asideFocus ? ' is-aside-focus' : ''}`}
+          onFocus={handleSheetFocus}
+          onBlur={handleSheetBlur}
           style={{
             '--nem-accent': color.border,
             ...(sheetSize.width ? { '--nem-sheet-width': `${sheetSize.width}px` } : {}),
@@ -1833,7 +1862,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
                   onClick={handleClose}
                   title="Schließen"
                 >
-                  <X size={14} /> <span>Schliessen</span>
+                  <X size={14} /> <span>Schließen</span>
                 </button>
               </div>
             )}
@@ -1903,7 +1932,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
                 onClick={handleClose}
               >
                 <X size={16} strokeWidth={2.6} />
-                <span>Schliessen</span>
+                <span>Schließen</span>
               </button>
             </div>
           )}
@@ -2058,7 +2087,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
                         <Trash2 size={18} />
                         <span className="nem-mobile-sheet-item-text">
                           <span className="nem-mobile-sheet-item-label">Löschen</span>
-                          <span className="nem-mobile-sheet-item-hint">Endgueltig entfernen</span>
+                          <span className="nem-mobile-sheet-item-hint">Endgültig entfernen</span>
                         </span>
                       </button>
                     )}
