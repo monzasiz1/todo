@@ -40322,3 +40322,36 @@ html[data-theme="dark"] .notif-dropdown .notif-perm-card {
   .notif-perm-card { flex-wrap: wrap; }
   .notif-perm-card .notif-perm-btn { width: 100%; }
 }
+
+/* ── Termin-Detail: Bearbeiten-Hinweis als kleiner Stift am Symbol statt Regler-Icon ── */
+.task-detail-item--dt.task-detail-item--editable:not(.task-detail-item--add-date) .task-detail-item-icon { position: relative; }
+.task-detail-item--dt.task-detail-item--editable:not(.task-detail-item--add-date) .task-detail-item-icon::after {
+  content: '';
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background-color: var(--primary);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20h9'/%3E%3Cpath d='M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'/%3E%3C/svg%3E");
+  background-size: 9px 9px;
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow: 0 0 0 2px var(--card-solid, #fff);
+  pointer-events: none;
+}
+html[data-theme="dark"] .task-detail-item--dt.task-detail-item--editable:not(.task-detail-item--add-date) .task-detail-item-icon::after {
+  box-shadow: 0 0 0 2px #1c1f27;
+}
+
+/* Dauer-Pill kleiner und dezenter */
+.task-detail-item .tdt-dur {
+  font-size: 0.56rem;
+  font-weight: 650;
+  padding: 1px 6px;
+  letter-spacing: 0.01em;
+  opacity: 0.9;
+}
+.task-detail-item .tdt { gap: 7px; }
+.task-detail-item .tdt-line { min-width: 18px; }
