@@ -1582,3 +1582,116 @@
   .lp-gf-no { left: -6px; }
 }
 @media (prefers-reduced-motion: reduce) { .lp-gf-input i { animation: none; } }
+
+/* ============================================================
+   SEKTIONS-HINTERGRÜNDE — jede Sektion bekommt eine eigene,
+   zum Inhalt passende Atmosphäre (dezent, weiche Übergänge)
+   ============================================================ */
+.lp-phone-tour,
+.lp-guest,
+.lp-event,
+.lp-pricing,
+.lp-climate,
+.lp-dl,
+.lp-final,
+.lp-footer { position: relative; isolation: isolate; }
+
+/* alte flache Bänder ersetzen */
+.lp-section,
+.lp-climate { background: none; }
+
+.lp-phone-tour::after,
+.lp-guest::after,
+.lp-event::after,
+.lp-pricing::after,
+.lp-climate::after,
+.lp-dl::after,
+.lp-final::after,
+.lp-footer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 16%, #000 84%, transparent 100%);
+          mask-image: linear-gradient(180deg, transparent 0%, #000 16%, #000 84%, transparent 100%);
+}
+
+/* Produkt-Tour: Licht folgt dem gewählten Raum + feines Raster wie ein Studio-Boden */
+.lp-phone-tour::after {
+  background:
+    radial-gradient(42% 38% at 50% 58%, color-mix(in srgb, var(--lp-active, #2f8bff) 20%, transparent), transparent 72%),
+    radial-gradient(70% 50% at 50% 100%, rgba(47,139,255,0.08), transparent 70%),
+    linear-gradient(rgba(120,170,255,0.05) 1px, transparent 1px) 0 0 / 64px 64px,
+    linear-gradient(90deg, rgba(120,170,255,0.05) 1px, transparent 1px) 0 0 / 64px 64px;
+  transition: background 0.6s ease;
+}
+.lp-phone-tour::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(60% 55% at 50% 55%, transparent 40%, var(--lp-bg) 100%);
+}
+
+/* Gastzugang: geteilter Link → kühles Türkis hinter der Chat-Vorschau, Punktmuster */
+.lp-guest::after {
+  background:
+    radial-gradient(38% 52% at 78% 50%, rgba(0,199,190,0.13), transparent 70%),
+    radial-gradient(30% 40% at 12% 30%, rgba(47,139,255,0.08), transparent 70%),
+    radial-gradient(rgba(150,200,255,0.09) 1px, transparent 1.4px) 0 0 / 22px 22px;
+}
+/* Gruppen-Termin: Bühnen-Spot von oben + Kalender-Linien */
+.lp-event::after {
+  background:
+    radial-gradient(55% 40% at 50% 0%, rgba(77,163,255,0.16), transparent 70%),
+    linear-gradient(90deg, rgba(120,170,255,0.045) 1px, transparent 1px) 0 0 / calc(100% / 7) 100%,
+    linear-gradient(180deg, transparent 60%, rgba(11,18,32,0.9));
+}
+
+/* Preise: ruhiger Lichtkegel, der die Karten hervorhebt */
+.lp-pricing::after {
+  background:
+    conic-gradient(from 180deg at 50% -10%, transparent 160deg, rgba(110,150,255,0.10) 180deg, transparent 200deg),
+    radial-gradient(50% 45% at 50% 55%, rgba(58,109,240,0.12), transparent 72%);
+}
+
+/* Klima: grüne Polarlicht-Fläche, ruhig und natürlich */
+.lp-climate::after {
+  background:
+    radial-gradient(45% 35% at 30% 70%, rgba(48,209,88,0.12), transparent 70%),
+    radial-gradient(40% 30% at 72% 40%, rgba(0,199,190,0.10), transparent 70%),
+    linear-gradient(180deg, transparent, rgba(16,40,32,0.35) 50%, transparent);
+}
+
+/* Downloads: Geräte-Horizont — Lichtlinie mit Schein darüber */
+.lp-dl::after {
+  background:
+    radial-gradient(50% 30% at 50% 78%, rgba(77,163,255,0.12), transparent 72%),
+    linear-gradient(90deg, transparent 10%, rgba(120,170,255,0.22) 50%, transparent 90%) 50% 78% / 100% 1px no-repeat;
+}
+
+/* Abschluss: großer Glow von unten, lenkt auf den CTA */
+.lp-final::after {
+  background:
+    radial-gradient(55% 60% at 50% 100%, rgba(47,139,255,0.22), transparent 70%),
+    radial-gradient(30% 30% at 50% 45%, rgba(124,192,255,0.08), transparent 70%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 30%);
+          mask-image: linear-gradient(180deg, transparent 0%, #000 30%);
+}
+
+/* Footer: setzt sich dunkel und ruhig ab */
+.lp-footer::after {
+  background: linear-gradient(180deg, rgba(47,139,255,0.06), rgba(5,8,15,0.7));
+  -webkit-mask-image: none;
+          mask-image: none;
+}
+
+@media (max-width: 720px) {
+  .lp-event::after {
+    background:
+      radial-gradient(80% 30% at 50% 0%, rgba(77,163,255,0.16), transparent 70%);
+  }
+  .lp-guest::after {
+    background:
+      radial-gradient(70% 35% at 50% 75%, rgba(0,199,190,0.13), transparent 70%),
+      radial-gradient(rgba(150,200,255,0.08) 1px, transparent 1.4px) 0 0 / 22px 22px;
+  }
+}
