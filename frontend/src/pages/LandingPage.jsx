@@ -312,6 +312,110 @@ function WordBand({ rows }) {
   );
 }
 
+/* ─────────────── Gastzugang: 3 Schritte als Umschalter + passende Vorschau ─────────────── */
+const GUEST_STEPS = [
+  { title: 'Link erstellen', text: 'Gültigkeit wählen — von 24 Stunden bis 30 Tage.' },
+  { title: 'Teilen', text: 'Per WhatsApp, Mail oder Messenger — mit Einladungs-Vorschau.' },
+  { title: 'Mitmachen', text: 'Gäste geben nur ihren Namen ein und sind dabei.' },
+];
+const GUEST_PERKS = [
+  { icon: ShieldCheck, title: 'Du bestimmst die Rechte', text: 'Abstimmen, Aufgaben, Kommentare, Dateien — einzeln freigeben.' },
+  { icon: Clock, title: 'Läuft automatisch ab', text: 'Danach sind alle Gastdaten gelöscht. Dein Termin bleibt.' },
+  { icon: Link2, title: 'Jederzeit widerrufbar', text: 'Link sperren oder neu erzeugen — mit einem Tipp.' },
+  { icon: UsersRound, title: 'Klar gekennzeichnet', text: 'Gäste stehen als „Gast“ in der Teilnehmerliste.' },
+];
+
+function GuestSection({ onCta }) {
+  const [step, setStep] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    if (paused) return undefined;
+    const t = setInterval(() => setStep((s) => (s + 1) % GUEST_STEPS.length), 3800);
+    return () => clearInterval(t);
+  }, [paused]);
+
+  const pick = (i) => { setStep(i); setPaused(true); };
+
+  return (
+    <section className="lp-section lp-guest" id="gastzugang">
+      <div className="lp-container">
+        <div className="lp-guest-grid">
+          <motion.div
+            className="lp-guest-copy lp-guest-top"
+            initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-60px' }}
+            variants={{ visible: { transition: { staggerChildren: 0.08 } } }}
+          >
+            <motion.div className="lp-guest-kicker-row" variants={fadeUp}>
+              <span className="lp-gx-tag lp-guest-kicker"><ShieldCheck size={15} /> Gastzugang</span>
+              <span className="lp-guest-pro">Pro-Feature</span>
+            </motion.div>
+            <motion.h2 variants={fadeUp}>Lade Gäste zu deinen Events ein.<br /><span className="lp-hero-accent">Ganz ohne Account.</span></motion.h2>
+            <motion.p className="lp-guest-lead" variants={fadeUp}>
+              Geburtstag, Grillabend oder Kundentermin: Teile ihn per Link. Freunde, Familie oder Kunden stimmen ab, übernehmen Aufgaben
+              und kommentieren direkt im Browser — ohne App, ohne Registrierung.
+            </motion.p>
+
+            <motion.div variants={fadeUp}>
+              <ol className="lp-guest-steps" role="tablist" aria-label="So funktioniert der Gastzugang">
+                {GUEST_STEPS.map((s, i) => (
+                  <li key={s.title}>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={i === step}
+                      className={`lp-guest-step${i === step ? ' is-active' : ''}`}
+                      onClick={() => pick(i)}
+                    >
+                      <span className="lp-guest-step-no">{i + 1}</span>
+                      <span className="lp-guest-step-body"><strong>{s.title}</strong><span>{s.text}</span></span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+              <p className="lp-guest-step-desc" aria-live="polite">{GUEST_STEPS[step].text}</p>
+            </motion.div>
+          </motion.div>
+
+          {/* Vorschau: zeigt am Handy nur den gewählten Schritt */}
+          <motion.div
+            className="lp-guest-visual" aria-hidden
+            initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: '-80px' }} transition={{ duration: 0.7, ease }}
+            onPointerDown={() => setPaused(true)}
+          >
+            <div className="lp-guest-glow" />
+            <LandingGuestPreview step={step} />
+          </motion.div>
+
+          <motion.div
+            className="lp-guest-copy lp-guest-bottom"
+            initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-60px' }}
+            variants={{ visible: { transition: { staggerChildren: 0.08 } } }}
+          >
+            <motion.div className="lp-guest-perks" variants={fadeUp}>
+              {GUEST_PERKS.map(({ icon: Icon, title, text }) => (
+                <div key={title} className="lp-guest-perk">
+                  <span className="lp-guest-perk-ico"><Icon size={17} /></span>
+                  <strong>{title}</strong>
+                  <span>{text}</span>
+                </div>
+              ))}
+            </motion.div>
+
+            <motion.div className="lp-guest-cta" variants={fadeUp}>
+              <button type="button" onClick={onCta} className="lp-btn lp-primary lp-btn-lg">
+                Jetzt starten <ArrowRight size={18} />
+              </button>
+              <span className="lp-guest-plan">Exklusiv in Pro &amp; Team</span>
+            </motion.div>
+          </motion.div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /* ─────────────── component ─────────────── */
 
 export default function LandingPage() {
@@ -540,72 +644,7 @@ export default function LandingPage() {
       <PhoneTour onCta={openRegister} />
 
       {/* ══════════ GASTZUGANG — Termine mit Menschen ohne Account teilen ══════════ */}
-      <section className="lp-section lp-guest" id="gastzugang">
-        <div className="lp-container">
-          <div className="lp-guest-grid">
-            <motion.div
-              className="lp-guest-copy"
-              initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-60px' }}
-              variants={{ visible: { transition: { staggerChildren: 0.08 } } }}
-            >
-              <motion.div className="lp-guest-kicker-row" variants={fadeUp}>
-                <span className="lp-gx-tag lp-guest-kicker"><ShieldCheck size={15} /> Gastzugang</span>
-                <span className="lp-guest-pro">Pro-Feature</span>
-              </motion.div>
-              <motion.h2 variants={fadeUp}>Lade Gäste zu deinen Events ein.<br /><span className="lp-hero-accent">Ganz ohne Account.</span></motion.h2>
-              <motion.p className="lp-guest-lead" variants={fadeUp}>
-                Geburtstag, Grillabend oder Kundentermin: Teile ihn per Link. Freunde, Familie oder Kunden stimmen ab, übernehmen Aufgaben
-                und kommentieren direkt im Browser — ohne App, ohne Registrierung.
-              </motion.p>
-
-              <motion.ol className="lp-guest-steps" variants={fadeUp}>
-                {[
-                  { title: 'Link erstellen', text: 'Gültigkeit wählen — von 24 Stunden bis 30 Tage.' },
-                  { title: 'Teilen', text: 'Per WhatsApp, Mail oder Messenger — mit Einladungs-Vorschau.' },
-                  { title: 'Mitmachen', text: 'Gäste geben nur ihren Namen ein und sind dabei.' },
-                ].map((step, i) => (
-                  <li key={step.title}>
-                    <span className="lp-guest-step-no">{i + 1}</span>
-                    <span><strong>{step.title}</strong>{step.text}</span>
-                  </li>
-                ))}
-              </motion.ol>
-
-              <motion.div className="lp-guest-perks" variants={fadeUp}>
-                {[
-                  { icon: ShieldCheck, title: 'Du bestimmst die Rechte', text: 'Abstimmen, Aufgaben, Kommentare, Dateien — einzeln freigeben.' },
-                  { icon: Clock, title: 'Läuft automatisch ab', text: 'Danach sind alle Gastdaten gelöscht. Dein Termin bleibt.' },
-                  { icon: Link2, title: 'Jederzeit widerrufbar', text: 'Link sperren oder neu erzeugen — mit einem Tipp.' },
-                  { icon: UsersRound, title: 'Klar gekennzeichnet', text: 'Gäste stehen als „Gast“ in der Teilnehmerliste.' },
-                ].map(({ icon: Icon, title, text }) => (
-                  <div key={title} className="lp-guest-perk">
-                    <span className="lp-guest-perk-ico"><Icon size={17} /></span>
-                    <strong>{title}</strong>
-                    <span>{text}</span>
-                  </div>
-                ))}
-              </motion.div>
-
-              <motion.div className="lp-guest-cta" variants={fadeUp}>
-                <button type="button" onClick={openRegister} className="lp-btn lp-primary lp-btn-lg">
-                  Jetzt starten <ArrowRight size={18} />
-                </button>
-                <span className="lp-guest-plan">Exklusiv in Pro &amp; Team</span>
-              </motion.div>
-            </motion.div>
-
-            {/* Vorschau: Link erstellen → im Messenger teilen → Gast tritt bei */}
-            <motion.div
-              className="lp-guest-visual" aria-hidden
-              initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-80px' }} transition={{ duration: 0.7, ease }}
-            >
-              <div className="lp-guest-glow" />
-              <LandingGuestPreview />
-            </motion.div>
-          </div>
-        </div>
-      </section>
+      <GuestSection onCta={openRegister} />
 
       {/* ══════════ WERBEBLOCK: GRUPPEN-TERMIN — großer Showcase ══════════ */}
       <section className="lp-event" id="termine">

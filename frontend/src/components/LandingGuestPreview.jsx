@@ -4,9 +4,9 @@ import { ShieldCheck, CalendarDays, UserPlus, Link2, CheckCircle2, Users, Thumbs
 // den Weg vom Link zum Gast (die Termin-Inhalte selbst zeigt der Abschnitt
 // "Ein Termin. Alles geklärt."). Drei Stationen = die drei Schritte links.
 // Markup/Texte folgen GuestAccessSheet (Organisator) und der Beitreten-Seite.
-export default function LandingGuestPreview() {
+export default function LandingGuestPreview({ step = 0 }) {
   return (
-    <div className="lp-gf">
+    <div className="lp-gf" data-step={step}>
       {/* 1 · Organisator erstellt den Link */}
       <div className="lp-gf-stage is-sheet">
         <span className="lp-gf-no">1</span>
