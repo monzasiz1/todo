@@ -36,7 +36,7 @@ import {
   X, ArrowLeft, Calendar, CalendarCheck, Clock, Tag, Flag, CheckCircle2, Circle,
   Trash2, AlertTriangle, Repeat, Bell, FileText, ListChecks,
   Users, UserCheck, Eye, Edit3, Share2, MoreVertical, MessageCircle, Send, Video, ThumbsUp, ThumbsDown,
-  Lock, ChevronDown, Settings2, MapPin, ExternalLink, StickyNote, Link2, Link2Off, Search, UserPlus
+  Lock, ChevronDown, MapPin, ExternalLink, StickyNote, Link2, Link2Off, Search, UserPlus
 } from 'lucide-react';
 import { format, parseISO, isToday, isTomorrow, isPast } from 'date-fns';
 import { de } from 'date-fns/locale';
@@ -1217,7 +1217,6 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
                   </div>
                 )}
               </div>
-              {canEdit && <Settings2 size={12} className="task-detail-item-edit-hint" />}
             </button>
           )}
           {task.time && (
@@ -1246,7 +1245,6 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
                   {!task.time_end && <span className="tdt-suffix">Uhr</span>}
                 </div>
               </div>
-              {canEdit && <Settings2 size={12} className="task-detail-item-edit-hint" />}
             </button>
           )}
           {!task.date && canEdit && (
