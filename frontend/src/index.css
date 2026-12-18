@@ -41229,15 +41229,31 @@ html[data-theme="dark"] .manual-task-form-panel.tf-form > .tf-actions {
   padding: 4px 0 calc(env(safe-area-inset-bottom, 0px) + 8px) !important;
 }
 
-/* Handy: Karten sind randlos und eckig – der Wisch-Rahmen darf sie dann
-   nicht rund abschneiden (sonst endet die untere Linie abrupt an der Ecke). */
+/* Home + Gruppen auf Handy/Tablet: Karten an allen vier Ecken rund, mit
+   gleichmaessigem Rahmen rundum. Wisch-Rahmen hat dieselbe Rundung, damit
+   nichts an den Ecken abgeschnitten wird. */
 @media (max-width: 768px) {
   .dashboard-page .dash-section-list .task-card-swipe-wrap,
   .group-tab-content > .group-task-list .task-card-swipe-wrap {
-    border-radius: 0;
+    border-radius: 16px;
+  }
+  .dashboard-page .dash-section-list .task-card.task-card,
+  .group-tab-content > .group-task-list .task-card.task-card {
+    border-radius: 16px !important;
+    border: 1px solid var(--border) !important;
   }
 }
-/* Dunkel: untere Kante so dezent wie die obere */
-html[data-theme="dark"] .dashboard-page .dash-section-list .task-card.task-card {
-  border-bottom-color: rgba(77, 163, 255, 0.12);
+html[data-theme="dark"] .dashboard-page .dash-section-list .task-card.task-card,
+html[data-theme="dark"] .group-tab-content > .group-task-list .task-card.task-card {
+  border-color: rgba(77, 163, 255, 0.2) !important;
+}
+@media (max-width: 768px) {
+  .dashboard-page .dash-section.dash-section .dash-section-list {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .group-tab-content > .group-task-list.group-task-list {
+    margin-left: 0;
+    margin-right: 0;
+  }
 }
