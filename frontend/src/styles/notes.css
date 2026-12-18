@@ -3803,3 +3803,31 @@ html[data-theme="dark"] .notes-board-header .nb-group .zoom-indicator {
     box-shadow: 0 16px 40px -16px rgba(0, 0, 0, 0.6);
   }
 }
+
+/* Handy: Titel-Kachel weg, Notiz-Zaehler als luftige Pille mit Abstand */
+@media (max-width: 720px) {
+  .notes-board-header .board-title h1 {
+    display: none;
+  }
+  .notes-board-header .board-title {
+    flex: 0 0 auto;
+    margin-right: 4px;
+  }
+  .notes-board-header .notes-count {
+    display: inline-flex;
+    align-items: center;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+    line-height: 1;
+  }
+  .notes-board-header .notes-search {
+    min-width: 0;
+  }
+  .notes-board-header .board-controls {
+    gap: 8px;
+  }
+}
