@@ -41382,3 +41382,49 @@ html[data-theme="dark"] .task-detail-modal.is-mobile-fullscreen .task-detail-asi
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Task-Modal: Kopf-Buttons (⋮ / ✕) im App-Stil – ruhig, ohne weissen Ring */
+.task-detail-modal .task-detail-header-actions .task-detail-more-btn,
+.task-detail-modal .task-detail-header-actions .task-detail-close {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px;
+  padding: 0 !important;
+  border-radius: 12px !important;
+  border: 1px solid var(--border) !important;
+  background: color-mix(in srgb, var(--card-solid) 72%, transparent) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.10) !important;
+  color: var(--text-secondary) !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+.task-detail-modal .task-detail-header-actions .task-detail-more-btn svg,
+.task-detail-modal .task-detail-header-actions .task-detail-close svg {
+  width: 18px;
+  height: 18px;
+}
+html[data-theme="dark"] .task-detail-modal .task-detail-header-actions .task-detail-more-btn,
+html[data-theme="dark"] .task-detail-modal .task-detail-header-actions .task-detail-close {
+  border-color: rgba(255, 255, 255, 0.10) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.30) !important;
+  color: rgba(235, 240, 255, 0.85) !important;
+}
+.task-detail-modal .task-detail-header-actions .task-detail-more-btn:hover,
+.task-detail-modal .task-detail-header-actions .task-detail-close:hover {
+  color: var(--text) !important;
+  background: color-mix(in srgb, var(--primary) 10%, var(--card-solid)) !important;
+}
+html[data-theme="dark"] .task-detail-modal .task-detail-header-actions .task-detail-more-btn:hover,
+html[data-theme="dark"] .task-detail-modal .task-detail-header-actions .task-detail-close:hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #fff !important;
+}
+.task-detail-modal .task-detail-header-actions .task-detail-more-btn:active,
+.task-detail-modal .task-detail-header-actions .task-detail-close:active {
+  transform: scale(0.94);
+}
