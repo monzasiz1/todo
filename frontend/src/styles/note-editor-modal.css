@@ -44,9 +44,9 @@ html[data-theme="dark"] .nem-overlay,
 html[data-theme="dark"] .nem-sheet {
   --nem-border:       rgba(255, 255, 255, 0.10);
   --nem-border-soft:  rgba(255, 255, 255, 0.06);
-  --nem-surface:      #1c1c1e;
-  --nem-surface-2:    #2a2a2d;
-  --nem-text:         #f5f5f7;
+  --nem-surface:      var(--surface, #131A29);
+  --nem-surface-2:    var(--card-solid, #1B2236);
+  --nem-text:         var(--text, #f5f5f7);
   --nem-text-soft:    rgba(245, 245, 247, 0.66);
   --nem-text-tertiary:rgba(245, 245, 247, 0.40);
   --nem-pill-fill:    rgba(255, 255, 255, 0.08);
@@ -115,7 +115,7 @@ html[data-theme="dark"] .nem-overlay {
   flex-direction: column;
   overflow: hidden;
   position: relative;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "Inter", sans-serif;
+  font-family: inherit;
   isolation: isolate;
 }
 
@@ -124,7 +124,7 @@ html[data-theme="dark"] .nem-sheet {
     radial-gradient(1300px 380px at 8% -12%,
       color-mix(in srgb, var(--nem-primary) 22%, transparent),
       transparent 65%),
-    linear-gradient(180deg, #1e1f23, #17181c);
+    linear-gradient(180deg, var(--nem-surface-2), var(--nem-surface));
   box-shadow: var(--nem-shadow-sheet);
 }
 
@@ -467,7 +467,7 @@ html[data-theme="dark"] .nem-toolbar-btn:focus-visible {
   to   { opacity: 1; transform: translateY(0) scale(1); }
 }
 html[data-theme="dark"] .nem-ai-menu {
-  background: #2a2a2d;
+  background: var(--nem-surface-2);
   border-color: rgba(255, 255, 255, 0.12);
   color: var(--nem-text);
 }
@@ -1689,7 +1689,7 @@ html[data-theme="dark"] .nem-importance-btn.is-active {
     background: var(--nem-surface);
   }
   html[data-theme="dark"] .nem-sheet {
-    background: #1c1c1e;
+    background: var(--nem-surface);
   }
   .nem-header  { padding: 12px 16px; }
   .nem-body    { padding: 14px 18px 22px; background: var(--nem-surface); }
@@ -1710,7 +1710,7 @@ html[data-theme="dark"] .nem-importance-btn.is-active {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
-  html[data-theme="dark"] .nem-overlay { background: #000000; }
+  html[data-theme="dark"] .nem-overlay { background: var(--bg, #0B1220); }
 
   .nem-sheet {
     width: 100%;
@@ -1732,7 +1732,7 @@ html[data-theme="dark"] .nem-importance-btn.is-active {
       radial-gradient(900px 240px at 0% -8%,
         color-mix(in srgb, var(--nem-primary) 18%, transparent),
         transparent 60%),
-      #15171c;
+      var(--nem-surface);
   }
   .nem-resize-handle { display: none; }
 
@@ -2506,7 +2506,7 @@ html[data-theme="dark"] .nem-mobile-sheet {
   }
   html[data-theme="dark"] .nem-toolbar,
   html[data-theme="dark"] .nem-mobile-bar {
-    background: #1c1c1e !important;
+    background: var(--nem-surface) !important;
   }
   /* Fokus-Ring ohne grossen weichen Schatten: spart Neuzeichnen der
      ganzen Editor-Flaeche bei jedem Tastendruck. */
@@ -2540,5 +2540,59 @@ html[data-theme="dark"] .nem-mobile-sheet {
   }
   .nem-editor {
     min-height: 220px;
+  }
+}
+
+/* ────────────────────────────────────────────────────────────
+   Tablet: Overlay ebenfalls an den sichtbaren Bereich heften
+   (Tastatur), Sheet darf dann kleiner werden.
+   ──────────────────────────────────────────────────────────── */
+@media (min-width: 721px) and (max-width: 1024px) {
+  .nem-overlay {
+    inset: auto;
+    top: var(--nem-vv-top, 0px);
+    left: 0;
+    right: 0;
+    height: var(--nem-vv-h, 100%);
+  }
+  .nem-sheet {
+    min-height: 0;
+    max-height: 100%;
+  }
+}
+
+/* Touch: Eingabefelder mind. 16px, sonst zoomt iOS beim Fokus hinein
+   und verschiebt den sichtbaren Bereich (Ursache des Kommentar-Bugs). */
+@media (max-width: 1024px), (pointer: coarse) {
+  .nem-cm-input,
+  .nem-link-picker-search input {
+    font-size: 16px;
+  }
+}
+
+/* Fokus in Kommentar/Suche (Handy + Tablet): Editor und Bottom-Bar
+   ausblenden, nur Kopf + Bereich mit dem Feld zeigen, scrollbar. */
+@media (max-width: 1024px) {
+  .nem-sheet.is-aside-focus {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .nem-sheet.is-aside-focus .nem-body,
+  .nem-sheet.is-aside-focus .nem-mobile-bar {
+    display: none !important;
+  }
+  .nem-sheet.is-aside-focus .nem-header {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    flex-shrink: 0;
+  }
+  .nem-sheet.is-aside-focus .nem-link-row,
+  .nem-sheet.is-aside-focus .nem-insights-row {
+    flex-shrink: 0;
+  }
+  .nem-sheet.is-aside-focus .nem-insights-row {
+    padding-bottom: 14px;
   }
 }

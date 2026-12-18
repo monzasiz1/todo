@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bell, Calendar, CalendarCheck, ChevronDown, Clock, SlidersHorizontal, Edit3, Eye, FileText, Flag, ListChecks, ListTodo, Lock, MapPin, Plus, Repeat, Save, Tag, ThumbsUp, UserCheck, Users, UsersRound, Video, X } from 'lucide-react';
+import { Bell, Calendar, CalendarCheck, Check, ChevronDown, Clock, SlidersHorizontal, Edit3, Eye, FileText, Flag, ListChecks, ListTodo, Lock, MapPin, Plus, Repeat, Save, Tag, ThumbsUp, UserCheck, Users, UsersRound, Video, X } from 'lucide-react';
 import { useTaskStore } from '../store/taskStore';
 import { api } from '../utils/api';
 import AvatarBadge from './AvatarBadge';
@@ -670,20 +670,20 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
               <label><UsersRound size={14} /> Gruppe</label>
               <div className="manual-task-stack">
                 <div
-                  className={`task-edit-shared-item addable ${!groupId ? 'selected' : ''}`}
+                  className={`task-edit-shared-item addable tgp-item ${!groupId ? 'selected' : ''}`}
                   onClick={() => setGroupId('')}
                   style={{ cursor: 'pointer' }}
                 >
                   <div style={{ width: 32, height: 32, borderRadius: 10, background: 'var(--hover)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-tertiary)' }}>
                     <Plus size={14} style={{ transform: 'rotate(45deg)' }} />
                   </div>
-                  <span className="task-edit-friend-name">Keine Gruppe</span>
-                  {!groupId && <span style={{ marginLeft: 'auto', color: 'var(--primary)', fontSize: 12, fontWeight: 600 }}>✓</span>}
+                  <span className="tgp-text"><span className="task-edit-friend-name">Keine Gruppe</span></span>
+                  <span className="tgp-check" aria-hidden="true">{(!groupId) && <Check size={13} strokeWidth={3} />}</span>
                 </div>
                 {groups.map((group) => (
                   <div
                     key={group.id}
-                    className={`task-edit-shared-item addable ${String(groupId) === String(group.id) ? 'selected' : ''}`}
+                    className={`task-edit-shared-item addable tgp-item ${String(groupId) === String(group.id) ? 'selected' : ''}`}
                     onClick={() => setGroupId(String(group.id))}
                     style={{ cursor: 'pointer' }}
                   >
@@ -693,9 +693,11 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
                       avatarUrl={group.image_url} group
                       size={32}
                     />
-                    <span className="task-edit-friend-name">{group.name}</span>
-                    <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>{group.member_count} Mitglieder</span>
-                    {String(groupId) === String(group.id) && <span style={{ marginLeft: 'auto', color: 'var(--primary)', fontSize: 12, fontWeight: 600 }}>✓</span>}
+                    <span className="tgp-text">
+                      <span className="task-edit-friend-name">{group.name}</span>
+                      <span className="tgp-sub">{group.member_count} Mitglieder{(String(groupId) === String(group.id)) ? ' · ausgewählt' : ''}</span>
+                    </span>
+                    <span className="tgp-check" aria-hidden="true">{(String(groupId) === String(group.id)) && <Check size={13} strokeWidth={3} />}</span>
                   </div>
                 ))}
                 {groups.length === 0 && (

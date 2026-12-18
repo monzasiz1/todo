@@ -41959,3 +41959,71 @@ html[data-theme="dark"] .giu-row { background: rgba(255, 255, 255, 0.035); }
   color: #34C759;
   box-shadow: none;
 }
+
+/* ═══ Gruppenauswahl in Task-Formularen: ausgewählte Gruppe deutlich ═══ */
+.task-edit-shared-item.addable.tgp-item {
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border, rgba(0,0,0,0.08));
+  background: transparent;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.task-edit-shared-item.addable.tgp-item:hover {
+  border-color: color-mix(in srgb, var(--primary, #007AFF) 35%, transparent);
+  background: color-mix(in srgb, var(--primary, #007AFF) 5%, transparent);
+}
+.task-edit-shared-item.addable.tgp-item.selected {
+  border-color: var(--primary, #007AFF);
+  background: color-mix(in srgb, var(--primary, #007AFF) 12%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #007AFF) 14%, transparent);
+}
+.tgp-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.tgp-text .task-edit-friend-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tgp-item.selected .tgp-text .task-edit-friend-name {
+  color: var(--primary, #007AFF);
+  font-weight: 700;
+}
+.tgp-sub {
+  font-size: 11.5px;
+  color: var(--text-tertiary, #8E8E93);
+}
+.tgp-item.selected .tgp-sub {
+  color: color-mix(in srgb, var(--primary, #007AFF) 80%, var(--text-secondary, #8E8E93));
+  font-weight: 600;
+}
+.tgp-check {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(120,120,128,0.45);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  flex-shrink: 0;
+  transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+.tgp-item.selected .tgp-check {
+  background: var(--primary, #007AFF);
+  border-color: var(--primary, #007AFF);
+  transform: scale(1.05);
+}
+html[data-theme="dark"] .task-edit-shared-item.addable.tgp-item {
+  border-color: rgba(255,255,255,0.08);
+}
+html[data-theme="dark"] .task-edit-shared-item.addable.tgp-item.selected {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
+}
