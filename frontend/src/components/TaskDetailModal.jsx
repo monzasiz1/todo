@@ -1584,11 +1584,6 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
 
         <TaskAttachments taskId={task.id} canEdit={canEdit} />
 
-        {task.created_at && (
-          <div className="task-detail-footer-info">
-            Erstellt am {format(parseISO(task.created_at), 'd. MMMM yyyy, HH:mm', { locale: de })} Uhr
-          </div>
-        )}
         <div className="task-detail-actions">
           {task.group_id && !(isEvent && isEventEnded) && (
             <motion.button className="task-detail-btn edit" onClick={handleShareToGroupChat} whileTap={{ scale: 0.97 }} disabled={sharingToChat}>
@@ -1601,6 +1596,12 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
             </motion.button>
           )}
         </div>
+        {task.created_at && (
+          <div className="task-detail-footer-info tdc-created">
+            <Clock size={12} />
+            <span>Erstellt am {format(parseISO(task.created_at), 'd. MMMM yyyy', { locale: de })} um {format(parseISO(task.created_at), 'HH:mm', { locale: de })} Uhr</span>
+          </div>
+        )}
       </div>
 
       <div className="task-detail-aside">

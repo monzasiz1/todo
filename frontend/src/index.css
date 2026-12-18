@@ -40813,3 +40813,24 @@ html[data-theme="dark"] .drum-panel-footer { border-top-color: rgba(255, 255, 25
   .drum-item.sel { font-size: 19px; }
   .drum-section:first-child .drum-item.sel { font-size: 15px; }
 }
+
+/* Gäste-Karte: Hinweistext behält Innenabstand (rsvp-card-Regel setzt sonst 0) */
+.task-detail-modal .task-detail-aside .task-detail-section.ev-guests-card > .ev-guests-empty,
+.task-detail-modal .task-detail-section.ev-guests-card > .ev-guests-empty {
+  padding: 12px 14px;
+}
+
+/* „Erstellt am …“: ruhig ganz unten unter den Aktionen */
+.task-detail-footer-info.tdc-created {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 4px auto 0;
+  padding: 14px 24px calc(18px + env(safe-area-inset-bottom, 0px));
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-tertiary);
+  opacity: 0.85;
+}
+.task-detail-footer-info.tdc-created svg { flex-shrink: 0; opacity: 0.8; }
