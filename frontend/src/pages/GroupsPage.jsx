@@ -570,14 +570,14 @@ function GroupList({ groups, loading, onOpenGroup, onCreateClick, onJoinClick, o
               <small>Eigenen Team-Space starten</small>
             </span>
           </button>
-          <button className="bq-groups-action" onClick={onJoinClick}>
+          <button className="bq-groups-action is-code" onClick={onJoinClick}>
             <span className="bq-groups-action-ico"><Hash size={16} /></span>
             <span className="bq-groups-action-text">
               <strong>Per Code beitreten</strong>
               <small>Einladung einlösen</small>
             </span>
           </button>
-          <button className="bq-groups-action" onClick={onSearchGroupsClick}>
+          <button className="bq-groups-action is-public" onClick={onSearchGroupsClick}>
             <span className="bq-groups-action-ico"><Globe size={16} /></span>
             <span className="bq-groups-action-text">
               <strong>Öffentliche finden</strong>
