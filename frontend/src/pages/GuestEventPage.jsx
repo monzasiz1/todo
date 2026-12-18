@@ -194,6 +194,18 @@ function EditEventForm({ event, onSave, onCancel }) {
   );
 }
 
+function guestTimeSpan(start, end) {
+  if (!start || !end) return '';
+  const toMin = (t) => { const [h, m] = String(t).split(':').map(Number); return h * 60 + (m || 0); };
+  let diff = toMin(end) - toMin(start);
+  if (diff <= 0) diff += 24 * 60;
+  if (!Number.isFinite(diff) || diff <= 0) return '';
+  const h = Math.floor(diff / 60);
+  const m = diff % 60;
+  if (!h) return `${m} Min`;
+  return m ? `${h} Std ${m} Min` : `${h} Std`;
+}
+
 export default function GuestEventPage() {
   const { token } = useParams();
   const [phase, setPhase] = useState('loading'); // loading | invalid | join | ready | ended
@@ -449,6 +461,8 @@ export default function GuestEventPage() {
   const perms = guest.permissions || {};
   const dateLabel = formatDate(event.date);
   const endDateLabel = event.date_end && event.date_end !== event.date ? formatDate(event.date_end) : null;
+  const dateWide = !!event.date && (!!endDateLabel || String(dateLabel || '').length > 12);
+  const timeSpan = guestTimeSpan(event.time, event.time_end);
   const mapsUrl = event.location ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.location)}` : null;
   const descriptionLines = String(event.description || '').split('\n');
 
@@ -523,9 +537,9 @@ export default function GuestEventPage() {
               />
             </div>
           ) : (
-            <div className="task-detail-grid">
+            <div className={`task-detail-grid${dateWide ? ' task-detail-grid--date-wide' : ''}`}>
               {event.date && (
-                <div className="task-detail-item task-detail-item--dt">
+                <div className={`task-detail-item task-detail-item--dt${dateWide ? ' task-detail-item--wide' : ''}`}>
                   <div className="task-detail-item-icon"><Calendar size={18} /></div>
                   <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
                     <div className="task-detail-item-label">{endDateLabel ? 'Zeitraum' : 'Datum'}</div>
@@ -550,14 +564,19 @@ export default function GuestEventPage() {
                 <div className="task-detail-item task-detail-item--dt">
                   <div className="task-detail-item-icon"><Clock size={18} /></div>
                   <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-                    <div className="task-detail-item-label">Uhrzeit</div>
-                    <div className="task-detail-time-range">
-                      <span className="task-detail-time-chip">{event.time}</span>
-                      {event.time_end && (
+                    <div className="tdt-head">
+                      <span className="task-detail-item-label">Uhrzeit</span>
+                      {timeSpan && <span className="tdt-dur">{timeSpan}</span>}
+                    </div>
+                    <div className={`tdt${event.time_end ? '' : ' tdt--single'}`}>
+                      <span className="tdt-time">{String(event.time).slice(0, 5)}</span>
+                      {event.time_end ? (
                         <>
-                          <span className="task-detail-time-arrow">→</span>
-                          <span className="task-detail-time-chip task-detail-time-chip--end">{event.time_end}</span>
+                          <span className="tdt-line" aria-hidden="true" />
+                          <span className="tdt-time tdt-time--end">{String(event.time_end).slice(0, 5)}</span>
                         </>
+                      ) : (
+                        <span className="tdt-suffix">Uhr</span>
                       )}
                     </div>
                   </div>
