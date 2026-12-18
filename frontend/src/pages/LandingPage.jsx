@@ -421,10 +421,6 @@ export default function LandingPage() {
             initial="hidden" animate="visible"
             variants={{ visible: { transition: { staggerChildren: 0.09 } } }}
           >
-            <motion.span className="lp-eyebrow" variants={fadeUp}>
-              <span className="lp-live-dot" /> Für Familien · WGs · Teams
-            </motion.span>
-
             <motion.h1 className="lp-hero-h1" variants={fadeUp}>
               Gemeinsam planen.<br />
               <span className="lp-hero-accent">Ohne Chaos.</span>
