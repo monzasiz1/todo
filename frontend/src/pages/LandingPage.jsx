@@ -178,7 +178,7 @@ function PhoneTour({ onCta }) {
   const select = (i) => { setActive(i); setPaused(true); };
 
   return (
-    <section className="lp-phone-tour" id="features">
+    <section className="lp-phone-tour" id="features" style={{ '--lp-active': current.color }}>
       <div className="lp-container">
         <div className="lp-section-head">
           <span className="lp-kicker">Produkt-Tour</span>
