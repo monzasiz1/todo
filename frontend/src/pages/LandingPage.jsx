@@ -525,10 +525,6 @@ export default function LandingPage() {
             </motion.div>
           </motion.div>
         </div>
-
-        <div className="lp-hero-foot" aria-hidden>
-          <span>Familie</span><i /><span>WG</span><i /><span>Team</span><i /><span>Verein</span>
-        </div>
       </header>
 
       <WordBand rows={[
