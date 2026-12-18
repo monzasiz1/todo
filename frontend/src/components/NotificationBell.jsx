@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useDragControls } from 'framer-motion';
 import { Bell, BellRing, X, Clock, Users, CheckCircle2, Sparkles, Settings, ArrowLeft, RefreshCw, AlertCircle, Wifi, WifiOff, MessageCircle, Flag } from 'lucide-react';
 import { useNotificationStore } from '../store/notificationStore';
-import { formatDistanceToNow, parseISO } from 'date-fns';
+import { formatDistanceToNow, parseISO, isToday, isYesterday } from 'date-fns';
 import { de } from 'date-fns/locale';
 
 const TYPE_CONFIG = {
@@ -27,6 +27,23 @@ const SETTINGS_CONFIG = [
   { key: 'daily_tasks', icon: CheckCircle2, color: '#007AFF', label: 'Tägliche Zusammenfassung', desc: 'Offene Aufgaben am Abend', prefKeys: ['daily_tasks'] },
   { key: 'engagement', icon: Sparkles, color: '#AF52DE', label: 'Motivations-Tipps', desc: 'Nach längerer Inaktivität', prefKeys: ['engagement'] },
 ];
+
+// Liste in "Heute", "Gestern", "Früher" gliedern (bereits nach Zeit sortiert).
+function groupByDay(list) {
+  const groups = [];
+  for (const n of list) {
+    let label = 'Früher';
+    try {
+      const d = parseISO(n.sent_at);
+      if (isToday(d)) label = 'Heute';
+      else if (isYesterday(d)) label = 'Gestern';
+    } catch { /* ungueltiges Datum -> Frueher */ }
+    const last = groups[groups.length - 1];
+    if (last && last.label === label) last.items.push(n);
+    else groups.push({ label, items: [n] });
+  }
+  return groups;
+}
 
 function getTarget(notification) {
   const { type, task_id, group_id, ref_id } = notification;
@@ -282,29 +299,29 @@ export default function NotificationBell() {
                 <button className="notif-back" onClick={() => setView('list')}><ArrowLeft size={16} /></button>
               )}
               <span className="notif-title">{view === 'settings' ? 'Einstellungen' : 'Benachrichtigungen'}</span>
-              <div style={{ display: 'flex', gap: 4, marginLeft: 'auto', alignItems: 'center' }}>
+              {view === 'list' && unseenCount > 0 && <span className="notif-title-count">{unseenCount} neu</span>}
+              <div className="notif-header-actions">
                 {view === 'list' && (
                   <>
-                    <button className="notif-clear-all" onClick={handleClearAll} disabled={sortedNotifications.length === 0}>Alle löschen</button>
-                    <button className="notif-settings-btn" onClick={handleManualRefresh} style={{ opacity: isRefreshing ? 0.5 : 1 }}>
+                    <button className="notif-settings-btn" onClick={handleManualRefresh} title="Aktualisieren" aria-label="Aktualisieren">
                       <RefreshCw size={15} style={{ animation: isRefreshing ? 'spin 0.6s linear infinite' : 'none' }} />
                     </button>
-                    <button className="notif-settings-btn" onClick={() => setView('settings')}><Settings size={16} /></button>
+                    <button className="notif-settings-btn" onClick={() => setView('settings')} title="Einstellungen" aria-label="Einstellungen"><Settings size={16} /></button>
                   </>
                 )}
-                <button className="notif-close" onClick={() => setOpen(false)}><X size={16} /></button>
+                <button className="notif-close" onClick={() => setOpen(false)} aria-label="Schließen"><X size={16} /></button>
               </div>
             </div>
 
             {/* Settings */}
             {view === 'settings' && (
               <div className="notif-settings">
-                <div className="notif-status-banner" style={{ background: pushStatus.ok ? '#34C75915' : '#FF950015', border: `1px solid ${pushStatus.ok ? '#34C75940' : '#FF950040'}`, borderRadius: 10, padding: '10px 12px', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  {pushStatus.ok ? <Wifi size={16} style={{ color: '#34C759', flexShrink: 0 }} /> : <WifiOff size={16} style={{ color: '#FF9500', flexShrink: 0 }} />}
+                <div className={`notif-status-banner ${pushStatus.ok ? 'is-ok' : pushBlocked ? 'is-blocked' : 'is-off'}`}>
+                  <span className="notif-status-icon">{pushStatus.ok ? <Wifi size={16} /> : <WifiOff size={16} />}</span>
                   <div>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: pushStatus.color }}>{pushStatus.label}</div>
-                    {!pushStatus.ok && !pushBlocked && <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>Aktiviere Push um Benachrichtigungen bei geschlossener App zu erhalten</div>}
-                    {pushBlocked && <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>In Browser-Einstellungen für diese Seite erlauben</div>}
+                    <div className="notif-status-label">Push: {pushStatus.label}</div>
+                    {!pushStatus.ok && !pushBlocked && <div className="notif-status-desc">Aktiviere Push, um Benachrichtigungen auch bei geschlossener App zu erhalten.</div>}
+                    {pushBlocked && <div className="notif-status-desc">In den Browser-Einstellungen für diese Seite erlauben.</div>}
                   </div>
                 </div>
                 <div className="notif-master">
@@ -344,49 +361,74 @@ export default function NotificationBell() {
             {view === 'list' && (
               <>
                 {!subscribed && (
-                  <div className="notif-perm" style={{ background: 'linear-gradient(135deg, #FF950010, #FF600010)', border: '1px solid #FF950030', borderRadius: 12, margin: '0 12px 8px', padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <AlertCircle size={18} style={{ color: '#FF9500', flexShrink: 0 }} />
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>Push nicht aktiviert</div>
-                      <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginBottom: 6 }}>Ohne Push bekommst du keine Benachrichtigungen bei geschlossener App</div>
-                      <button className="notif-perm-btn" onClick={handleSubscribeClick} style={{ fontSize: 12, padding: '5px 12px' }}>Push jetzt aktivieren</button>
+                  <div className="notif-perm-card">
+                    <span className="notif-perm-icon"><AlertCircle size={18} /></span>
+                    <div className="notif-perm-text">
+                      <strong>Push ist nicht aktiviert</strong>
+                      <span>Ohne Push bekommst du nichts mit, wenn die App geschlossen ist.</span>
                     </div>
+                    <button className="notif-perm-btn" onClick={handleSubscribeClick}>Aktivieren</button>
                   </div>
                 )}
                 <div className="notif-list">
                   {loading && sortedNotifications.length === 0 ? (
-                    <div className="notif-empty"><RefreshCw size={24} strokeWidth={1.5} style={{ animation: 'spin 1s linear infinite', opacity: 0.5 }} /><span>Laden…</span></div>
+                    <div className="notif-empty">
+                      <RefreshCw size={22} strokeWidth={1.8} style={{ animation: 'spin 1s linear infinite', opacity: 0.6 }} />
+                      <span>Laden …</span>
+                    </div>
                   ) : sortedNotifications.length === 0 ? (
-                    <div className="notif-empty"><Bell size={28} strokeWidth={1.5} /><span>Keine Benachrichtigungen</span></div>
-                  ) : sortedNotifications.map(n => {
-                    const config = TYPE_CONFIG[n.type] || TYPE_CONFIG.reminder;
-                    const Icon = config.icon;
-                    const isUnseen = new Date(n.sent_at).getTime() > (useNotificationStore.getState().lastSeenAt || 0);
-                    return (
-                      <div
-                        key={n.id}
-                        className={`notif-item ${isUnseen ? 'notif-item-unseen' : ''}`}
-                        style={{ cursor: 'pointer' }}
-                        onClick={(e) => { e.stopPropagation(); handleNotifClick(n); }}
-                      >
-                        <div className="notif-item-icon" style={{ background: `${config.color}15`, color: config.color }}><Icon size={16} /></div>
-                        <div className="notif-item-body">
-                          <div className="notif-item-title" style={{ fontSize: 12, fontWeight: 600, marginBottom: 2 }}>{n.title}</div>
-                          <div className="notif-item-text">{n.body}</div>
-                          <div className="notif-item-time">{formatDistanceToNow(parseISO(n.sent_at), { addSuffix: true, locale: de })}</div>
-                        </div>
-                        <button
-                          className="notif-item-delete"
-                          aria-label="Benachrichtigung löschen"
-                          onMouseDown={e => { e.stopPropagation(); handleDeleteNotification(n.id); }}
-                        >
-                          <X size={12} />
-                        </button>
-                        {isUnseen && <div className="notif-unseen-dot" />}
-                      </div>
-                    );
-                  })}
+                    <div className="notif-empty">
+                      <div className="notif-empty-icon"><Bell size={26} /></div>
+                      <strong>Alles erledigt</strong>
+                      <span>Hier erscheinen Erinnerungen, Neues aus deinen Gruppen und Kommentare.</span>
+                    </div>
+                  ) : groupByDay(sortedNotifications).map((group) => (
+                    <div key={group.label} className="notif-group">
+                      <div className="notif-group-label">{group.label}</div>
+                      {group.items.map((n) => {
+                        const config = TYPE_CONFIG[n.type] || TYPE_CONFIG.reminder;
+                        const Icon = config.icon;
+                        const isUnseen = new Date(n.sent_at).getTime() > (useNotificationStore.getState().lastSeenAt || 0);
+                        let when = '';
+                        try { when = formatDistanceToNow(parseISO(n.sent_at), { addSuffix: true, locale: de }); } catch { /* leer */ }
+                        return (
+                          <div
+                            key={n.id}
+                            className={`notif-item ${isUnseen ? 'notif-item-unseen' : ''}`}
+                            style={{ '--notif-accent': config.color }}
+                            role="button"
+                            tabIndex={0}
+                            onClick={(e) => { e.stopPropagation(); handleNotifClick(n); }}
+                            onKeyDown={(e) => { if (e.key === 'Enter') handleNotifClick(n); }}
+                          >
+                            <div className="notif-item-icon"><Icon size={17} /></div>
+                            <div className="notif-item-body">
+                              <div className="notif-item-head">
+                                <span className="notif-item-title">{n.title}</span>
+                                {isUnseen && <span className="notif-unseen-dot" aria-label="neu" />}
+                              </div>
+                              {n.body && <div className="notif-item-text">{n.body}</div>}
+                              {when && <div className="notif-item-time">{when}</div>}
+                            </div>
+                            <button
+                              className="notif-item-delete"
+                              aria-label="Benachrichtigung löschen"
+                              onMouseDown={e => { e.stopPropagation(); handleDeleteNotification(n.id); }}
+                              onClick={e => e.stopPropagation()}
+                            >
+                              <X size={13} />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ))}
                 </div>
+                {sortedNotifications.length > 0 && (
+                  <div className="notif-footer">
+                    <button className="notif-clear-all" onClick={handleClearAll}>Alle löschen</button>
+                  </div>
+                )}
               </>
             )}
           </motion.div>
