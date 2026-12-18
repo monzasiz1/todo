@@ -597,6 +597,23 @@ export default function ProfilePage() {
           </div>
         </div>
 
+        {/* Avatar color */}
+        <div className="pv2-card">
+          <div className="pv2-section-head"><Palette size={15} /><span>Avatar-Farbe</span></div>
+          <div className="pv2-color-grid">
+            {AVATAR_COLORS.map(color => (
+              <motion.button key={color} className={`pv2-color-btn ${profile?.avatar_color === color ? 'active' : ''}`}
+                style={{ background: color }} onClick={() => changeColor(color)} whileTap={{ scale: 0.85 }}>
+                {profile?.avatar_color === color && <Check size={12} color="#fff" />}
+              </motion.button>
+            ))}
+          </div>
+        </div>
+
+      </aside>
+
+      {/* ═══ RIGHT PANEL ═══ */}
+      <main className="pv2-right">
         {/* Stats */}
         {stats && (
           <div className="pv2-card pv2-stats-card">
@@ -617,6 +634,7 @@ export default function ProfilePage() {
               ))}
             </div>
             <StatisticsDashboard advanced={stats.advanced} basic={stats} isPreview={!stats.advanced} />
+            <div className="pv2-stats-bottom">
             <div className="pv2-ring-wrap">
               <div className="pv2-ring-container">
                 <svg viewBox="0 0 120 120" className="pv2-ring">
@@ -658,27 +676,11 @@ export default function ProfilePage() {
                 ))}
               </div>
             )}
+            </div>
             </PlanGate>
           </div>
         )}
 
-        {/* Avatar color */}
-        <div className="pv2-card">
-          <div className="pv2-section-head"><Palette size={15} /><span>Avatar-Farbe</span></div>
-          <div className="pv2-color-grid">
-            {AVATAR_COLORS.map(color => (
-              <motion.button key={color} className={`pv2-color-btn ${profile?.avatar_color === color ? 'active' : ''}`}
-                style={{ background: color }} onClick={() => changeColor(color)} whileTap={{ scale: 0.85 }}>
-                {profile?.avatar_color === color && <Check size={12} color="#fff" />}
-              </motion.button>
-            ))}
-          </div>
-        </div>
-
-      </aside>
-
-      {/* ═══ RIGHT PANEL ═══ */}
-      <main className="pv2-right">
 
         {/* Darstellung */}
         <div className="pv2-card">

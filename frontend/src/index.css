@@ -42773,3 +42773,31 @@ html[data-theme="dark"] .calendar-wrapper .mobile-week-event.ended-event,
 html[data-theme="dark"] .calendar-wrapper .mobile-week-event.completed {
   background: color-mix(in srgb, var(--ev-accent, #8E8E93) 12%, var(--surface-2));
 }
+
+/* Profil PC: Statistik in der breiten rechten Spalte, linke Spalte
+   (Profil + Avatar-Farbe) laeuft beim Scrollen mit. */
+.pv2-stats-bottom {
+  display: block;
+}
+@container (min-width: 640px) {
+  .pv2-stats-card .pv2-stats-bottom {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+    margin: 0 16px 16px;
+    align-items: stretch;
+  }
+  .pv2-stats-card .pv2-stats-bottom .pv2-ring-wrap,
+  .pv2-stats-card .pv2-stats-bottom .pv2-cats {
+    margin: 0;
+  }
+  .pv2-stats-card .pv2-stats-bottom .pv2-ring-wrap:only-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 881px) {
+  .pv2-left {
+    position: sticky;
+    top: 0;
+  }
+}
