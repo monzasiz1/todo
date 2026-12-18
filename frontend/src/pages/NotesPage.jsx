@@ -1033,7 +1033,7 @@ export default function NotesPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const {
-    notes, createNote, updateNote, deleteNote, fetchNotes,
+    notes, createNote, updateNote, deleteNote, fetchNotes, moveNotes,
     completeNote, restoreArchivedNote, fetchArchivedNotes,
     archivedNotes, archivedLoading,
     connections, fetchConnections, addConnection, removeConnection,
@@ -1494,7 +1494,11 @@ export default function NotesPage() {
   // die übrigen Notizen trotzdem positioniert. Bestätigung per confirm,
   // damit das Layout nicht versehentlich zerstört wird.
   const handleAutoArrange = useCallback(async () => {
-    const active = (notes || []).filter((n) => !(n.completed || n.status === 'archived'));
+    // Nur Notizen, die ich verschieben darf (fremde Notizen ohne
+    // Bearbeitungsrecht lehnt der Server ab -> sie wuerden zurueckspringen).
+    const active = (notes || []).filter((n) => !(n.completed || n.status === 'archived')
+      && !(n.read_only === true
+        || (n.is_foreign === true && n.shared_permission !== 'edit' && n.permission !== 'edit')));
     if (active.length === 0) return;
     const ok = window.confirm(
       `${active.length} Notizen im Raster anordnen? Die aktuellen Positionen werden überschrieben.`
@@ -1510,20 +1514,17 @@ export default function NotesPage() {
       const bt = new Date(b.created_at || b.updated_at || 0).getTime();
       return at - bt;
     });
-    for (let i = 0; i < sorted.length; i += 1) {
-      const row = Math.floor(i / COLS);
-      const col = i % COLS;
-      const x = PAD_X + col * COL_W;
-      const y = PAD_Y + row * ROW_H;
-      // Sequenziell, damit der Server nicht von parallelen PATCHes
-      // überrannt wird. Fehler einzeln loggen, Schleife läuft weiter.
-      try {
-        await updateNote(sorted[i].id, { x, y });
-      } catch (err) {
-        console.warn('[NotesPage] auto-arrange update failed for', sorted[i].id, err?.message || err);
-      }
+    const moves = sorted.map((n, i) => ({
+      id: n.id,
+      x: PAD_X + (i % COLS) * COL_W,
+      y: PAD_Y + Math.floor(i / COLS) * ROW_H,
+    }));
+    // Alle Positionen sofort + geschuetzt setzen, dann im Hintergrund speichern.
+    const { failed } = await moveNotes(moves);
+    if (failed > 0) {
+      try { useTaskStore.getState().addToast(`${failed} ${failed === 1 ? 'Notiz konnte' : 'Notizen konnten'} nicht verschoben werden`, 'error'); } catch {}
     }
-  }, [notes, updateNote]);
+  }, [notes, moveNotes]);
 
   const handleSelectNote = useCallback((noteId) => {
     setSelectedNoteIds([noteId]);
