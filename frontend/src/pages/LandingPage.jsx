@@ -366,14 +366,14 @@ export default function LandingPage() {
             </motion.span>
 
             <motion.h1 className="lp-hero-h1" variants={fadeUp}>
-              Das Familien-Chaos.<br />
-              <span className="lp-hero-accent">Endlich auf einer Seite.</span>
+              Ein Satz genügt.<br />
+              <span className="lp-hero-accent">BeeQu plant den Rest.</span>
             </motion.h1>
 
             <motion.p className="lp-hero-sub" variants={fadeUp}>
-              Aufgaben, Kalender, Notizen und Budget — geteilt mit Familie, WG oder Team.
-              Jeder sieht, was ansteht, niemand vergisst etwas. Und die KI versteht einen
-              einzigen Satz.
+              Schreib einfach „Freitag 18 Uhr Grillen mit allen“ — die KI legt Termin,
+              Erinnerung und Kategorie an und teilt ihn mit deiner Gruppe. Aufgaben,
+              Kalender, Notizen und Budget in einer App, für Familie, WG oder Team.
             </motion.p>
 
             <motion.div className="lp-hero-actions" variants={fadeUp}>
