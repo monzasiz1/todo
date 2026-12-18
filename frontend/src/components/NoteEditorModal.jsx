@@ -335,6 +335,13 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
   const [linkPopover, setLinkPopover] = useState(null); // { url, x, y } | null
   const [linkCopied, setLinkCopied] = useState(false);
   const [color, setColor] = useState(initialColor);
+  // Zeitpunkt der letzten Farbwahl: so lange der Server die neue Farbe
+  // noch nicht bestaetigt hat, darf die Live-Sync sie nicht zuruecksetzen.
+  const colorPickedAtRef = useRef(0);
+  const pickColor = useCallback((c) => {
+    colorPickedAtRef.current = Date.now();
+    setColor(c);
+  }, []);
   const [importance, setImportance] = useState(note?.importance || 'medium');
   // Owner-/Readonly-Logik: Notes von anderen Usern (z. B. an gemeinsame
   // Tasks angeheftete Team-Notes) werden read-only dargestellt.
@@ -762,7 +769,17 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
     if (nextHtml === el.innerHTML) return; // nichts zu rendern
     el.innerHTML = nextHtml;
     setContent(nextHtml);
-    if (parsed.color) setColor(parsed.color);
+    // Farbe nur uebernehmen, wenn der Server wirklich eine liefert (Spalte
+    // oder Legacy-Prefix) — parseColor faellt sonst auf Gelb zurueck — und
+    // nicht direkt nach einer eigenen Farbwahl / waehrend ein Save wartet.
+    const legacyMatch = (note?.content || '').match(/^\[COLOR:([^\]]+)\]/);
+    const remoteColorName = note?.color || (legacyMatch ? legacyMatch[1] : '');
+    const remoteColor = remoteColorName
+      ? NOTE_COLORS.find((c) => c.name.toLowerCase() === String(remoteColorName).toLowerCase())
+      : null;
+    if (remoteColor && !saveTimerRef.current && Date.now() - colorPickedAtRef.current > 4000) {
+      setColor(remoteColor);
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [note?.content, note?.title, note?.color, note?.importance]);
 
@@ -788,6 +805,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     setSaveState('saving');
     saveTimerRef.current = setTimeout(async () => {
+      saveTimerRef.current = null;
       savingInFlightRef.current = true;
       lastSentContentRef.current = builtContent;
       try {
@@ -1798,7 +1816,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
                   aria-checked={c.name === color.name}
                   className={`nem-color-dot${c.name === color.name ? ' is-active' : ''}`}
                   style={{ backgroundColor: c.bg, borderColor: c.border }}
-                  onClick={() => setColor(c)}
+                  onClick={() => pickColor(c)}
                   title={c.name}
                 />
               ))}
@@ -1982,7 +2000,7 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
                         aria-checked={c.name === color.name}
                         className={`nem-mobile-color-swatch${c.name === color.name ? ' is-active' : ''}`}
                         style={{ backgroundColor: c.bg, borderColor: c.border }}
-                        onClick={() => { setColor(c); closeMobileSheet(); }}
+                        onClick={() => { pickColor(c); closeMobileSheet(); }}
                       >
                         <span className="nem-mobile-color-name">{c.name}</span>
                       </button>

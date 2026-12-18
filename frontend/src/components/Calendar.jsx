@@ -5,7 +5,7 @@ import TaskDetailModal from './TaskDetailModal';
 import { useOpenTask } from '../hooks/useOpenTask';
 import { useTaskStore } from '../store/taskStore';
 import { api } from '../utils/api';
-import { ChevronLeft, ChevronRight, ChevronDown, Maximize2, Minimize2, Video, Settings, User, Upload, Check } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronDown, Maximize2, Minimize2, Video, Settings, User, Upload, Check, CalendarDays } from 'lucide-react';
 import DayCreateModal from './DayCreateModal';
 import CalendarImportModal from './CalendarImportModal';
 import AvatarBadge from './AvatarBadge';
@@ -1769,7 +1769,10 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
     return (
       <div className="desktop-week-layout">
         <aside className="desktop-calendar-sidebar">
-          <div className="desktop-calendar-sidebar-title">Kalender</div>
+          <div className="desktop-calendar-sidebar-title">
+            <span className="dcs-title-tile" aria-hidden="true"><CalendarDays size={16} /></span>
+            <span>Kalender</span>
+          </div>
 
           {/* All-toggle */}
           <button
@@ -1786,7 +1789,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
           </button>
 
           <button className="desktop-sidebar-section-toggle" onClick={() => setShowSidebarCategories((v) => !v)}>
-            <span>Kategorien</span>
+            <span>Kategorien <em className="dcs-count">{calendarSources.length}</em></span>
             <ChevronDown size={15} className={`desktop-sidebar-chevron ${showSidebarCategories ? 'open' : ''}`} />
           </button>
           <AnimatePresence initial={false}>

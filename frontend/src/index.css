@@ -42412,3 +42412,83 @@ html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-all
 html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-all-day-event.completed {
   background: color-mix(in srgb, var(--ev-accent, #8E8E93) 12%, var(--surface-2));
 }
+
+/* Kalender-Sidebar (Desktop-Woche): abgerundete App-Karte */
+.calendar-wrapper .desktop-week-layout .desktop-calendar-sidebar {
+  margin: 10px 0 10px 10px;
+  height: calc(100% - 20px);
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: 0 6px 20px -12px rgba(15, 23, 42, 0.18);
+  padding: 16px 12px 12px;
+}
+.calendar-wrapper .desktop-week-layout .desktop-calendar-sidebar-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 2px 14px;
+}
+.calendar-wrapper .desktop-week-layout .dcs-title-tile {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #fff;
+  background: linear-gradient(135deg, #4DA3FF 0%, #7C7AE6 100%);
+  box-shadow: 0 6px 14px -6px rgba(77, 123, 230, 0.6);
+}
+.calendar-wrapper .desktop-week-layout .desktop-sidebar-all-toggle {
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.calendar-wrapper .desktop-week-layout .desktop-sidebar-section-toggle {
+  border-radius: 8px;
+  padding: 14px 8px 6px;
+}
+.calendar-wrapper .desktop-week-layout .dcs-count {
+  font-style: normal;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  letter-spacing: 0;
+  background: color-mix(in srgb, var(--text-secondary) 14%, transparent);
+  color: var(--text-secondary);
+}
+.calendar-wrapper .desktop-week-layout .desktop-calendar-source-list {
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.calendar-wrapper .desktop-week-layout .desktop-calendar-source-item {
+  border-radius: 10px;
+  padding: 9px 10px;
+}
+.calendar-wrapper .desktop-week-layout .desktop-calendar-source-item.active {
+  background: color-mix(in srgb, var(--src, var(--primary)) 7%, transparent);
+}
+.calendar-wrapper .desktop-week-layout .desktop-calendar-source-dot {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--src, var(--primary)) 18%, transparent);
+}
+
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-calendar-sidebar {
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.6);
+}
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-calendar-source-list {
+  background: rgba(255, 255, 255, 0.025);
+  border-color: var(--border);
+}
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-calendar-source-item.active {
+  background: color-mix(in srgb, var(--src, var(--primary)) 10%, transparent) !important;
+}
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-calendar-source-item:hover {
+  background: color-mix(in srgb, var(--src, var(--primary)) 15%, transparent) !important;
+}
