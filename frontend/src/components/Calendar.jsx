@@ -1031,6 +1031,23 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
     };
   }, [viewportState.isWideDesktopCalendar]);
 
+  // Kopf- und Ganztags-Zeile reservieren rechts Platz für den Scrollbalken des
+  // Zeitrasters. Auf iPad/Touch gibt es keinen (Overlay-Scrollbar) → sonst sind
+  // die Spalten oben schmaler als unten und die Linien laufen versetzt.
+  useEffect(() => {
+    const wrap = desktopWeekWrapRef.current;
+    if (!wrap || !wrap.parentElement) return undefined;
+    const main = wrap.parentElement;
+    const sync = () => {
+      const sb = Math.max(0, wrap.offsetWidth - wrap.clientWidth);
+      main.style.setProperty('--dw-sb', `${sb}px`);
+    };
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(wrap);
+    return () => ro.disconnect();
+  }, [view, viewportState.isWideDesktopCalendar]);
+
   // â”€â”€ Auto-scroll week views to current hour (like Google/Apple Calendar) â”€â”€
   useEffect(() => {
     if (view !== 'week') return;
