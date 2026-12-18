@@ -264,6 +264,21 @@ function PhoneTour({ onCta }) {
 }
 
 /* ─────────────── Scroll-Fortschritt (Sofi-Stil): "scroll ── 42%" ─────────────── */
+// Je nach Browser/Styles scrollt nicht das Fenster, sondern body bzw. #root
+// (html+body mit overflow-x:hidden). Darum den tatsächlich gescrollten
+// Container ermitteln statt nur window.scrollY zu lesen.
+function readPageScroll() {
+  const els = [document.scrollingElement, document.documentElement, document.body, document.getElementById('root')];
+  let best = { top: window.scrollY || 0, max: document.documentElement.scrollHeight - window.innerHeight };
+  for (const el of els) {
+    if (!el) continue;
+    const max = el.scrollHeight - el.clientHeight;
+    if (max > 0 && el.scrollTop > best.top) best = { top: el.scrollTop, max };
+    else if (max > 0 && best.top === 0 && el.scrollTop === 0 && best.max <= 0) best = { top: 0, max };
+  }
+  return best;
+}
+
 function ScrollProgress() {
   const ref = useRef(null);
   useEffect(() => {
@@ -273,17 +288,17 @@ function ScrollProgress() {
     let raf = 0;
     const update = () => {
       raf = 0;
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      const p = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      const { top, max } = readPageScroll();
+      const p = max > 0 ? Math.min(1, Math.max(0, top / max)) : 0;
       el.style.setProperty('--p', p.toFixed(4));
       if (num) num.textContent = `${Math.round(p * 100)}%`;
     };
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
     update();
-    window.addEventListener('scroll', onScroll, { passive: true });
+    document.addEventListener('scroll', onScroll, { passive: true, capture: true });
     window.addEventListener('resize', onScroll);
     return () => {
-      window.removeEventListener('scroll', onScroll);
+      document.removeEventListener('scroll', onScroll, { capture: true });
       window.removeEventListener('resize', onScroll);
       if (raf) cancelAnimationFrame(raf);
     };
@@ -471,10 +486,10 @@ export default function LandingPage() {
 
   // Mobile sticky CTA erscheint nach dem Hero.
   useEffect(() => {
-    const onScroll = () => setMobileCtaVisible(window.scrollY > window.innerHeight * 0.7);
+    const onScroll = () => setMobileCtaVisible(readPageScroll().top > window.innerHeight * 0.7);
     onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    document.addEventListener('scroll', onScroll, { passive: true, capture: true });
+    return () => document.removeEventListener('scroll', onScroll, { capture: true });
   }, []);
 
   return (
