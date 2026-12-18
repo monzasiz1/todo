@@ -42424,24 +42424,6 @@ html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-all
   box-shadow: 0 6px 20px -12px rgba(15, 23, 42, 0.18);
   padding: 16px 12px 12px;
 }
-.calendar-wrapper .desktop-week-layout .desktop-calendar-sidebar-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 2px 14px;
-}
-.calendar-wrapper .desktop-week-layout .dcs-title-tile {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  color: #fff;
-  background: linear-gradient(135deg, #4DA3FF 0%, #7C7AE6 100%);
-  box-shadow: 0 6px 14px -6px rgba(77, 123, 230, 0.6);
-}
 .calendar-wrapper .desktop-week-layout .desktop-sidebar-all-toggle {
   border-radius: 12px;
   padding: 10px 12px;
@@ -42491,4 +42473,22 @@ html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-calendar
 }
 html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-calendar-source-item:hover {
   background: color-mix(in srgb, var(--src, var(--primary)) 15%, transparent) !important;
+}
+
+/* Wochenansicht: gleicher Hintergrund wie die Monatsansicht (Karte des
+   Kalenders scheint durch) -> keine eckige Flaeche mehr im Wrapper. */
+.calendar-wrapper .desktop-week-layout,
+.calendar-wrapper .desktop-week-layout .desktop-week-main,
+.calendar-wrapper .desktop-week-layout .desktop-week-days-row,
+.calendar-wrapper .desktop-week-layout .desktop-week-all-day-row,
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout,
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-main,
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-days-row,
+html[data-theme="dark"] .calendar-wrapper .desktop-week-layout .desktop-week-all-day-row {
+  background: transparent;
+}
+.calendar-wrapper .desktop-week-layout .desktop-calendar-sidebar {
+  padding-top: 12px;
+  margin-bottom: 12px;
+  height: calc(100% - 22px);
 }
