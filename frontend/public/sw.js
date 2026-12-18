@@ -144,19 +144,27 @@ function offlineStyleResponse() {
 // Einzelfehler, damit ein einziges 404 nicht den gesamten install kippt.
 async function precacheUrls(cache, urls) {
   if (!urls || !urls.length) return;
-  await Promise.all(urls.map(async (url) => {
-    try {
-      // Bereits gecacht? Dann nichts tun (spart Bandbreite bei Reinstalls).
-      const existing = await cache.match(url).catch(() => null);
-      if (existing) return;
-      const res = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
-      if (res && res.status === 200) {
-        await cache.put(url, res.clone());
+  // Gedrosselt (max. 3 parallel): sonst feuert der SW nach jedem Deploy
+  // hunderte Requests gleichzeitig und blockiert die Leitung, waehrend die
+  // App selbst ihre Chunks + API-Daten laden will -> Browser wirkt langsam.
+  const queue = urls.slice();
+  const worker = async () => {
+    while (queue.length) {
+      const url = queue.shift();
+      try {
+        // Bereits gecacht? Dann nichts tun (spart Bandbreite bei Reinstalls).
+        const existing = await cache.match(url).catch(() => null);
+        if (existing) continue;
+        const res = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
+        if (res && res.status === 200) {
+          await cache.put(url, res.clone());
+        }
+      } catch {
+        // ignore (offline waehrend install, oder Asset wurde geloescht)
       }
-    } catch {
-      // ignore (offline waehrend install, oder Asset wurde geloescht)
     }
-  }));
+  };
+  await Promise.all(Array.from({ length: Math.min(3, queue.length) }, worker));
 }
 
 // Install: cache static assets + alle gehashten Vite-Chunks
