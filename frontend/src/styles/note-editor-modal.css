@@ -16,7 +16,8 @@
    so the editor stays consistent if app variables drift.
    ──────────────────────────────────────────────────────────── */
 .nem-overlay,
-.nem-sheet {
+.nem-sheet,
+.nem-ai-menu--portal {
   --nem-radius-sheet: 22px;
   --nem-radius-pill: 999px;
   --nem-radius-card: 16px;
@@ -41,7 +42,8 @@
 }
 
 html[data-theme="dark"] .nem-overlay,
-html[data-theme="dark"] .nem-sheet {
+html[data-theme="dark"] .nem-sheet,
+html[data-theme="dark"] .nem-ai-menu--portal {
   --nem-border:       rgba(255, 255, 255, 0.10);
   --nem-border-soft:  rgba(255, 255, 255, 0.06);
   --nem-surface:      var(--surface, #131A29);
