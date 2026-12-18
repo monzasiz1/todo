@@ -42702,3 +42702,74 @@ html[data-theme="dark"] .bq-groups-actions .bq-groups-action:not(.is-primary) .b
     overflow: visible;
   }
 }
+
+/* Handy/Tablet + Tagesansicht: Termin-Kacheln wie in der PC-Woche */
+.calendar-wrapper .mobile-day-event,
+.calendar-wrapper .mobile-week-event {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 60%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 4px 12px -4px color-mix(in srgb, var(--ev-accent, #4C7BD9) 55%, transparent);
+}
+.calendar-wrapper .mobile-day-event {
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+.calendar-wrapper .mobile-week-event {
+  border-radius: 7px;
+  padding: 3px 4px;
+}
+.calendar-wrapper .mobile-day-event strong,
+.calendar-wrapper .mobile-day-event .cal-event-title-text {
+  font-weight: 700;
+  letter-spacing: -0.005em;
+}
+.calendar-wrapper .mobile-day-event .cal-event-time-row {
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Vergangen / erledigt: ruhige Karte mit Farbkante statt grauem Block */
+.calendar-wrapper .mobile-day-event.ended-event,
+.calendar-wrapper .mobile-day-event.completed,
+.calendar-wrapper .mobile-week-event.ended-event,
+.calendar-wrapper .mobile-week-event.completed {
+  background: color-mix(in srgb, var(--ev-accent, #8E8E93) 9%, var(--surface-2, #F7F8FC));
+  background-image: none;
+  color: var(--text-secondary);
+  opacity: 1;
+  filter: none;
+  box-shadow: inset 3px 0 0 var(--ev-accent, #8E8E93), inset 0 0 0 1px var(--border);
+}
+.calendar-wrapper .mobile-day-event.ended-event,
+.calendar-wrapper .mobile-day-event.completed {
+  padding-left: 13px;
+}
+.calendar-wrapper .mobile-week-event.ended-event,
+.calendar-wrapper .mobile-week-event.completed {
+  padding-left: 6px;
+}
+.calendar-wrapper .mobile-day-event.ended-event strong,
+.calendar-wrapper .mobile-day-event.completed strong,
+.calendar-wrapper .mobile-week-event.ended-event .mobile-week-event-title,
+.calendar-wrapper .mobile-week-event.completed .mobile-week-event-title {
+  color: var(--text);
+  opacity: 0.8;
+}
+.calendar-wrapper .mobile-week-event.ended-event .mobile-week-event-time,
+.calendar-wrapper .mobile-week-event.completed .mobile-week-event-time,
+.calendar-wrapper .mobile-day-event.ended-event .cal-event-time-row,
+.calendar-wrapper .mobile-day-event.completed .cal-event-time-row {
+  color: var(--text-secondary);
+}
+.calendar-wrapper .mobile-day-event .mobile-day-event-ended {
+  background: color-mix(in srgb, var(--text-secondary) 14%, transparent);
+  color: var(--text-secondary);
+  padding: 2px 7px;
+}
+html[data-theme="dark"] .calendar-wrapper .mobile-day-event.ended-event,
+html[data-theme="dark"] .calendar-wrapper .mobile-day-event.completed,
+html[data-theme="dark"] .calendar-wrapper .mobile-week-event.ended-event,
+html[data-theme="dark"] .calendar-wrapper .mobile-week-event.completed {
+  background: color-mix(in srgb, var(--ev-accent, #8E8E93) 12%, var(--surface-2));
+}

@@ -2375,7 +2375,8 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                           left: `calc(${lane * lanePercent}% + 1px)`,
                           width: `calc(${lanePercent}% - 2px)`,
                           right: 'auto',
-                          background: doneOrEnded ? 'rgba(142, 142, 147, 0.72)' : (getTaskAccentColor(t)),
+                          background: doneOrEnded ? undefined : (getTaskAccentColor(t)),
+                          '--ev-accent': getTaskAccentColor(t),
                           touchAction: 'none',
                         }}
                         onPointerDown={(e) => {
@@ -2546,9 +2547,8 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
             const availableWidth = 84;
             const laneWidth = availableWidth / laneCount;
             const laneLeft = availableLeft + (lane * laneWidth);
-            const mobileEventBg = doneOrEnded
-              ? 'rgba(142, 142, 147, 0.72)'
-              : (getTaskAccentColor(t));
+            const mobileEventAccent = getTaskAccentColor(t);
+            const mobileEventBg = doneOrEnded ? undefined : mobileEventAccent;
 
             return (
               <div
@@ -2561,6 +2561,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                   top: `${top}px`,
                   height: `${height}px`,
                   background: mobileEventBg,
+                  '--ev-accent': mobileEventAccent,
                   touchAction: 'none',
                   cursor: isHolidayEntry(t) ? 'default' : (doneOrEnded ? 'pointer' : 'grab'),
                 }}
