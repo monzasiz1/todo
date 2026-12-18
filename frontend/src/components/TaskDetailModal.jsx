@@ -524,6 +524,13 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
     return format(date, 'EEEE, d. MMMM yyyy', { locale: de });
   };
 
+  // Langes Datum (z. B. „Donnerstag, 12. November 2026“) oder Zeitraum:
+  // eigene Kachel über die volle Breite, alles andere darunter.
+  const dateWide = !!task?.date && (
+    (task.date_end && task.date_end !== task.date) ||
+    String(formatDate(task.date) || '').length > 12
+  );
+
   const formatTime = (timeStr) => {
     if (!timeStr) return null;
     const [h, m] = timeStr.split(':');
@@ -1193,11 +1200,11 @@ export default function TaskDetailModal({ task, onClose, onUpdated, pageMode = f
           </div>
         )}
 
-        <div className="task-detail-grid">
+        <div className={`task-detail-grid${dateWide ? ' task-detail-grid--date-wide' : ''}`}>
           {task.date && (
             <button
               type="button"
-              className={`task-detail-item task-detail-item--dt${canEdit ? ' task-detail-item--editable' : ''}${showDateTimeEdit ? ' active' : ''}`}
+              className={`task-detail-item task-detail-item--dt${dateWide ? ' task-detail-item--wide' : ''}${canEdit ? ' task-detail-item--editable' : ''}${showDateTimeEdit ? ' active' : ''}`}
               onClick={canEdit ? openDateTimeEdit : undefined}
               disabled={!canEdit}
             >
