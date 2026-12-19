@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Paperclip, Upload, X, FileText, Image, File, Loader2, Download, Trash2 } from 'lucide-react';
 import { api } from '../utils/api';
 import { useTaskStore } from '../store/taskStore';
+import { useAuthStore } from '../store/authStore';
 import { formatDistanceToNow, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { Lock } from 'lucide-react';
@@ -30,7 +31,13 @@ function formatSize(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export default function TaskAttachments({ taskId, canEdit = true, compact = false }) {
+// canEdit: darf Dateien anhaengen (bei Gruppen-Eintraegen Rollenrecht
+// "Dateien anhaengen"). Loeschen darf man wie auf dem Server nur eigene
+// Dateien oder als Eigentuemer des Eintrags (isTaskOwner).
+export default function TaskAttachments({ taskId, canEdit = true, isTaskOwner = true, compact = false }) {
+  const currentUserId = useAuthStore((s) => (s.user?.id != null ? String(s.user.id) : ''));
+  const canDeleteAttachment = (att) => isTaskOwner
+    || (!!currentUserId && att?.user_id != null && String(att.user_id) === currentUserId);
   const [attachments, setAttachments] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -203,7 +210,7 @@ export default function TaskAttachments({ taskId, canEdit = true, compact = fals
                   {att.created_at && ` · ${formatDistanceToNow(parseISO(att.created_at), { addSuffix: true, locale: de })}`}
                 </span>
               </div>
-              {canEdit && (
+              {canDeleteAttachment(att) && (
                 <button
                   className="task-attachment-delete"
                   onClick={() => handleDelete(att.id, att.file_name)}

@@ -49,7 +49,7 @@ import TaskAttachments from './TaskAttachments';
 import AvatarBadge from './AvatarBadge';
 import DeleteTaskChoiceModal from './DeleteTaskChoiceModal';
 import { isRecurringTask, getSeriesParentId, getRecurrenceLabel } from '../lib/taskSeries';
-import { canEditTask, canManageGroupNotes } from '../lib/groupTaskAccess';
+import { canEditTask, canManageGroupNotes, canAttachFiles } from '../lib/groupTaskAccess';
 
 // ── Abstimmung: sofort anzeigen statt nachladen ─────────────────────────
 // Die Aufgabe bringt die Zahlen (und die eigene Stimme) schon aus der Liste
@@ -650,6 +650,7 @@ export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pa
   // lib/groupTaskAccess) – nicht erst anbieten und dann "Keine Berechtigung".
   const canEdit = canEditTask(task, { isOwner: isOwnerResolved, groups: groupsFromStore });
   const canManageNotes = canManageGroupNotes(task, groupsFromStore);
+  const canAttach = canAttachFiles(task, { isOwner: isOwnerResolved, groups: groupsFromStore });
   // Komplett loeschen: eigener Eintrag mit Bearbeiten-Recht oder Gruppen-Admin.
   const canFullDeleteTask = (isOwnerResolved && canEdit) || isGroupAdminTask;
   const isExternallySharedTask = !isOwnerResolved && (!task?.group_id || !isGroupMember);
@@ -1608,7 +1609,7 @@ export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pa
           />
         )}
 
-        <TaskAttachments taskId={task.id} canEdit={canEdit} />
+        <TaskAttachments taskId={task.id} canEdit={canAttach} isTaskOwner={isOwnerResolved} />
 
         <div className="task-detail-actions">
           {task.group_id && !(isEvent && isEventEnded) && (

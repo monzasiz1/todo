@@ -3,6 +3,9 @@ import { lockScroll, unlockScroll } from '../utils/scrollLock';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTaskStore } from '../store/taskStore';
 import { useFriendsStore } from '../store/friendsStore';
+import { useGroupStore } from '../store/groupStore';
+import { useAuthStore } from '../store/authStore';
+import { canAttachFiles } from '../lib/groupTaskAccess';
 import { api } from '../utils/api';
 import {
   X, Check, Calendar, CalendarCheck, Clock, Tag, Flag, FileText, Bell,
@@ -66,6 +69,12 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
   const categories = useTaskStore((s) => s.categories);
   const fetchCategories = useTaskStore((s) => s.fetchCategories);
   const addToast = useTaskStore((s) => s.addToast);
+  // Dateien anhaengen nur mit Rollenrecht (Gruppen-Eintraege), wie der Server.
+  const groupsForPerms = useGroupStore((s) => s.groups);
+  const currentUserIdForPerms = useAuthStore((s) => (s.user?.id != null ? String(s.user.id) : ''));
+  const isTaskOwnerForPerms = task?.is_owner === true
+    || (!!currentUserIdForPerms && String(task?.user_id ?? '') === currentUserIdForPerms);
+  const canAttach = canAttachFiles(task, { isOwner: isTaskOwnerForPerms, groups: groupsForPerms });
   const { friends, fetchFriends } = useFriendsStore();
   const swipeRef = useRef({ startY: 0, active: false });
   const pullRafRef = useRef(null);
@@ -877,7 +886,7 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
           </div>
 
           {/* Attachments */}
-          <TaskAttachments taskId={task.id} canEdit={true} />
+          <TaskAttachments taskId={task.id} canEdit={canAttach} isTaskOwner={isTaskOwnerForPerms} />
 
           {/* Group Assignment */}
           {userGroups.length > 0 && (

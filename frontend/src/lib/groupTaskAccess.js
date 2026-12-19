@@ -43,6 +43,21 @@ export function canManageGroupNotes(task, groups) {
 }
 
 /**
+ * Recht "Dateien anhaengen" (attach_files), wie api/attachments.js
+ * userCanAttachToTask: im Gruppen-Eintrag entscheidet die Rolle,
+ * sonst Eigentuemer oder Freigabe mit Bearbeiten-Recht.
+ */
+export function canAttachFiles(task, { isOwner, groups }) {
+  if (!task) return false;
+  const group = findGroup(groups, task.group_id);
+  if (!isTaskGroupMember(task, group)) return isOwner === true || task.can_edit === true;
+  const role = task.my_group_role || group?.role || null;
+  if (isGroupAdminRole(role)) return true;
+  const perms = group?.my_perms || null;
+  return perms ? perms.attach_files !== false : true;
+}
+
+/**
  * @returns {boolean} true, wenn der Nutzer den Eintrag bearbeiten darf.
  */
 export function canEditTask(task, { isOwner, groups }) {

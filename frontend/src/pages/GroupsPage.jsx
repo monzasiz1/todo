@@ -15,7 +15,7 @@ import {
   Calendar, CalendarCheck, Clock, Flag, Search, ArrowLeft, ListTodo,
   Camera, Tag, AlertTriangle, Pencil, ChevronsDown, ThumbsUp, Bell, BellOff, EyeOff, RotateCcw,
   Activity, CalendarClock, Sparkles,
-  MessageCircle, FileText, Save, Palette, Wallet,
+  MessageCircle, FileText, Save, Palette, Wallet, Paperclip,
 } from 'lucide-react';
 import { formatDistanceToNowStrict, isToday as isTodayDate, parseISO, format as formatDate } from 'date-fns';
 import { de as deLocale } from 'date-fns/locale';
@@ -1110,11 +1110,11 @@ function GroupDetail({ groupId, onBack, initialTab = null }) {
   // group.member_permissions, sonst Defaults. Genauso wie der Server rechnet.
   const myPerms = useMemo(() => {
     const all = {
-      create_tasks: true, edit_own_tasks: true, edit_others_tasks: true, manage_notes: true, chat: true,
+      create_tasks: true, edit_own_tasks: true, edit_others_tasks: true, attach_files: true, manage_notes: true, chat: true,
       invite: true, create_categories: true, create_subgroups: true,
     };
     const defaults = {
-      create_tasks: true, edit_own_tasks: true, edit_others_tasks: false, manage_notes: true, chat: true,
+      create_tasks: true, edit_own_tasks: true, edit_others_tasks: false, attach_files: true, manage_notes: true, chat: true,
       invite: false, create_categories: false, create_subgroups: false,
     };
     if (isAdmin) return all;
@@ -1402,8 +1402,9 @@ function GroupDetail({ groupId, onBack, initialTab = null }) {
                   </span>
                 );
               })()}
-              {/* Einladungscode — nur für Admins/Owner sichtbar, Tippen kopiert */}
-              {isAdmin && currentGroup.invite_code && (
+              {/* Einladungscode — nur mit Recht "Mitglieder einladen", Tippen kopiert.
+                  Der Server liefert den Code ohne dieses Recht gar nicht erst aus. */}
+              {can('invite') && currentGroup.invite_code && (
                 <button
                   type="button"
                   className={`group-invite-chip${copied ? ' is-copied' : ''}`}
@@ -2681,7 +2682,8 @@ const PERMISSION_DEFS = [
   { key: 'create_tasks',      label: 'Tasks erstellen',     short: 'Tasks',     icon: ListTodo },
   { key: 'edit_own_tasks',    label: 'Eigene Tasks bearbeiten', short: 'Eigene bearb.', icon: Pencil },
   { key: 'edit_others_tasks', label: 'Fremde Tasks bearbeiten', short: 'Fremde bearb.', icon: Users },
-  { key: 'manage_notes',      label: 'Notizen verwalten',   short: 'Notizen',   icon: FileText },
+  { key: 'attach_files',      label: 'Dateien anhängen',    short: 'Dateien',   icon: Paperclip },
+  { key: 'manage_notes',     label: 'Notizen verwalten',   short: 'Notizen',   icon: FileText },
   { key: 'chat',              label: 'Chat senden',         short: 'Chat',      icon: MessageCircle },
   { key: 'invite',            label: 'Mitglieder einladen', short: 'Einladen',  icon: UserPlus },
   { key: 'create_categories', label: 'Kategorien anlegen',  short: 'Kategorien', icon: Tag },
@@ -2692,6 +2694,7 @@ const DEFAULT_PERMISSIONS_FALLBACK = {
   create_tasks: true,
   edit_own_tasks: true,
   edit_others_tasks: false,
+  attach_files: true,
   manage_notes: true,
   chat: true,
   invite: false,
