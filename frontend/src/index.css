@@ -29186,6 +29186,13 @@ body.gchat-resizing * {
   transition: border-color 0.15s, background 0.15s;
 }
 .cal-import-drop:hover { border-color: var(--primary, #6366f1); background: var(--hover); }
+.cal-import-drop.is-dragover {
+  border-color: var(--primary, #007AFF);
+  border-style: solid;
+  background: color-mix(in srgb, var(--primary, #007AFF) 12%, transparent);
+  color: var(--primary, #007AFF);
+}
+.cal-import-drop * { pointer-events: none; }
 .cal-import-drop strong { font-size: 14px; font-weight: 700; }
 .cal-import-drop span { font-size: 12px; color: var(--text-secondary); }
 
