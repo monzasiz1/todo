@@ -1595,11 +1595,13 @@ module.exports = async function handler(req, res) {
                   title: `${user.name || 'Jemand'} hat dich in einer Notiz erwähnt`,
                   body: (finalNote?.title || 'Notiz').slice(0, 140),
                   tag: `note-mention-${noteId}`,
-                  url: `/notes?open=${encodeURIComponent(noteId)}`,
+                  url: `/app/notes?openNote=${encodeURIComponent(noteId)}`,
                 },
                 'note_mention',
                 null,
-                null
+                null,
+                // Notiz-ID als Referenz: Glocke & Push oeffnen genau diese Notiz.
+                String(noteId)
               ).catch(() => null);
               await recordNoteActivity(pool, {
                 noteId,

@@ -271,11 +271,13 @@ module.exports = async (req, res) => {
                 title: `${author.name || 'Jemand'} hat dich erwähnt`,
                 body: textStr.slice(0, 140),
                 tag: `note-mention-${noteIdStr}-${created.id}`,
-                url: `/notes?open=${encodeURIComponent(noteIdStr)}`,
+                url: `/app/notes?openNote=${encodeURIComponent(noteIdStr)}`,
               },
               'note_mention',
               null,
-              null
+              null,
+              // Notiz-ID als Referenz: Glocke & Push oeffnen genau diese Notiz.
+              String(noteIdStr)
             ).catch(() => null);
             await recordNoteActivity(pool, {
               noteId: noteIdStr,

@@ -36,6 +36,57 @@ const HIGH_URGENCY_TYPES = new Set(['focus_timer', 'reminder', 'reminder_seen'])
 
 const PREF_KEYS = new Set(['reminder', 'daily_tasks', 'engagement', 'team_task', 'group_message']);
 
+// Ziel beim Antippen einer Mitteilung – immer dorthin, worum es geht.
+// Gilt fuer Web-Push (Service Worker) und iOS gleich; die Glocke in der App
+// nutzt dieselbe Zuordnung (frontend NotificationBell getTarget).
+function withAppPrefix(url) {
+  if (typeof url !== 'string' || !url.startsWith('/') || url.startsWith('//')) return '/app';
+  if (url === '/') return '/app';
+  if (url === '/app' || url.startsWith('/app/') || url.startsWith('/app?')) return url;
+  return `/app${url}`;
+}
+
+function resolveNotificationUrl(type, payloadUrl, taskId, groupId, refId) {
+  const g = groupId != null && groupId !== '' ? encodeURIComponent(String(groupId)) : null;
+  const t = taskId != null && taskId !== '' ? encodeURIComponent(String(taskId)) : null;
+  switch (type) {
+    case 'content_report':
+      if (g) return `/app/chat?group=${g}${refId != null ? `&msg=${encodeURIComponent(String(refId))}` : ''}`;
+      break;
+    case 'group_message':
+      if (g) return `/app/chat?group=${g}`;
+      return '/app/chat';
+    case 'group_invite':
+      return '/app/groups?invites=1';
+    case 'group_removed':
+    case 'group_join_rejected':
+      return '/app/groups?invites=1';
+    case 'group_join_request':
+      if (g) return `/app/groups?group=${g}&tab=members`;
+      return '/app/groups';
+    case 'group_join_accepted':
+      if (g) return `/app/groups?group=${g}`;
+      return '/app/groups';
+    case 'team_task':
+    case 'team_task_created':
+    case 'task_completed':
+    case 'task_comment':
+    case 'reminder':
+    case 'reminder_created':
+      if (t) return `/app/calendar?task=${t}`;
+      if (g) return `/app/groups?group=${g}`;
+      break;
+    case 'note_mention':
+      if (refId != null) return `/app/notes?openNote=${encodeURIComponent(String(refId))}`;
+      return '/app/notes';
+    case 'plan_expiry':
+      return '/app/pricing';
+    default:
+      break;
+  }
+  return withAppPrefix(payloadUrl);
+}
+
 async function isPrefEnabled(pool, userId, prefKey) {
   try {
     const { rows } = await pool.query('SELECT notification_prefs FROM users WHERE id = $1', [userId]);
@@ -122,11 +173,14 @@ async function sendPushToUser(userId, payload, type, taskId = null, groupId = nu
     return 0;
   }
 
+  const targetUrl = resolveNotificationUrl(type, payload.url, taskId, groupId, refId);
+  payload = { ...payload, url: targetUrl };
+
   const notifPayload = JSON.stringify({
     title: payload.title,
     body: payload.body,
     icon: payload.icon || '/icons/icon-192.png',
-    url: payload.url || '/',
+    url: targetUrl,
     tag: payload.tag || `${type}-${Date.now()}`,
   });
 
