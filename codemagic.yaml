@@ -35,6 +35,37 @@ workflows:
             npx cap add ios
           fi
           npx cap sync ios
+      - name: Set BeeQu app icon
+        script: |
+          # Das iOS-Projekt wird frisch per "cap add ios" erzeugt und hat sonst das
+          # Capacitor-Standardsymbol. Ein 1024x1024-PNG ohne Transparenz reicht
+          # ab Xcode 14 fuer alle Groessen.
+          ICON_SRC=frontend/resources/ios-app-icon-1024.png
+          ICON_DIR=frontend/ios/App/App/Assets.xcassets/AppIcon.appiconset
+          if [ ! -f "$ICON_SRC" ]; then
+            echo "ERROR: $ICON_SRC fehlt."
+            exit 1
+          fi
+          mkdir -p "$ICON_DIR"
+          rm -f "$ICON_DIR"/*.png
+          cp "$ICON_SRC" "$ICON_DIR/AppIcon-512@2x.png"
+          cat > "$ICON_DIR/Contents.json" <<'EOF'
+          {
+            "images" : [
+              {
+                "filename" : "AppIcon-512@2x.png",
+                "idiom" : "universal",
+                "platform" : "ios",
+                "size" : "1024x1024"
+              }
+            ],
+            "info" : {
+              "author" : "xcode",
+              "version" : 1
+            }
+          }
+          EOF
+          echo "App icon set:"; ls -la "$ICON_DIR"
       - name: Configure iOS push capability
         script: |
           python3 -B scripts/test_configure_ios_push.py
