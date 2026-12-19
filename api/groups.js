@@ -870,6 +870,18 @@ module.exports = async function handler(req, res) {
       const memberPerms = await getGroupMemberPerms(pool, groupId);
       const customRoles = await getGroupCustomRoles(pool, groupId);
 
+      // Abstimmungszahlen (Zusagen/Absagen/Offen) wie im Dashboard mitliefern,
+      // sonst zeigt die Gruppenliste bei Terminen mit Abstimmung ueberall 0.
+      let groupTasks = sanitizePersonalCategoryForViewer(tasksResult.rows, user.id);
+      try {
+        const { enrichTaskVoteStats } = require('./tasks');
+        if (typeof enrichTaskVoteStats === 'function') {
+          groupTasks = await enrichTaskVoteStats(pool, groupTasks, user.id);
+        }
+      } catch (voteErr) {
+        console.warn('[groups] vote stats failed:', voteErr.message);
+      }
+
       return res.json({
         group: {
           ...groupResult.rows[0],
@@ -878,7 +890,7 @@ module.exports = async function handler(req, res) {
           custom_roles: customRoles,
         },
         members: membersResult.rows,
-        tasks: sanitizePersonalCategoryForViewer(tasksResult.rows, user.id),
+        tasks: groupTasks,
         myRole: membership.role,
         subgroups: subgroupsResult.rows,
         memberPermissions: memberPerms,
