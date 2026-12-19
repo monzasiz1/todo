@@ -165,13 +165,17 @@ test('Link-Vorschau: Einladungstext mit Termin, ohne Gastnamen, HTML escaped', a
   currentPool = fakePool([[/FROM task_guest_invites i/, () => [{
     id: 3, task_id: 42, label: 'Sarah', task_title: 'Grillen <script>', task_date: '2026-06-20', task_time: '18:00:00',
     organizer_name: 'Max Muster', occurrence_date: null, max_guests: 1, guest_count: 0, expires_at: new Date(Date.now() + 1e7),
+    task_poll_question: 'Was <essen> wir?',
   }]]]);
   const res = await invoke(handler, { path: `preview/${token}` });
   assert.equal(res.statusCode, 200);
-  assert.match(res.body, /<meta property="og:title" content="Einladung: Grillen &lt;script&gt;">/);
-  assert.match(res.body, /Max lädt dich ein/);
+  assert.match(res.body, /<meta property="og:title" content="Max lädt dich ein: Grillen &lt;script&gt;">/);
   assert.match(res.body, /18:00 Uhr/);
-  assert.match(res.body, /Tritt als Gast bei/);
+  assert.match(res.body, /Umfrage: „Was &lt;essen&gt; wir\?“/);
+  assert.match(res.body, /Als Gast dabei/);
+  // Grosses Vorschaubild fuer WhatsApp & Co.
+  assert.match(res.body, /og:image" content="[^"]+\/og\/guest-invite\.jpg"/);
+  assert.match(res.body, /twitter:card" content="summary_large_image"/);
   assert.ok(!res.body.includes('<script>'));
   assert.ok(!res.body.includes('Sarah'), 'Label des Links bleibt privat');
   assert.ok(!res.body.includes('Muster'), 'nur Vorname');
