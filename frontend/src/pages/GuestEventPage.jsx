@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { format, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
@@ -24,17 +24,38 @@ const EVENT_COLOR = '#007AFF';
 const MOBILE_QUERY = '(max-width: 1024px)'; // gleiche Grenze wie TaskDetailModal
 const DURATION_MS = { '24h': 864e5, '3d': 3 * 864e5, '7d': 7 * 864e5, '14d': 14 * 864e5, '30d': 30 * 864e5 };
 
-function useIsMobile() {
-  const [isMobile, setIsMobile] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches
+// Breite Bildschirme: rechte Seite zweispaltig, damit nicht alles untereinander steht
+const WIDE_QUERY = '(min-width: 1280px)';
+
+function useMediaQuery(query) {
+  const [matches, setMatches] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(query).matches
   );
   useEffect(() => {
-    const mq = window.matchMedia(MOBILE_QUERY);
-    const onChange = (e) => setIsMobile(e.matches);
+    const mq = window.matchMedia(query);
+    const onChange = (e) => setMatches(e.matches);
+    setMatches(mq.matches);
     mq.addEventListener?.('change', onChange);
     return () => mq.removeEventListener?.('change', onChange);
-  }, []);
-  return isMobile;
+  }, [query]);
+  return matches;
+}
+
+function useIsMobile() {
+  return useMediaQuery(MOBILE_QUERY);
+}
+
+// Verteilt Karten (in Reihenfolge) auf zwei Spalten: jede Karte kommt in die
+// Spalte, die nach geschaetzter Hoehe gerade kuerzer ist (einfaches Mauerwerk).
+function splitIntoColumns(cards) {
+  const cols = [[], []];
+  const heights = [0, 0];
+  cards.forEach((c) => {
+    const i = heights[0] <= heights[1] ? 0 : 1;
+    cols[i].push(c.node);
+    heights[i] += c.weight;
+  });
+  return cols;
 }
 
 function formatDate(date) {
@@ -223,6 +244,7 @@ export default function GuestEventPage() {
   const [viewer, setViewer] = useState(null); // Bildansicht wie in der App
   const pollRef = useRef(null);
   const isMobile = useIsMobile();
+  const isWide = useMediaQuery(WIDE_QUERY);
 
   usePrivatePageMeta(view?.event?.title || invite?.title);
 
@@ -749,20 +771,13 @@ export default function GuestEventPage() {
           {!isMobile && <MarketingFooter />}
         </div>
 
-        <div className="task-detail-aside">
-          {!isMobile && voteCard}
-          {!isMobile && pollCard}
-          {!isMobile && itemsCard}
-
-          {perms.view_participants && Array.isArray(view.participants) && (
-            <GuestParticipants participants={view.participants} />
-          )}
-
-          {perms.invite_guests && (
-            <GuestInviteBox guestToken={guestToken} title={event.title} guestName={guest.name} myExpiresAt={guest.expires_at} />
-          )}
-
-          {perms.view_comments && Array.isArray(view.comments) && (
+        <div className={`task-detail-aside${isWide && !isMobile ? ' gv-aside-wide' : ''}`}>
+          {(() => {
+            const participantsCard = perms.view_participants && Array.isArray(view.participants)
+              ? <GuestParticipants participants={view.participants} /> : null;
+            const inviteCard = perms.invite_guests
+              ? <GuestInviteBox guestToken={guestToken} title={event.title} guestName={guest.name} myExpiresAt={guest.expires_at} /> : null;
+            const commentsCard = perms.view_comments && Array.isArray(view.comments) ? (
             <GuestComments
               comments={view.comments}
               busy={false}
@@ -786,7 +801,28 @@ export default function GuestEventPage() {
                 (r) => { if (Array.isArray(r?.comments)) setView((v) => ({ ...v, comments: r.comments })); },
               )}
             />
-          )}
+            ) : null;
+
+            // Geschaetzte Hoehen fuer die Verteilung auf zwei Spalten
+            const n = (a) => (Array.isArray(a) ? a.length : 0);
+            const cards = [
+              !isMobile && voteCard && { node: <Fragment key="vote">{voteCard}</Fragment>, weight: 260 },
+              !isMobile && pollCard && { node: <Fragment key="poll">{pollCard}</Fragment>, weight: 150 + 52 * n(view.poll?.options) },
+              !isMobile && itemsCard && { node: <Fragment key="items">{itemsCard}</Fragment>, weight: 130 + 74 * n(view.items) },
+              participantsCard && { node: <Fragment key="people">{participantsCard}</Fragment>, weight: 110 + 56 * Math.min(4, n(view.participants)) },
+              inviteCard && { node: <Fragment key="invite">{inviteCard}</Fragment>, weight: 170 },
+              commentsCard && { node: <Fragment key="comments">{commentsCard}</Fragment>, weight: 180 + 64 * Math.min(6, n(view.comments)) },
+            ].filter(Boolean);
+
+            if (!(isWide && !isMobile) || cards.length < 2) return cards.map((c) => c.node);
+            const [left, right] = splitIntoColumns(cards);
+            return (
+              <div className="gv-aside-cols">
+                <div className="gv-aside-col">{left}</div>
+                <div className="gv-aside-col">{right}</div>
+              </div>
+            );
+          })()}
 
           <div className="gv-leave">
             <button type="button" className="ga-link-btn gv-leave-btn" onClick={leave}><LogOut size={14} /> Gastzugang beenden & meine Daten löschen</button>
