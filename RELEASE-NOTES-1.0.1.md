@@ -17,6 +17,7 @@ Vor dem Absenden um alles ergänzen, was danach noch dazukommt.
 **Gastzugang**
 - Rechte für Gäste jetzt einheitlich pro Bereich: Zu-/Absage, Umfrage, Aufgaben und Kommentare lassen sich jeweils auf „Aus“, „Ansehen“ oder „Mitmachen“ stellen.
 - So können Gäste zum Beispiel die Umfrage sehen, ohne selbst abzustimmen.
+- Auch für Aufgaben: Zu-/Absage, Umfrage, Mitbringliste und Gast-Links gibt es jetzt nicht nur bei Terminen. Ideal, um etwas gemeinsam zu organisieren.
 
 **Gruppen**
 - Mitteilungen pro Gruppe stummschalten: Du entscheidest für jede Gruppe selbst, ob du Push-Mitteilungen bekommst.
