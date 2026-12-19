@@ -114,6 +114,23 @@ textarea.ga-input { resize: vertical; }
 .ga-perm-label { font-size: 14px; }
 .ga-perm-hint { font-size: 12px; color: var(--text-secondary, #8e8e93); }
 
+.ga-perm-area { cursor: default; flex-wrap: wrap; }
+.ga-perm-area .ga-perm-text { flex: 1 1 120px; min-width: 0; }
+.ga-perm-seg {
+  display: inline-flex; flex: none; padding: 2px; gap: 2px; border-radius: 9px;
+  background: var(--bg-secondary, rgba(118, 118, 128, 0.12));
+}
+.ga-perm-seg-btn {
+  border: none; background: transparent; color: var(--text-secondary, #8e8e93);
+  font-size: 12px; font-weight: 600; padding: 5px 9px; border-radius: 7px; cursor: pointer;
+  white-space: nowrap; transition: background 0.15s, color 0.15s;
+}
+.ga-perm-seg-btn.active { background: var(--success, #34c759); color: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15); }
+.ga-perm-seg-btn.off.active { background: var(--card-bg, #fff); color: var(--text, #1c1c1e); }
+.ga-perm-seg-btn:disabled { cursor: default; }
+.ga-perm-seg-btn:disabled:not(.active) { opacity: 0.5; }
+.ga-perm-seg-btn:focus-visible { outline: 2px solid var(--primary, #007aff); outline-offset: 1px; }
+
 .ga-switch {
   appearance: none; -webkit-appearance: none; flex: none; position: relative; cursor: pointer;
   width: 44px; height: 26px; border-radius: 999px; margin: 0;

@@ -28,47 +28,83 @@ const { ensureSchemaOnce } = require('./schemaOnce');
 const { getUserPlan, canUseFeature } = require('./plans');
 
 // ── Berechtigungen ───────────────────────────────────────────────────
+// Einheitlich je Bereich: "ansehen" und "mitmachen" (mitmachen schliesst
+// ansehen ein). Was am Termin erstellt werden kann, ist so fuer Gaeste
+// entweder aus, nur sichtbar oder auch bedienbar.
 const PERMISSION_KEYS = [
   'view_event',          // Termin ansehen (immer an)
+  'edit_event',          // Termin bearbeiten
   'view_participants',   // Teilnehmerliste ansehen
-  'vote',                // An Umfrage (Zu-/Absage) teilnehmen
-  'comment',             // Kommentare schreiben
+  'view_rsvp',           // Zu-/Absage ansehen
+  'vote',                // Zu-/Absage abgeben
+  'view_poll',           // Umfrage ansehen
+  'vote_poll',           // In der Umfrage abstimmen
   'view_items',          // Aufgaben ansehen
   'claim_items',         // Aufgaben uebernehmen
   'complete_own_items',  // Eigene Aufgaben als erledigt markieren
+  'view_comments',       // Kommentare lesen
+  'comment',             // Kommentare schreiben
   'view_notes',          // Notizen ansehen
   'view_files',          // Dateien ansehen
   'invite_guests',       // Weitere Gaeste einladen
-  'edit_event',          // Termin bearbeiten
 ];
 
 // Standard = "Teilnehmen": was ein Gast fuer eine Veranstaltung braucht,
 // aber nichts, was Organisator-Rechte waeren.
 const DEFAULT_PERMISSIONS = Object.freeze({
   view_event: true,
+  edit_event: false,
   view_participants: true,
+  view_rsvp: true,
   vote: true,
-  comment: true,
+  view_poll: true,
+  vote_poll: true,
   view_items: true,
   claim_items: true,
   complete_own_items: true,
+  view_comments: true,
+  comment: true,
   view_notes: false,
   view_files: false,
   invite_guests: false,
-  edit_event: false,
 });
+
+// "Mitmachen" -> "ansehen": [Recht, das das Ansehen voraussetzt, Ansehen-Recht]
+const PERMISSION_REQUIRES = [
+  ['vote', 'view_rsvp'],
+  ['vote_poll', 'view_poll'],
+  ['claim_items', 'view_items'],
+  ['complete_own_items', 'view_items'],
+  ['comment', 'view_comments'],
+];
+
+// Rechte, die es frueher nicht gab: bei gespeicherten Gaesten/Links ohne
+// diese Schluessel aus dem frueheren Verhalten ableiten (nichts geht verloren).
+// Abgeleitet wird nur, wenn die frueheren Quell-Rechte im Objekt stehen.
+const LEGACY_DERIVED = {
+  view_rsvp: { from: ['vote', 'view_participants'], fn: (src) => src.vote === true || src.view_participants === true },
+  view_poll: { from: ['vote', 'view_participants'], fn: (src) => src.vote === true || src.view_participants === true },
+  vote_poll: { from: ['vote'], fn: (src) => src.vote === true },
+  view_comments: { from: ['comment'], fn: (src) => src.comment === true },
+};
 
 // Normalisiert beliebigen Input auf ein vollstaendiges, boolesches Objekt.
 // Unbekannte Schluessel fallen weg; Abhaengigkeiten werden aufgeloest
-// (wer uebernehmen darf, muss die Aufgaben auch sehen).
+// (wer mitmachen darf, darf den Bereich auch sehen).
 function sanitizePermissions(input, base = DEFAULT_PERMISSIONS) {
   const src = input && typeof input === 'object' ? input : {};
+  const has = (key) => Object.prototype.hasOwnProperty.call(src, key);
   const out = {};
   for (const key of PERMISSION_KEYS) {
-    out[key] = Object.prototype.hasOwnProperty.call(src, key) ? src[key] === true : base[key] === true;
+    const legacy = LEGACY_DERIVED[key];
+    if (has(key)) out[key] = src[key] === true;
+    else if (legacy && legacy.from.some(has)) out[key] = legacy.fn(src);
+    else out[key] = base[key] === true;
   }
   out.view_event = true;
-  if (out.claim_items || out.complete_own_items) out.view_items = true;
+  for (const [act, view] of PERMISSION_REQUIRES) {
+    if (out[act]) out[view] = true;
+  }
   return out;
 }
 

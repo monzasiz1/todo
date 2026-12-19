@@ -12,7 +12,7 @@ import { useTaskStore } from '../store/taskStore';
 import UpgradeModal from './UpgradeModal';
 import AvatarBadge from './AvatarBadge';
 import {
-  GUEST_PERMISSIONS, GUEST_PRESETS, GUEST_DURATIONS, DEFAULT_GUEST_PRESET,
+  GUEST_PERMISSION_AREAS, GUEST_EXTRA_PERMISSIONS, getAreaLevel, setAreaLevel, GUEST_PRESETS, GUEST_DURATIONS, DEFAULT_GUEST_PRESET,
   normalizePermissions, togglePermission, matchPreset, formatRemaining, buildGuestInviteText,
 } from '../lib/guestAccess';
 import './GuestAccess.css';
@@ -39,21 +39,52 @@ async function copyText(text) {
 
 const RSVP_LABEL = { yes: 'Zugesagt', no: 'Abgesagt' };
 
-function PermissionToggles({ value, onToggle, disabled }) {
+// onChange erhaelt eine Funktion (perms) => neuePerms
+function PermissionToggles({ value, onChange, disabled }) {
   return (
     <div className="ga-perm-list">
-      {GUEST_PERMISSIONS.map((p) => (
-        <label key={p.key} className={`ga-perm-row${p.locked ? ' locked' : ''}`}>
+      {GUEST_PERMISSION_AREAS.map((area) => {
+        const level = getAreaLevel(value, area);
+        const levels = [
+          !area.viewLocked && { id: 'off', label: 'Aus' },
+          { id: 'view', label: 'Ansehen' },
+          area.act && { id: 'act', label: area.actLabel || 'Mitmachen' },
+        ].filter(Boolean);
+        return (
+          <div key={area.id} className="ga-perm-row ga-perm-area">
+            <span className="ga-perm-text">
+              <span className="ga-perm-label">{area.label}</span>
+              {area.hint && <span className="ga-perm-hint">{area.hint}</span>}
+            </span>
+            <div className="ga-perm-seg" role="radiogroup" aria-label={area.label}>
+              {levels.map((l) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={level === l.id}
+                  className={`ga-perm-seg-btn${level === l.id ? ' active' : ''}${l.id === 'off' ? ' off' : ''}`}
+                  disabled={disabled || (levels.length === 1)}
+                  onClick={() => { if (level !== l.id) onChange((p) => setAreaLevel(p, area, l.id)); }}
+                >
+                  {l.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+      {GUEST_EXTRA_PERMISSIONS.map((p) => (
+        <label key={p.key} className="ga-perm-row">
           <span className="ga-perm-text">
             <span className="ga-perm-label">{p.label}</span>
-            {p.hint && <span className="ga-perm-hint">{p.hint}</span>}
           </span>
           <input
             type="checkbox"
             className="ga-switch"
             checked={!!value[p.key]}
-            disabled={disabled || p.locked}
-            onChange={() => onToggle(p.key)}
+            disabled={disabled}
+            onChange={() => onChange((prev) => togglePermission(prev, p.key))}
           />
         </label>
       ))}
@@ -223,8 +254,8 @@ export default function GuestAccessSheet({ task, open, onClose }) {
     } finally { setBusyId(null); }
   };
 
-  const handleGuestPerm = async (guest, key) => {
-    const next = togglePermission(normalizePermissions(guest.permissions), key);
+  const handleGuestPerm = async (guest, apply) => {
+    const next = normalizePermissions(apply(normalizePermissions(guest.permissions)));
     setInvites((prev) => prev.map((inv) => ({
       ...inv, guests: (inv.guests || []).map((g) => (g.id === guest.id ? { ...g, permissions: next } : g)),
     })));
@@ -236,8 +267,8 @@ export default function GuestAccessSheet({ task, open, onClose }) {
     }
   };
 
-  const handleInvitePerm = async (invite, key) => {
-    const next = togglePermission(normalizePermissions(invite.permissions), key);
+  const handleInvitePerm = async (invite, apply) => {
+    const next = normalizePermissions(apply(normalizePermissions(invite.permissions)));
     setBusyId(`i${invite.id}`);
     try {
       const res = await api.updateGuestInvite(invite.id, { permissions: next });
@@ -366,7 +397,7 @@ export default function GuestAccessSheet({ task, open, onClose }) {
                       {showPermDetails ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Einzeln anpassen
                     </button>
                     {showPermDetails && (
-                      <PermissionToggles value={perms} onToggle={(key) => setPerms((prev) => togglePermission(prev, key))} />
+                      <PermissionToggles value={perms} onChange={(apply) => setPerms((prev) => apply(prev))} />
                     )}
                   </div>
 
@@ -417,7 +448,7 @@ export default function GuestAccessSheet({ task, open, onClose }) {
                             </button>
                           </div>
                           {expanded === `g${g.id}` && (
-                            <PermissionToggles value={normalizePermissions(g.permissions)} onToggle={(key) => handleGuestPerm(g, key)} />
+                            <PermissionToggles value={normalizePermissions(g.permissions)} onChange={(apply) => handleGuestPerm(g, apply)} />
                           )}
                         </div>
                       ))}
@@ -428,7 +459,7 @@ export default function GuestAccessSheet({ task, open, onClose }) {
                           <PermissionToggles
                             value={normalizePermissions(inv.permissions)}
                             disabled={busyId === `i${inv.id}`}
-                            onToggle={(key) => handleInvitePerm(inv, key)}
+                            onChange={(apply) => handleInvitePerm(inv, apply)}
                           />
                         </>
                       )}
