@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
 import { useAuthKeyboardDock } from '../hooks/useAuthKeyboardDock';
 import PeekingBuddies from '../components/PeekingBuddies';
+import PwToggle from '../components/PwToggle';
 import { motion } from 'framer-motion';
 import { AlertCircle, ArrowRight, CalendarDays, Key, Mail, Sparkles, User, UsersRound } from 'lucide-react';
 
@@ -13,6 +14,7 @@ export default function Register() {
   const [name, setName]         = useState('');
   const [email, setEmail]       = useState('');
   const [password, setPassword] = useState('');
+  const [showPw, setShowPw]     = useState(false);
 
   const { register, verifyCode, resendCode, loading, error, clearError } = useAuthStore();
   const navigate = useNavigate();
@@ -284,7 +286,8 @@ export default function Register() {
                 <Key size={16} className="bq-input-icon" />
                 <input
                   id="password"
-                  type="password"
+                  type={showPw ? 'text' : 'password'}
+                  className="has-pw-toggle"
                   placeholder="Mind. 6 Zeichen"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -292,6 +295,7 @@ export default function Register() {
                   minLength={6}
                   autoComplete="new-password"
                 />
+                <PwToggle shown={showPw} onToggle={() => setShowPw((v) => !v)} />
               </div>
             </div>
 
