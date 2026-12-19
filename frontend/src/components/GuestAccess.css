@@ -924,3 +924,9 @@ button.gv-people-more {
   justify-content: center;
   padding: 0 24px 24px;
 }
+
+/* Tablet/Handy (Vollbild): alle Karten der rechten Spalte gleich breit wie
+   die Karten links (16px Rand) – Teilnehmer, Einladen und Kommentare. */
+.gv-detail.task-detail-modal.is-mobile-fullscreen .task-detail-aside > .task-detail-section {
+  margin: 16px 16px 0 !important;
+}

@@ -88,18 +88,24 @@ function formatPreviewDate(date, time) {
 function buildPreviewMeta(invite, token) {
   const url = `${APP_ORIGIN}/gast/${encodeURIComponent(token)}`;
   let title = 'Du bist eingeladen – tritt als Gast bei';
-  let description = 'Sieh dir den Termin an, stimme ab und sprich dich ab – ohne Account und ohne App.';
+  let description = 'Zu- oder absagen, abstimmen und mithelfen – ohne Account und ohne App.';
   if (invite) {
-    const eventTitle = String(invite.task_title || 'Termin').slice(0, 120);
+    const isTask = invite.task_type === 'task';
+    const eventTitle = String(invite.task_title || (isTask ? 'Aufgabe' : 'Termin')).slice(0, 120);
     const organizer = ga.firstName(invite.organizer_name);
     const when = formatPreviewDate(invite.occurrence_date || ga.normalizeDate(invite.task_date), invite.task_time);
-    title = `Einladung: ${eventTitle}`;
+    const where = String(invite.task_location || '').trim().slice(0, 60);
+    const poll = String(invite.task_poll_question || '').trim().slice(0, 80);
+    // Titel: was und von wem – das sieht man in WhatsApp fett ueber dem Text
+    title = organizer ? `${organizer} lädt dich ein: ${eventTitle}` : `Einladung: ${eventTitle}`;
     description = [
-      organizer ? `${organizer} lädt dich ein${when ? ` · ${when}` : ''}.` : (when ? `${when}.` : ''),
-      'Tritt als Gast bei – ohne Account und ohne App.',
-    ].filter(Boolean).join(' ');
+      [when, where].filter(Boolean).join(' · '),
+      poll ? `Umfrage: „${poll}“` : '',
+      'Als Gast dabei – ohne Account und ohne App.',
+    ].filter(Boolean).join(' · ');
   }
-  const image = `${APP_ORIGIN}/icons/icon-512.png`;
+  // Breites Vorschaubild (WhatsApp/iMessage/Telegram zeigen es gross an)
+  const image = `${APP_ORIGIN}/og/guest-invite.jpg`;
   const t = escapeHtml(title);
   const d = escapeHtml(description);
   const u = escapeHtml(url);
@@ -113,10 +119,11 @@ function buildPreviewMeta(invite, token) {
 <meta property="og:description" content="${d}">
 <meta property="og:url" content="${u}">
 <meta property="og:image" content="${escapeHtml(image)}">
-<meta property="og:image:width" content="512">
-<meta property="og:image:height" content="512">
-<meta property="og:image:alt" content="BeeQu">
-<meta name="twitter:card" content="summary">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BeeQu – Du bist eingeladen">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${t}">
 <meta name="twitter:description" content="${d}">
 <meta name="twitter:image" content="${escapeHtml(image)}">`;

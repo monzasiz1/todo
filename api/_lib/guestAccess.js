@@ -520,7 +520,8 @@ async function loadInviteByToken(pool, token) {
   await ensureGuestSchema(pool);
   const { rows } = await pool.query(
     `SELECT i.*, t.title AS task_title, t.type AS task_type, t.date AS task_date,
-            t.time AS task_time, u.name AS organizer_name,
+            t.time AS task_time, t.location AS task_location, u.name AS organizer_name,
+            CASE WHEN t.enable_event_poll THEN t.event_poll_question END AS task_poll_question,
             (SELECT COUNT(*)::int FROM task_guests g WHERE g.invite_id = i.id AND g.expires_at > NOW()) AS guest_count
        FROM task_guest_invites i
        JOIN tasks t ON t.id = i.task_id
