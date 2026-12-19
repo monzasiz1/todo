@@ -27,6 +27,22 @@ export function isGroupAdminRole(role) {
 }
 
 /**
+ * Recht "Notizen verwalten" (manage_notes) fuer einen Gruppen-Eintrag:
+ * Notizen anheften und fremde Team-Notizen daran bearbeiten
+ * (wie api/notes.js canUserManageGroupNotesForTask).
+ * Kein Gruppen-Eintrag -> immer erlaubt.
+ */
+export function canManageGroupNotes(task, groups) {
+  if (!task) return false;
+  const group = findGroup(groups, task.group_id);
+  if (!isTaskGroupMember(task, group)) return true;
+  const role = task.my_group_role || group?.role || null;
+  if (isGroupAdminRole(role)) return true;
+  const perms = group?.my_perms || null;
+  return perms ? perms.manage_notes !== false : true;
+}
+
+/**
  * @returns {boolean} true, wenn der Nutzer den Eintrag bearbeiten darf.
  */
 export function canEditTask(task, { isOwner, groups }) {
