@@ -467,21 +467,23 @@ export default function GuestEventPage() {
   const mapsUrl = event.location ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.location)}` : null;
   const descriptionLines = String(event.description || '').split('\n');
 
-  const voteCard = perms.vote && view.rsvp ? (
+  // Je Bereich: "Ansehen" zeigt die Karte, "Mitmachen" erlaubt die Aktion.
+  const voteCard = perms.view_rsvp && view.rsvp ? (
     <GuestVoteCard
       rsvp={view.rsvp}
-      participants={perms.view_participants ? view.participants : null}
+      participants={Array.isArray(view.participants) ? view.participants : null}
       busy={false}
+      canVote={perms.vote === true}
       onVote={voteNow}
     />
   ) : null;
 
   // Umfrage (wie bei WhatsApp): nur wenn der Organisator sie aktiviert hat.
-  // Abstimmen mit dem Recht "An Umfrage teilnehmen"; Gaeste ergaenzen keine Antworten.
-  const pollCard = view.poll && view.poll.enabled ? (
+  // Gaeste ergaenzen keine Antworten.
+  const pollCard = perms.view_poll && view.poll && view.poll.enabled ? (
     <EventPollCard
       poll={view.poll}
-      canVote={perms.vote === true}
+      canVote={perms.vote_poll === true}
       onVote={(o, vote) => actNow(
         (v) => ({ ...v, poll: applyPollVote(v.poll, o, vote, me) }),
         () => guestApi.votePoll(guestToken, o.id, vote),
@@ -730,10 +732,11 @@ export default function GuestEventPage() {
             <GuestInviteBox guestToken={guestToken} title={event.title} guestName={guest.name} myExpiresAt={guest.expires_at} />
           )}
 
-          {perms.comment && Array.isArray(view.comments) && (
+          {perms.view_comments && Array.isArray(view.comments) && (
             <GuestComments
               comments={view.comments}
               busy={false}
+              canWrite={perms.comment === true}
               onAdd={(text, done) => {
                 done(); // Feld sofort leeren, Kommentar erscheint direkt
                 const temp = {
@@ -834,7 +837,7 @@ function GuestParticipants({ participants }) {
 }
 
 // Abstimmung im Stil der App (rsvp-card aus TaskDetailModal).
-function GuestVoteCard({ rsvp, participants, busy, onVote }) {
+function GuestVoteCard({ rsvp, participants, busy, onVote, canVote = true }) {
   const [openKey, setOpenKey] = useState(null);
   const myVote = rsvp.my_vote;
   const people = Array.isArray(participants) ? participants : null;
@@ -855,7 +858,7 @@ function GuestVoteCard({ rsvp, participants, busy, onVote }) {
   const openGroup = groups.find((g) => g.key === openKey && g.users.length > 0);
 
   return (
-    <div className={`task-detail-section task-detail-votes-section rsvp-card${!myVote ? ' vote-needs-action' : ''}${myVote ? ` has-vote-${myVote}` : ''}`}>
+    <div className={`task-detail-section task-detail-votes-section rsvp-card${canVote && !myVote ? ' vote-needs-action' : ''}${myVote ? ` has-vote-${myVote}` : ''}`}>
       <div className="rsvp-head">
         <span className="rsvp-head-ic" aria-hidden><ThumbsUp size={15} /></span>
         <div className="rsvp-head-text">
@@ -881,9 +884,9 @@ function GuestVoteCard({ rsvp, participants, busy, onVote }) {
         </div>
       )}
 
-      {!myVote && <p className="rsvp-cta">Bist du dabei? Stimme ab, damit alle planen können.</p>}
+      {canVote && !myVote && <p className="rsvp-cta">Bist du dabei? Stimme ab, damit alle planen können.</p>}
 
-      <div className="rsvp-choices" role="group" aria-label="Deine Stimme">
+      {canVote && <div className="rsvp-choices" role="group" aria-label="Deine Stimme">
         <button type="button" className={`rsvp-choice is-yes${myVote === 'yes' ? ' is-active' : ''}`}
           onClick={() => onVote('yes')} disabled={busy} aria-pressed={myVote === 'yes'}>
           <span className="rsvp-choice-ic"><ThumbsUp size={16} /></span>
@@ -894,7 +897,7 @@ function GuestVoteCard({ rsvp, participants, busy, onVote }) {
           <span className="rsvp-choice-ic"><ThumbsDown size={16} /></span>
           <span className="rsvp-choice-label">Kann nicht</span>
         </button>
-      </div>
+      </div>}
 
       <div className="rsvp-groups">
         {groups.map((g) => {
@@ -943,7 +946,7 @@ function GuestVoteCard({ rsvp, participants, busy, onVote }) {
 const COMMENT_EMOJIS = ['👍', '❤️', '😊', '😂', '🥳', '🎉', '🔥', '✅', '🙏', '👏', '💪', '✨', '👀', '🙌', '😅', '🎂'];
 
 // Kommentare im Stil der App (task-detail-comments-section).
-function GuestComments({ comments, busy, onAdd, onDelete }) {
+function GuestComments({ comments, busy, onAdd, onDelete, canWrite = true }) {
   const [text, setText] = useState('');
   const [showEmoji, setShowEmoji] = useState(false);
   const submit = () => {
@@ -965,7 +968,7 @@ function GuestComments({ comments, busy, onAdd, onDelete }) {
               <AvatarBadge className="task-detail-comment-avatar" name={c.author || 'Nutzer'} color={c.author_color || '#8E8E93'} avatarUrl={c.author_avatar_url} size={20} />
               <span className="task-detail-comment-author">{c.author}{c.is_guest && <span className="ga-guest-badge">Gast</span>}</span>
               <span className="task-detail-comment-time">{format(new Date(c.created_at), 'd. MMM, HH:mm', { locale: de })}</span>
-              {c.is_mine && (
+              {canWrite && c.is_mine && (
                 <button type="button" className="task-detail-comment-delete" onClick={() => onDelete(c.id)} disabled={busy} title="Löschen" aria-label="Kommentar löschen">
                   <Trash2 size={14} />
                 </button>
@@ -975,7 +978,7 @@ function GuestComments({ comments, busy, onAdd, onDelete }) {
           </div>
         ))}
       </div>
-      <div className="task-detail-comment-input-wrap">
+      {canWrite && <div className="task-detail-comment-input-wrap">
         <div className="task-detail-comment-row">
           <button type="button" className="task-detail-emoji-picker-btn" onClick={() => setShowEmoji((s) => !s)} title="Emoji einfügen" aria-label="Emoji einfügen">😊</button>
           <input
@@ -992,7 +995,7 @@ function GuestComments({ comments, busy, onAdd, onDelete }) {
             ))}
           </div>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

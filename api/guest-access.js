@@ -624,23 +624,27 @@ async function buildGuestView(pool, guest) {
     },
   };
 
-  if (perms.view_participants || perms.vote) {
+  // Jeder Bereich: "ansehen" zeigt ihn, "mitmachen" erlaubt die Aktion
+  // (geprueft in den /me-Routen). Die App blendet Aktionen ohne Recht aus.
+  const rsvpVisible = perms.view_rsvp && t.enable_group_rsvp === true;
+  if (perms.view_participants || rsvpVisible) {
     const participants = await loadParticipants(pool, taskId, occ, { forGuestId: guest.id });
     const me = participants.find((p) => p.is_me);
     // Abstimmung nur, wenn sie am Termin aktiviert ist (wie in der App).
-    if (perms.vote && t.enable_group_rsvp === true) view.rsvp = {
+    if (rsvpVisible) view.rsvp = {
       my_vote: me?.rsvp || null,
       yes_count: participants.filter((p) => p.rsvp === 'yes').length,
       no_count: participants.filter((p) => p.rsvp === 'no').length,
     };
     if (perms.view_participants) {
       view.participants = participants.map(({ key, name, color, avatar_url, kind, is_guest, rsvp, is_me }) => ({
-        key, name, color, avatar_url: avatar_url || null, kind, is_guest, rsvp, is_me: !!is_me,
+        // Zu-/Absage einzelner Personen nur mit "Zu-/Absage ansehen"
+        key, name, color, avatar_url: avatar_url || null, kind, is_guest, rsvp: rsvpVisible ? rsvp : null, is_me: !!is_me,
       }));
     }
   }
 
-  if (perms.comment) {
+  if (perms.view_comments) {
     view.comments = await loadComments(pool, taskId, occ, guest.id);
   }
 
@@ -649,9 +653,10 @@ async function buildGuestView(pool, guest) {
     view.items = await loadItems(pool, taskId, occ, { guestId: guest.id });
   }
 
-  // Umfrage: abstimmen mit dem Recht "vote"; Namen der Abstimmenden nur mit
-  // "Teilnehmer sehen", sonst nur die Zahlen. Gaeste fuegen keine Antworten hinzu.
-  if (t.enable_event_poll === true && (perms.vote || perms.view_participants)) {
+  // Umfrage: sehen mit "view_poll", abstimmen mit "vote_poll"; Namen der
+  // Abstimmenden nur mit "Teilnehmer sehen", sonst nur die Zahlen.
+  // Gaeste fuegen keine Antworten hinzu.
+  if (t.enable_event_poll === true && perms.view_poll) {
     view.poll = await loadPoll(pool, t, taskId, occ, { guestId: guest.id, showNames: perms.view_participants === true });
   }
 
@@ -929,7 +934,7 @@ module.exports = async function handler(req, res) {
 
       // POST /me/vote
       if (s1 === 'vote' && req.method === 'POST') {
-        if (!perms.vote) return sendError(res, 403, 'Du darfst an dieser Umfrage nicht teilnehmen.');
+        if (!perms.vote) return sendError(res, 403, 'Du darfst nicht zu- oder absagen.');
         if (guest.enable_group_rsvp !== true) return sendError(res, 409, 'Die Abstimmung ist für diesen Termin nicht aktiviert.');
         const status = body.status == null ? null : String(body.status).toLowerCase();
         if (status !== null && status !== 'yes' && status !== 'no') return sendError(res, 400, 'Ungültiger Status');
@@ -974,7 +979,7 @@ module.exports = async function handler(req, res) {
 
       // POST /me/poll/:optionId  { vote: bool } – in der Umfrage abstimmen
       if (s1 === 'poll' && s2 && req.method === 'POST') {
-        if (!perms.vote) return sendError(res, 403, 'Du darfst an dieser Umfrage nicht teilnehmen.');
+        if (!perms.vote_poll) return sendError(res, 403, 'Du darfst an dieser Umfrage nicht teilnehmen.');
         if (guest.enable_event_poll !== true) return pollDisabled(res);
         const { rows } = await pool.query(
           `SELECT id, task_id FROM task_poll_options

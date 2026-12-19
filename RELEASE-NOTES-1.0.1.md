@@ -14,6 +14,10 @@ Vor dem Absenden um alles ergänzen, was danach noch dazukommt.
 - Eine oder mehrere Antworten erlauben, und auf Wunsch dürfen Teilnehmer eigene Antworten ergänzen.
 - Gäste ohne App können per Gast-Link ebenfalls abstimmen.
 
+**Gastzugang**
+- Rechte für Gäste jetzt einheitlich pro Bereich: Zu-/Absage, Umfrage, Aufgaben und Kommentare lassen sich jeweils auf „Aus“, „Ansehen“ oder „Mitmachen“ stellen.
+- So können Gäste zum Beispiel die Umfrage sehen, ohne selbst abzustimmen.
+
 **Gruppen**
 - Mitteilungen pro Gruppe stummschalten: Du entscheidest für jede Gruppe selbst, ob du Push-Mitteilungen bekommst.
 - Neue Rollenrechte: „Fremde Einträge bearbeiten“ und „Dateien anhängen“ lassen sich jetzt pro Rolle festlegen.

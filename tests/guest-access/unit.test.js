@@ -41,6 +41,35 @@ test('Berechtigungen: Standard = Teilnehmen, unbekannte Schluessel fallen weg', 
   assert.equal(ga.sanitizePermissions({ comment: 'true' }, {}).comment, false);
 });
 
+test('Berechtigungen: je Bereich ansehen/mitmachen, mitmachen schliesst ansehen ein', () => {
+  const p = ga.sanitizePermissions({ vote: true, vote_poll: true, comment: true }, {});
+  assert.equal(p.view_rsvp, true);
+  assert.equal(p.view_poll, true);
+  assert.equal(p.view_comments, true);
+  // nur ansehen: sichtbar, aber nicht bedienbar
+  const viewOnly = ga.sanitizePermissions({ view_rsvp: true, view_poll: true, view_comments: true }, {});
+  assert.equal(viewOnly.vote, false);
+  assert.equal(viewOnly.vote_poll, false);
+  assert.equal(viewOnly.comment, false);
+});
+
+test('Berechtigungen: bestehende Gast-Links behalten ihr Verhalten (alte Schluessel)', () => {
+  // gespeichert vor Einfuehrung der Ansehen-Rechte
+  const old = ga.sanitizePermissions({ view_event: true, view_participants: true, vote: true, comment: true }, {});
+  assert.equal(old.view_rsvp, true);
+  assert.equal(old.view_poll, true);
+  assert.equal(old.vote_poll, true, 'wer zusagen durfte, darf auch in der Umfrage abstimmen');
+  assert.equal(old.view_comments, true);
+  const viewer = ga.sanitizePermissions({ view_event: true, view_participants: true, vote: false, comment: false }, {});
+  assert.equal(viewer.view_rsvp, true, 'Nur-Ansehen sieht die Zu-/Absagen');
+  assert.equal(viewer.vote_poll, false);
+  assert.equal(viewer.view_comments, false);
+  // Teilangaben fuer neue Links nutzen die Standardwerte
+  const partial = ga.sanitizePermissions({ edit_event: true });
+  assert.equal(partial.view_poll, true);
+  assert.equal(partial.vote_poll, true);
+});
+
 test('Berechtigungen: eingeladene Gaeste erhalten nie mehr Rechte als der Einladende', () => {
   const cap = ga.sanitizePermissions({ invite_guests: true }, {});
   const wanted = ga.sanitizePermissions(Object.fromEntries(ga.PERMISSION_KEYS.map((k) => [k, true])), {});
