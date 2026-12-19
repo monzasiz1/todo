@@ -710,7 +710,7 @@ export default function SharedSpendingPage() {
     const res = await createGroup(name);
     if (res.success) {
       setShowCreate(false);
-      showToast('Gruppe erstellt');
+      showToast('Budget erstellt');
       await fetchGroupDetail(res.group.id);
     } else {
       showToast(res.error || 'Fehler', 'error');
@@ -739,16 +739,16 @@ export default function SharedSpendingPage() {
 
   const handleLeave = async () => {
     if (!activeGroup) return;
-    if (!window.confirm(`Gruppe "${activeGroup.name}" wirklich verlassen?`)) return;
+    if (!window.confirm(`Budget "${activeGroup.name}" wirklich verlassen?`)) return;
     const res = await leaveGroup(activeGroup.id);
-    if (res.success) showToast('Gruppe verlassen');
+    if (res.success) showToast('Budget verlassen');
   };
 
   const handleDelete = async () => {
     if (!activeGroup) return;
-    if (!window.confirm(`Gruppe "${activeGroup.name}" wirklich löschen? Alle Daten gehen verloren.`)) return;
+    if (!window.confirm(`Budget "${activeGroup.name}" wirklich löschen? Alle Daten gehen verloren.`)) return;
     const res = await deleteGroup(activeGroup.id);
-    if (res.success) showToast('Gruppe gelöscht');
+    if (res.success) showToast('Budget gelöscht');
   };
 
   const handleInvite = async ({ email, user_id }) => {
@@ -851,7 +851,7 @@ export default function SharedSpendingPage() {
             type="button"
             className="spending-app-bar-action"
             onClick={() => setShowCreate(true)}
-            aria-label="Neue Gruppe"
+            aria-label="Neues Budget"
           >
             <Plus size={18} />
           </button>
@@ -893,7 +893,7 @@ export default function SharedSpendingPage() {
       )}
 
       {acceptedGroups.length > 0 && !fromGroupId && (
-        <nav className="spending-group-switcher" aria-label="Gruppen">
+        <nav className="spending-group-switcher" aria-label="Budgets">
           <div className="spending-group-switcher-track">
             {acceptedGroups.map((g) => (
               <button
@@ -922,7 +922,7 @@ export default function SharedSpendingPage() {
               type="button"
               className="spending-group-chip is-add"
               onClick={() => setShowCreate(true)}
-              aria-label="Neue Gruppe"
+              aria-label="Neues Budget"
             >
               <Plus size={16} />
             </button>
@@ -941,13 +941,13 @@ export default function SharedSpendingPage() {
         {!loading && acceptedGroups.length === 0 && !activeGroup && !detailLoading && (
           <div className="bq-groups-empty spending-empty-state">
             <div className="bq-groups-empty-icon"><Wallet size={30} /></div>
-            <h3>Noch keine Budget-Gruppe</h3>
-            <p>Lege deine erste Budget-Gruppe an, lade Freunde ein und teile Kosten live.</p>
+            <h3>Noch kein Budget</h3>
+            <p>Behalte Ausgaben und Einnahmen im Blick – ganz für dich allein oder gemeinsam mit Partner, WG oder Freunden.</p>
             <button type="button" className="bq-groups-action is-primary" style={{ marginTop: 14 }} onClick={() => setShowCreate(true)}>
               <span className="bq-groups-action-ico"><Plus size={16} /></span>
               <span className="bq-groups-action-text">
-                <strong>Erste Gruppe anlegen</strong>
-                <small>In 30 Sekunden startklar</small>
+                <strong>Erstes Budget anlegen</strong>
+                <small>Allein oder gemeinsam</small>
               </span>
             </button>
           </div>
@@ -955,9 +955,9 @@ export default function SharedSpendingPage() {
 
         {!activeGroup && !detailLoading && acceptedGroups.length > 0 && (
           <div className="bq-groups-empty spending-empty-state">
-            <div className="bq-groups-empty-icon"><Users size={30} /></div>
-            <h3>Wähle eine Gruppe</h3>
-            <p>Tippe oben auf eine Gruppe, um Ausgaben & Einnahmen zu sehen.</p>
+            <div className="bq-groups-empty-icon"><Wallet size={30} /></div>
+            <h3>Wähle ein Budget</h3>
+            <p>Tippe oben auf ein Budget, um Ausgaben & Einnahmen zu sehen.</p>
           </div>
         )}
 
@@ -1789,17 +1789,17 @@ function CreateGroupModal({ onClose, onSubmit }) {
       >
         {isMobile && <span className="modal-pull-handle" />}
         <header className="spending-modal-head">
-          <h3>Neue Budget-Gruppe</h3>
+          <h3>Neues Budget</h3>
           <button type="button" className="spending-icon-btn" onClick={onClose}><X size={16} /></button>
         </header>
         <label className="spending-field">
-          <span>Name der Gruppe</span>
+          <span>Name</span>
           <input
             type="text"
             value={name}
             maxLength={120}
             onChange={(e) => setName(e.target.value)}
-            placeholder="z.B. WG Berlin, Urlaub Italien …"
+            placeholder="z.B. Mein Haushalt, WG Berlin, Urlaub Italien …"
           />
         </label>
         <footer className="spending-modal-foot">
