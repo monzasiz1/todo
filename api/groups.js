@@ -197,6 +197,7 @@ const DEFAULT_MEMBER_PERMS = {
   create_tasks: true,         // Tasks/Events in Gruppe erstellen
   edit_own_tasks: true,       // Eigene Gruppen-Tasks bearbeiten/loeschen
   edit_others_tasks: false,   // Fremde Gruppen-Tasks bearbeiten / erledigen
+  attach_files: true,         // Dateien an Gruppen-Eintraege anhaengen
   manage_notes: true,         // Notizen erstellen/bearbeiten (Gruppen-Kontext)
   chat: true,                 // Gruppen-Chat Nachrichten senden
   invite: false,              // Neue Mitglieder einladen
@@ -289,6 +290,13 @@ async function getEffectivePerms(pool, groupId, userId) {
     return null;
   }
 }
+// Einladungscode sehen: Owner/Admin oder Rolle mit "Mitglieder einladen".
+function canSeeInviteCode(eff) {
+  if (!eff) return false;
+  if (eff.role === 'owner' || eff.role === 'admin') return true;
+  return eff.perms?.invite === true;
+}
+
 // Exportiert fuer andere API-Module (tasks.js, notes.js etc.) - werden NACH
 // der module.exports = handler Zeile am Datei-Ende erneut attached (siehe
 // unten), damit sie nicht durch die Handler-Zuweisung ueberschrieben werden.
@@ -580,6 +588,8 @@ module.exports = async function handler(req, res) {
         const eff = await getEffectivePerms(pool, row.id, user.id);
         return {
           ...row,
+          // Einladungscode nur fuer Mitglieder mit Recht "Mitglieder einladen".
+          invite_code: canSeeInviteCode(eff) ? row.invite_code : null,
           chat_available: String(row.owner_plan || '').trim().toLowerCase() === 'team',
           can_write: eff ? eff.perms.chat !== false : true,
           // Eigene effektive Rechte: die App blendet aus, was die Rolle nicht darf.
@@ -695,7 +705,11 @@ module.exports = async function handler(req, res) {
       await pool.query('UPDATE groups SET updated_at = NOW() WHERE id = $1', [group.id]);
       await onUserJoinedGroup(user.id, group.id);
 
-      return res.json({ group: { ...group, role: 'member' }, message: `Du bist "${group.name}" beigetreten!` });
+      const joinEff = await getEffectivePerms(pool, group.id, user.id);
+      return res.json({
+        group: { ...group, role: 'member', invite_code: canSeeInviteCode(joinEff) ? group.invite_code : null },
+        message: `Du bist "${group.name}" beigetreten!`,
+      });
     } catch (err) {
       console.error('Join group error:', err);
       return res.status(500).json({ error: 'Fehler beim Beitreten' });
@@ -894,9 +908,13 @@ module.exports = async function handler(req, res) {
         console.warn('[groups] vote stats failed:', voteErr.message);
       }
 
+      const myEff = await getEffectivePerms(pool, groupId, user.id);
+
       return res.json({
         group: {
           ...groupResult.rows[0],
+          // Einladungscode nur fuer Mitglieder mit Recht "Mitglieder einladen".
+          invite_code: canSeeInviteCode(myEff) ? groupResult.rows[0].invite_code : null,
           chat_available: (await getUserPlan(pool, groupResult.rows[0].created_by)) === 'team',
           member_permissions: memberPerms,
           custom_roles: customRoles,

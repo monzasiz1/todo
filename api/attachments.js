@@ -51,6 +51,41 @@ async function userCanAccessTask(pool, userId, taskId) {
   return rows.length > 0;
 }
 
+// Darf der User eine Datei an die Task haengen?
+//   - Gruppen-Eintrag: Owner/Admin der Gruppe oder Rolle mit "Dateien
+//     anhaengen" (attach_files) – gilt auch fuer eigene Eintraege in der Gruppe.
+//   - sonst: Eigentuemer oder per Freigabe mit Bearbeiten-Recht.
+async function userCanAttachToTask(pool, userId, taskId) {
+  const { rows: groupRows } = await pool.query(
+    `SELECT DISTINCT gt.group_id
+       FROM group_tasks gt
+       JOIN group_members gm ON gm.group_id = gt.group_id AND gm.user_id = $2
+      WHERE gt.task_id = $1`,
+    [taskId, userId]
+  );
+
+  if (groupRows.length > 0) {
+    let getEffectivePerms = null;
+    try { ({ getEffectivePerms } = require('./groups')); } catch { getEffectivePerms = null; }
+    if (typeof getEffectivePerms !== 'function') return false;
+    for (const row of groupRows) {
+      const eff = await getEffectivePerms(pool, row.group_id, userId);
+      if (!eff) continue;
+      if (eff.role === 'owner' || eff.role === 'admin') return true;
+      if (eff.perms && eff.perms.attach_files !== false) return true;
+    }
+    return false;
+  }
+
+  const { rows } = await pool.query(
+    `SELECT 1 FROM tasks WHERE id = $1 AND (user_id = $2
+       OR EXISTS (SELECT 1 FROM task_permissions WHERE task_id = $1 AND user_id = $2 AND can_edit = true))
+     LIMIT 1`,
+    [taskId, userId]
+  );
+  return rows.length > 0;
+}
+
 // Inline-Anzeige nur für harmlose Bilder erlauben \u2014 alles andere als
 // Download ausliefern, damit kein Script via HTML/SVG/PDF im selben
 // Origin ausgeführt werden kann.
@@ -90,7 +125,7 @@ module.exports = async function handler(req, res) {
         return res.status(403).json({ error: 'Keine Berechtigung' });
       }
       const { rows } = await pool.query(
-        `SELECT id, task_id, file_name, file_type, file_size, created_at
+        `SELECT id, task_id, user_id, file_name, file_type, file_size, created_at
          FROM task_attachments WHERE task_id = $1 ORDER BY created_at ASC`,
         [taskId]
       );
@@ -154,13 +189,10 @@ module.exports = async function handler(req, res) {
         });
       }
 
-      // Verify task ownership or edit permission
-      const { rows: taskRows } = await pool.query(
-        `SELECT id FROM tasks WHERE id = $1 AND (user_id = $2
-          OR EXISTS (SELECT 1 FROM task_permissions WHERE task_id = $1 AND user_id = $2 AND can_edit = true))`,
-        [taskId, user.id]
-      );
-      if (taskRows.length === 0) return res.status(403).json({ error: 'Keine Berechtigung' });
+      // Eigentuemer/Freigabe bzw. bei Gruppen-Eintraegen das Rollenrecht.
+      if (!(await userCanAttachToTask(pool, user.id, taskId))) {
+        return res.status(403).json({ error: 'Dateien anhängen ist für deine Rolle nicht freigegeben' });
+      }
 
       // Check attachment count
       const { rows: countRows } = await pool.query(
@@ -194,7 +226,7 @@ module.exports = async function handler(req, res) {
       const { rows } = await pool.query(
         `INSERT INTO task_attachments (task_id, user_id, file_name, file_type, file_size, file_data)
          VALUES ($1, $2, $3, $4, $5, $6)
-         RETURNING id, task_id, file_name, file_type, file_size, created_at`,
+         RETURNING id, task_id, user_id, file_name, file_type, file_size, created_at`,
         [taskId, user.id, safeName, file_type, fileSize, file_data]
       );
 
