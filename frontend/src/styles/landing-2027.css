@@ -23,6 +23,23 @@
 }
 body:has(.lp) { background: #101827 !important; }
 
+/* Seiten-Scroll statt verschachteltem body-Scroller: html+body haben global
+   height:100% und overflow-x:hidden — damit wird body selbst zum Scroll-
+   Container, und iOS-Safari "klebt" am Seitenende (Wischen nach oben
+   landet beim Viewport statt beim body). Auf der Landing scrollt darum das
+   Dokument ganz normal; overflow-x:clip schneidet seitlich ab, ohne einen
+   Scroll-Container zu erzeugen. */
+html.lp-doc,
+html.lp-doc body,
+html.lp-doc #root { height: auto; }
+html.lp-doc,
+html.lp-doc body { overflow-x: clip; overflow-y: visible; }
+html.lp-doc body { background-attachment: scroll; }
+@supports not (overflow: clip) {
+  html.lp-doc { overflow-x: hidden; }
+  html.lp-doc body { overflow-x: visible; }
+}
+
 /* ============================================================
    TYPOGRAFIE — groß, eng, ruhig (Sofi)
    ============================================================ */
