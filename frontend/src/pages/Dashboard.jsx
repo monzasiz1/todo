@@ -505,9 +505,10 @@ export default function Dashboard() {
   const [showManualModal, setShowManualModal] = useState(false);
   // Neu erstellte Termine und Aufgaben direkt im Detail oeffnen (wie beim Antippen einer Karte).
   const { detailTask: createdDetailTask, openTask: openCreatedTask, closeTask: closeCreatedTask } = useOpenTask();
-  const [manualType, setManualType] = useState('task');
-  const openManual = (type = 'task') => {
-    setManualType(type === 'event' ? 'event' : 'task');
+  // Standard beim Erstellen ist "Termin"; "Aufgabe" nur, wenn ausdruecklich gewaehlt.
+  const [manualType, setManualType] = useState('event');
+  const openManual = (type = 'event') => {
+    setManualType(type === 'task' ? 'task' : 'event');
     setShowManualModal(true);
   };
 
@@ -897,7 +898,7 @@ export default function Dashboard() {
                 <button
                   type="button"
                   className="create-dock-main"
-                  onClick={() => openManual('task')}
+                  onClick={() => openManual('event')}
                   aria-label="Manuell erstellen"
                 >
                   <span className="create-orb" aria-hidden="true">

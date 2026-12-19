@@ -82,7 +82,7 @@ function InlineCatCreate({ onSave, onCancel }) {
   );
 }
 
-export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embedded = false, onCancel, defaultType = 'task', fixedGroupId = null, submitLabel = null }) {
+export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embedded = false, onCancel, defaultType = 'event', fixedGroupId = null, submitLabel = null }) {
   // fixedGroupId: Eintrag wird fest dieser Gruppe zugewiesen (Gruppen-Detailseite).
   // Die Gruppenauswahl wird dann ausgeblendet; Kategorien/Untergruppen der Gruppe bleiben waehlbar.
   const lockedGroupId = fixedGroupId != null && fixedGroupId !== '' ? String(fixedGroupId) : '';
@@ -91,7 +91,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
   const fetchCategories = useTaskStore((s) => s.fetchCategories);
   const { friends, fetchFriends } = useFriendsStore();
   const [isOpen, setIsOpen] = useState(embedded);
-  const [taskType, setTaskType] = useState(defaultType === 'event' ? 'event' : 'task');
+  const [taskType, setTaskType] = useState(defaultType === 'task' ? 'task' : 'event');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState('');
@@ -162,7 +162,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
   }, [groupId, categoryId]);
 
   const resetForm = () => {
-    setTaskType(defaultType === 'event' ? 'event' : 'task');
+    setTaskType(defaultType === 'task' ? 'task' : 'event');
     setTitle('');
     setDescription('');
     setLocation('');
