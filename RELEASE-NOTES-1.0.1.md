@@ -34,6 +34,7 @@ Vor dem Absenden um alles ergänzen, was danach noch dazukommt.
 
 **Kalender**
 - Mehrtägige Termine mit Uhrzeit stehen jetzt in der Leiste oben (mit Startzeit) und überdecken keine anderen Termine mehr.
+- Die Dauer mehrtägiger Termine stimmt jetzt (z. B. „1 Tag 6 Std“ statt nur „6 Std“).
 - Termine, die sich zeitlich überschneiden, werden sauber nebeneinander und klar getrennt angezeigt.
 
 **Bedienung**

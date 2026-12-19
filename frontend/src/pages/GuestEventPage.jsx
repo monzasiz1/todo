@@ -18,6 +18,7 @@ import EventPollCard, { applyPollVote } from '../components/EventPollCard';
 import PeekingBuddies from '../components/PeekingBuddies';
 import AttachmentViewer from '../components/AttachmentViewer';
 import '../components/GuestAccess.css';
+import { formatEventDuration } from '../lib/timeSpan';
 
 const APP_NAME = 'BeeQu';
 const EVENT_COLOR = '#007AFF';
@@ -214,18 +215,6 @@ function EditEventForm({ event, onSave, onCancel }) {
       </div>
     </form>
   );
-}
-
-function guestTimeSpan(start, end) {
-  if (!start || !end) return '';
-  const toMin = (t) => { const [h, m] = String(t).split(':').map(Number); return h * 60 + (m || 0); };
-  let diff = toMin(end) - toMin(start);
-  if (diff <= 0) diff += 24 * 60;
-  if (!Number.isFinite(diff) || diff <= 0) return '';
-  const h = Math.floor(diff / 60);
-  const m = diff % 60;
-  if (!h) return `${m} Min`;
-  return m ? `${h} Std ${m} Min` : `${h} Std`;
 }
 
 export default function GuestEventPage() {
@@ -485,7 +474,7 @@ export default function GuestEventPage() {
   const dateLabel = formatDate(event.date);
   const endDateLabel = event.date_end && event.date_end !== event.date ? formatDate(event.date_end) : null;
   const dateWide = !!event.date && (!!endDateLabel || String(dateLabel || '').length > 12);
-  const timeSpan = guestTimeSpan(event.time, event.time_end);
+  const timeSpan = formatEventDuration(event);
   const mapsUrl = event.location ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.location)}` : null;
   const descriptionLines = String(event.description || '').split('\n');
 

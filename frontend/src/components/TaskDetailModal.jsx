@@ -10,21 +10,10 @@ import { htmlToPlain } from '../lib/noteFormat';
 import NoteEditorModal from './NoteEditorModal';
 import { lockScroll, unlockScroll } from '../utils/scrollLock';
 import { api } from '../utils/api';
+import { formatEventDuration } from '../lib/timeSpan';
 
 // Im Kalender-Vollbild ist nur das Vollbild-Element sichtbar: Fenster dort
 // einhaengen, sonst oeffnen sie unsichtbar "im Hintergrund".
-function formatTimeSpan(start, end) {
-  if (!start || !end) return '';
-  const toMin = (t) => { const [h, m] = String(t).split(':').map(Number); return h * 60 + (m || 0); };
-  let diff = toMin(end) - toMin(start);
-  if (diff <= 0) diff += 24 * 60;
-  if (!Number.isFinite(diff) || diff <= 0) return '';
-  const h = Math.floor(diff / 60);
-  const m = diff % 60;
-  if (!h) return `${m} Min`;
-  return m ? `${h} Std ${m} Min` : `${h} Std`;
-}
-
 function getPortalRoot() {
   if (typeof document === 'undefined') return null;
   return document.fullscreenElement
@@ -1333,8 +1322,8 @@ export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pa
               <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
                 <div className="tdt-head">
                   <span className="task-detail-item-label">Uhrzeit</span>
-                  {task.time_end && formatTimeSpan(task.time, task.time_end) && (
-                    <span className="tdt-dur">{formatTimeSpan(task.time, task.time_end)}</span>
+                  {task.time_end && formatEventDuration(task) && (
+                    <span className="tdt-dur">{formatEventDuration(task)}</span>
                   )}
                 </div>
                 <div className={`tdt${task.time_end ? '' : ' tdt--single'}`}>
