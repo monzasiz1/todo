@@ -18,6 +18,7 @@ export default function CalendarImportModal({ open, onClose, onImported }) {
   const [importing, setImporting] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0, failed: 0 });
   const fileInputRef = useRef(null);
+  const [dragOver, setDragOver] = useState(false);
   const addToast = useTaskStore((s) => s.addToast);
   const [isMobile, setIsMobile] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(max-width: 600px)').matches
@@ -58,6 +59,32 @@ export default function CalendarImportModal({ open, onClose, onImported }) {
     } catch {
       setParseError('Datei konnte nicht gelesen werden.');
     }
+  };
+
+  // Drag & Drop: Datei auf die Zone ziehen. Ausserhalb der Zone verhindern wir,
+  // dass der Browser die .ics-Datei einfach oeffnet/herunterlaedt.
+  const hasFiles = (e) => Array.from(e.dataTransfer?.types || []).includes('Files');
+  const onDropZoneDragOver = (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    if (!dragOver) setDragOver(true);
+  };
+  const onDropZoneDragLeave = (e) => {
+    if (e.currentTarget.contains(e.relatedTarget)) return;
+    setDragOver(false);
+  };
+  const onDropZoneDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragOver(false);
+    const file = e.dataTransfer?.files?.[0];
+    if (file) handleFile(file);
+  };
+  const swallowFileDrag = (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    if (e.type === 'dragover') e.dataTransfer.dropEffect = 'none';
   };
 
   const runParse = (text) => {
@@ -155,6 +182,8 @@ export default function CalendarImportModal({ open, onClose, onImported }) {
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={onClose}
+        onDragOver={swallowFileDrag}
+        onDrop={swallowFileDrag}
       >
         <motion.div
           className="cal-import-modal"
@@ -191,23 +220,27 @@ export default function CalendarImportModal({ open, onClose, onImported }) {
               <>
                 <button
                   type="button"
-                  className="cal-import-drop"
+                  className={`cal-import-drop${dragOver ? ' is-dragover' : ''}`}
                   onClick={() => fileInputRef.current?.click()}
+                  onDragEnter={onDropZoneDragOver}
+                  onDragOver={onDropZoneDragOver}
+                  onDragLeave={onDropZoneDragLeave}
+                  onDrop={onDropZoneDrop}
                 >
                   <Upload size={22} />
-                  <strong>.ics-Datei auswaehlen</strong>
-                  <span>oder hier hin ziehen</span>
+                  <strong>{dragOver ? 'Jetzt loslassen' : '.ics-Datei auswählen'}</strong>
+                  <span>oder hierher ziehen</span>
                 </button>
                 <input
                   ref={fileInputRef}
                   type="file"
                   accept=".ics,text/calendar"
                   style={{ display: 'none' }}
-                  onChange={(e) => handleFile(e.target.files?.[0])}
+                  onChange={(e) => { handleFile(e.target.files?.[0]); e.target.value = ''; }}
                 />
 
                 <div className="cal-import-paste">
-                  <label htmlFor="cal-import-paste-ta">…oder ICS-Inhalt einfuegen</label>
+                  <label htmlFor="cal-import-paste-ta">…oder ICS-Inhalt einfügen</label>
                   <textarea
                     id="cal-import-paste-ta"
                     placeholder="BEGIN:VCALENDAR..."
@@ -229,7 +262,7 @@ export default function CalendarImportModal({ open, onClose, onImported }) {
                   <summary>Wie komme ich an meine .ics-Datei?</summary>
                   <ul>
                     <li><strong>Google Calendar</strong>: Einstellungen → Importieren &amp; Exportieren → Exportieren. ZIP entpacken.</li>
-                    <li><strong>Apple Kalender</strong>: Kalender auswaehlen → Ablage → Exportieren → Exportieren…</li>
+                    <li><strong>Apple Kalender</strong>: Kalender auswählen → Ablage → Exportieren → Exportieren…</li>
                     <li><strong>Outlook</strong>: Datei → Speichern unter → iCalendar-Format (.ics).</li>
                   </ul>
                 </details>
@@ -265,7 +298,7 @@ export default function CalendarImportModal({ open, onClose, onImported }) {
                 <div className="cal-import-toolbar">
                   <button type="button" onClick={() => toggleAll(true)}>Alle</button>
                   <button type="button" onClick={() => toggleAll(false)}>Keine</button>
-                  <span className="cal-import-count">{selectedCount} ausgewaehlt</span>
+                  <span className="cal-import-count">{selectedCount} ausgewählt</span>
                 </div>
 
                 <ul className="cal-import-list">
