@@ -685,6 +685,11 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(data),
     }),
+  setGroupNotificationsMuted: (id, muted) =>
+    request(`/groups/${id}/notifications`, {
+      method: 'PUT',
+      body: JSON.stringify({ muted: muted === true }),
+    }),
 
   deleteGroup: (id) =>
     request(`/groups/${id}`, { method: 'DELETE' }),
