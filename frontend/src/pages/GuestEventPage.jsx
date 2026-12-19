@@ -556,6 +556,12 @@ export default function GuestEventPage() {
     />
   ) : null;
 
+  const leaveButton = (
+    <div className="gv-leave">
+      <button type="button" className="ga-link-btn gv-leave-btn" onClick={leave}><LogOut size={14} /> Gastzugang beenden & meine Daten löschen</button>
+    </div>
+  );
+
   return (
     <div className={`gv-app${isMobile ? ' is-mobile' : ''}`}>
       {notice && <div className="gv-toast" role="status">{notice}</div>}
@@ -769,6 +775,7 @@ export default function GuestEventPage() {
           )}
 
           {!isMobile && <MarketingFooter />}
+          {isWide && !isMobile && leaveButton}
         </div>
 
         <div className={`task-detail-aside${isWide && !isMobile ? ' gv-aside-wide' : ''}`}>
@@ -815,18 +822,26 @@ export default function GuestEventPage() {
             ].filter(Boolean);
 
             if (!(isWide && !isMobile) || cards.length < 2) return cards.map((c) => c.node);
-            const [left, right] = splitIntoColumns(cards);
+            // Feste Gruppen: links "Mitmachen" (Zu-/Absage, Umfrage, Aufgaben),
+            // rechts "Leute & Austausch" (Teilnehmer, Einladen, Kommentare –
+            // Kommentare fuellen die Spalte nach unten). Fehlt eine Gruppe ganz,
+            // werden die Karten nach Hoehe auf beide Spalten verteilt.
+            const ACT = ['vote', 'poll', 'items'];
+            const isAct = (c) => ACT.includes(c.node.key);
+            const actCards = cards.filter(isAct);
+            const socialCards = cards.filter((c) => !isAct(c));
+            const [left, right] = actCards.length && socialCards.length
+              ? [actCards.map((c) => c.node), socialCards.map((c) => c.node)]
+              : splitIntoColumns(cards);
             return (
-              <div className="gv-aside-cols">
+              <div className={`gv-aside-cols${actCards.length && socialCards.length ? ' is-grouped' : ''}`}>
                 <div className="gv-aside-col">{left}</div>
                 <div className="gv-aside-col">{right}</div>
               </div>
             );
           })()}
 
-          <div className="gv-leave">
-            <button type="button" className="ga-link-btn gv-leave-btn" onClick={leave}><LogOut size={14} /> Gastzugang beenden & meine Daten löschen</button>
-          </div>
+          {!(isWide && !isMobile) && leaveButton}
 
           {isMobile && <MarketingFooter />}
         </div>
