@@ -105,7 +105,8 @@ function buildPreviewMeta(invite, token) {
     ].filter(Boolean).join(' · ');
   }
   // Breites Vorschaubild (WhatsApp/iMessage/Telegram zeigen es gross an)
-  const image = `${APP_ORIGIN}/og/guest-invite.jpg`;
+  // ?v= erhoehen, wenn sich das Bild aendert (WhatsApp merkt sich Bilder je URL)
+  const image = `${APP_ORIGIN}/og/guest-invite.jpg?v=2`;
   const t = escapeHtml(title);
   const d = escapeHtml(description);
   const u = escapeHtml(url);
