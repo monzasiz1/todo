@@ -435,7 +435,6 @@ function GuestSection({ onCta }) {
 
 export default function LandingPage() {
   const [pricingInterval, setPricingInterval] = useState('month'); // 'month' | 'year'
-  const [mobileCtaVisible, setMobileCtaVisible] = useState(false);
   const navigate = useNavigate();
 
   // hero parallax: tilt frame slightly with scroll
@@ -489,14 +488,6 @@ export default function LandingPage() {
     const feat = box?.querySelector('.lp-plan.featured');
     if (!box || !feat || box.scrollWidth <= box.clientWidth + 4) return;
     box.scrollLeft = feat.offsetLeft - (box.clientWidth - feat.offsetWidth) / 2;
-  }, []);
-
-  // Mobile sticky CTA erscheint nach dem Hero.
-  useEffect(() => {
-    const onScroll = () => setMobileCtaVisible(readPageScroll().top > window.innerHeight * 0.7);
-    onScroll();
-    document.addEventListener('scroll', onScroll, { passive: true, capture: true });
-    return () => document.removeEventListener('scroll', onScroll, { capture: true });
   }, []);
 
   return (
@@ -958,15 +949,6 @@ export default function LandingPage() {
           <p className="lp-footer-copy">© 2026 BeeQu. Alle Rechte vorbehalten.</p>
         </div>
       </footer>
-
-      {/* ══════════ MOBILE STICKY CTA ══════════ */}
-      <div className={`lp-mobile-cta${mobileCtaVisible ? ' show' : ''}`} role="region" aria-label="Schnellstart" aria-hidden={!mobileCtaVisible}>
-        <div>
-          <span className="lp-mobile-cta-title">BeeQu — alles drin.</span>
-          <span className="lp-mobile-cta-sub">Kostenlos starten · keine Karte nötig</span>
-        </div>
-        <button type="button" className="lp-btn lp-primary" onClick={openRegister}>Loslegen</button>
-      </div>
     </div>
   );
 }
