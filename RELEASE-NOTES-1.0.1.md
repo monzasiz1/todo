@@ -30,6 +30,10 @@ Vor dem Absenden um alles ergänzen, was danach noch dazukommt.
 - „Mehr anzeigen“ lädt lange Listen in Schritten, das hält die App schnell.
 - Mehrtägige Termine, die gerade laufen, erscheinen jetzt auch in der Übersicht.
 
+**Kalender**
+- Mehrtägige Termine mit Uhrzeit stehen jetzt in der Leiste oben (mit Startzeit) und überdecken keine anderen Termine mehr.
+- Termine, die sich zeitlich überschneiden, werden sauber nebeneinander und klar getrennt angezeigt.
+
 **Bedienung**
 - Neue Einträge werden standardmäßig als Termin erstellt.
 - Mitteilungen führen direkt zum richtigen Ort, zum Beispiel zur Gruppeneinladung, zum Termin oder zur Notiz.

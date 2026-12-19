@@ -189,6 +189,18 @@ const isAllDayTask = (task) => {
 
 const isHolidayEntry = (task) => task?.isHoliday === true;
 
+// Mehrtaegige Termine mit Uhrzeit gehoeren (wie bei Google/Outlook) in die
+// Leiste oben statt als breiter Block ins Stundenraster, wo sie andere
+// Termine ueberdecken wuerden.
+const isMultiDayTimed = (task) => {
+  if (!task?.date || isAllDayTask(task)) return false;
+  const start = String(task.date).slice(0, 10);
+  const end = String(task.date_end || task.date).slice(0, 10);
+  return end > start;
+};
+const isStripTask = (task) => isAllDayTask(task) || isMultiDayTimed(task);
+const stripTimePrefix = (task) => (isMultiDayTimed(task) && task.time ? `${String(task.time).slice(0, 5)} ` : '');
+
 const buildOverlapLaneMap = (tasks, getRange) => {
   const normalized = (Array.isArray(tasks) ? tasks : [])
     .map((task) => {
@@ -1781,7 +1793,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
         : null;
     const timeToMinutes = timeToMins;
     const weekTimedTasks = filteredTasks.filter((t) => {
-      if (!t.date || isAllDayTask(t)) return false;
+      if (!t.date || isStripTask(t)) return false;
       const taskStart = t.date.substring(0, 10);
       const taskEnd = (t.date_end || t.date).substring(0, 10);
       return taskStart <= weekEndStr && taskEnd >= weekStartStr;
@@ -1886,7 +1898,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
               // they share the same lane system and stack cleanly per cell.
               const weekStartStr = format(days[0], 'yyyy-MM-dd');
               const weekEndStr = format(days[6], 'yyyy-MM-dd');
-              const allDayTasks = filteredTasks.filter((t) => isAllDayTask(t) && t?.date);
+              const allDayTasks = filteredTasks.filter((t) => isStripTask(t) && t?.date);
 
               const segments = allDayTasks
                 .filter((t) => {
@@ -2000,7 +2012,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                         >
                           <CalendarSourceBadges task={t} size={11} />
                           {t.teams_join_url && <Video size={11} className="calendar-inline-teams-icon" />}
-                          <span className={doneOrOld ? 'cal-allday-strike' : ''}>{t.title}{isHolidayEntry(t) && ' (Feiertag)'}</span>
+                          <span className={doneOrOld ? 'cal-allday-strike' : ''}>{stripTimePrefix(t) && <span className="cal-strip-time">{stripTimePrefix(t)}</span>}{t.title}{isHolidayEntry(t) && ' (Feiertag)'}</span>
                           {ended && !t.completed && <span style={{ opacity: 0.75, marginLeft: 3 }}>· beendet</span>}
                         </button>
                       );
@@ -2135,7 +2147,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                   return (
                     <div
                       key={desktopWeekRenderKey}
-                      className={`desktop-week-event${getEventGlowClass(t) ? ` ${getEventGlowClass(t)}` : ''}${ended ? ' ended-event' : ''}${t.completed ? ' completed' : ''}${dragInfo?.task.id === t.id || isResizingThis ? ' cal-dragging' : ''}${dropFeedback?.id === t.id ? ' cal-snap' : ''}${getCalendarSourceClass(t)}`}
+                      className={`desktop-week-event${laneCount > 1 ? ' is-overlap' : ''}${getEventGlowClass(t) ? ` ${getEventGlowClass(t)}` : ''}${ended ? ' ended-event' : ''}${t.completed ? ' completed' : ''}${dragInfo?.task.id === t.id || isResizingThis ? ' cal-dragging' : ''}${dropFeedback?.id === t.id ? ' cal-snap' : ''}${getCalendarSourceClass(t)}`}
                       style={{
                         left: isSingleDay ? singleDayLeft : `calc((100% / 7) * ${startIdx} + 4px)`,
                         width: isSingleDay ? singleDayWidth : `calc((100% / 7) * ${spanDays} - 8px)`,
@@ -2228,13 +2240,13 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
 
         {/* â”€â”€ All-Day Strip â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
         {(() => {
-          const hasAny = days.some((d) => getTasksForDate(d).some((t) => isAllDayTask(t)));
+          const hasAny = days.some((d) => getTasksForDate(d).some((t) => isStripTask(t)));
           if (!hasAny) return null;
-          
+
           // Build segments for multi-day events like in month view
           const weekStartStr = format(days[0], 'yyyy-MM-dd');
           const weekEndStr = format(days[6], 'yyyy-MM-dd');
-          const allDayTasks = filteredTasks.filter((t) => isAllDayTask(t) && t?.date);
+          const allDayTasks = filteredTasks.filter((t) => isStripTask(t) && t?.date);
           
           const segments = allDayTasks
             .filter((t) => {
@@ -2276,10 +2288,10 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                   .slice(0, 2);
                 
                 const regularTasks = getTasksForDate(d)
-                  .filter((t) => isAllDayTask(t) && !segmentWithLane.some((seg) => seg.task.id === t.id))
+                  .filter((t) => isStripTask(t) && !segmentWithLane.some((seg) => seg.task.id === t.id))
                   .slice(0, 2 - daySegments.length);
-                
-                const totalTasks = getTasksForDate(d).filter((t) => isAllDayTask(t));
+
+                const totalTasks = getTasksForDate(d).filter((t) => isStripTask(t));
                 
                 return (
                   <div key={`mwad-${d.toISOString()}`} className="mobile-week-allday-col">
@@ -2359,7 +2371,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
           {/* day columns */}
           <div className="mobile-week-grid-cols">
             {days.map((d, di) => {
-              const dayTasks = getTasksForDate(d).filter((t) => t.time);
+              const dayTasks = getTasksForDate(d).filter((t) => t.time && !isStripTask(t));
               const dayLaneMap = buildOverlapLaneMap(dayTasks, (task) => {
                 const start = timeToMins(task.time) ?? (mwStartH * 60);
                 const rawEnd = timeToMins(task.time_end);
@@ -2411,7 +2423,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                     return (
                       <div
                         key={t.id}
-                        className={`mobile-week-event${getEventGlowClass(t) ? ` ${getEventGlowClass(t)}` : ''}${ended ? ' ended-event' : ''}${t.completed ? ' completed' : ''}${dragInfo?.task.id === t.id || isResizingThis ? ' cal-dragging' : ''}${dropFeedback?.id === t.id ? ' cal-snap' : ''}${getCalendarSourceClass(t)}`}
+                        className={`mobile-week-event${laneCount > 1 ? ' is-overlap' : ''}${getEventGlowClass(t) ? ` ${getEventGlowClass(t)}` : ''}${ended ? ' ended-event' : ''}${t.completed ? ' completed' : ''}${dragInfo?.task.id === t.id || isResizingThis ? ' cal-dragging' : ''}${dropFeedback?.id === t.id ? ' cal-snap' : ''}${getCalendarSourceClass(t)}`}
                         style={{
                           top: `${top}px`, height: `${height}px`,
                           left: `calc(${lane * lanePercent}% + 1px)`,
@@ -2501,8 +2513,8 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
       handleDayClick(pickedDate);
     };
 
-    const allDayTasks = dayTasks.filter((t) => isAllDayTask(t));
-    const timedTasks  = dayTasks.filter((t) => !isAllDayTask(t));
+    const allDayTasks = dayTasks.filter((t) => isStripTask(t));
+    const timedTasks  = dayTasks.filter((t) => !isStripTask(t));
     const timedLaneMap = buildOverlapLaneMap(timedTasks, (task) => {
       const start = toMinutes(task.time) ?? (startHour * 60);
       const rawEnd = toMinutes(task.time_end);
@@ -2537,7 +2549,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                     <AvatarBadge name={t.group_name} color={t.group_color || '#5856D6'} avatarUrl={t.group_image_url} group size={12} />
                   )}
                   {t.teams_join_url && <Video size={11} />}
-                  <span className={doneOrOld ? 'mobile-day-allday-chip-done' : ''}>{t.title}{isHolidayEntry(t) && ' (Feiertag)'}</span>
+                  <span className={doneOrOld ? 'mobile-day-allday-chip-done' : ''}>{stripTimePrefix(t) && <span className="cal-strip-time">{stripTimePrefix(t)}</span>}{t.title}{isHolidayEntry(t) && ' (Feiertag)'}</span>
                   {ended && !t.completed && <span className="mobile-day-chip-badge">Beendet</span>}
                   {t.completed && <span className="mobile-day-chip-badge">Erledigt</span>}
                 </button>
@@ -2595,7 +2607,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
             return (
               <div
                 key={t.id}
-                className={`mobile-day-event${getEventGlowClass(t) ? ` ${getEventGlowClass(t)}` : ''}${ended ? ' ended-event' : ''}${t.completed ? ' completed' : ''}${dragInfo?.task.id === t.id || isResizingThis ? ' cal-dragging' : ''}${dropFeedback?.id === t.id ? ' cal-snap' : ''}${getCalendarSourceClass(t)}`}
+                className={`mobile-day-event${laneCount > 1 ? ' is-overlap' : ''}${getEventGlowClass(t) ? ` ${getEventGlowClass(t)}` : ''}${ended ? ' ended-event' : ''}${t.completed ? ' completed' : ''}${dragInfo?.task.id === t.id || isResizingThis ? ' cal-dragging' : ''}${dropFeedback?.id === t.id ? ' cal-snap' : ''}${getCalendarSourceClass(t)}`}
                 style={{
                   left: `${laneLeft}%`,
                   width: `${laneWidth}%`,

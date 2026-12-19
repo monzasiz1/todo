@@ -42913,3 +42913,23 @@ html[data-theme="dark"] .bq-auth-switch button.bq-auth-back-link {
 .group-notif-chip.is-muted:hover { background: rgba(142, 142, 147, 0.22); }
 .group-notif-chip:disabled { opacity: 0.6; cursor: default; }
 html[data-theme="dark"] .group-notif-chip:not(.is-muted) { color: #4cd964; }
+
+/* Ueberlappende Termine im Stundenraster: Trennkante in Hintergrundfarbe,
+   damit nebeneinander liegende Karten klar getrennt wirken (wie Apple/Google). */
+.desktop-week-event.is-overlap,
+.mobile-week-event.is-overlap,
+.mobile-day-event.is-overlap {
+  outline: 1.5px solid var(--surface, #FFFFFF);
+  outline-offset: 0;
+}
+.desktop-week-event.is-overlap:hover,
+.mobile-week-event.is-overlap:hover,
+.mobile-day-event.is-overlap:hover { z-index: 6; }
+
+/* Startzeit mehrtaegiger Termine in der Ganztags-Leiste */
+.cal-strip-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  opacity: 0.85;
+  margin-right: 2px;
+}
