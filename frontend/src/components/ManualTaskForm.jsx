@@ -278,7 +278,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
         }
 
         // Aufgaben zum Termin aktivieren (optional wie die Abstimmung)
-        if (enableEventItems && taskType === 'event' && createdTask?.id) {
+        if (enableEventItems && createdTask?.id) {
           try {
             await api.setEventItemsEnabled(createdTask.id, true);
             createdTask = { ...createdTask, enable_event_items: true };
@@ -288,7 +288,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
         }
 
         // Umfrage aktivieren und die eingetragenen Antworten anlegen
-        if (pollSettings.enabled && taskType === 'event' && createdTask?.id) {
+        if (pollSettings.enabled && createdTask?.id) {
           try {
             await api.updateEventPollSettings(createdTask.id, {
               enabled: true,
@@ -832,7 +832,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
               </label>
             </div>
 
-            {taskType === 'event' && (
+            {(
               <div className="task-edit-field" style={{ marginBottom: 0 }}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none' }}>
                   <ListChecks size={14} style={{ color: '#b45309' }} />
@@ -848,7 +848,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
               </div>
             )}
 
-            {taskType === 'event' && (
+            {(
               <div className="task-edit-field" style={{ marginBottom: 0 }}>
                 <EventPollSettingsFields value={pollSettings} onChange={setPollSettings} withOptions />
               </div>

@@ -17,7 +17,7 @@ export const GUEST_PERMISSIONS = [
 // Einheitlich je Bereich: Aus / Ansehen / Mitmachen. "Mitmachen" schliesst
 // "Ansehen" ein. Bereiche ohne act kennen nur Aus / Ansehen.
 export const GUEST_PERMISSION_AREAS = [
-  { id: 'event', label: 'Termin', hint: 'Titel, Datum, Ort, Beschreibung', view: 'view_event', act: ['edit_event'], actLabel: 'Bearbeiten', viewLocked: true },
+  { id: 'event', label: 'Termin / Aufgabe', hint: 'Titel, Datum, Ort, Beschreibung', view: 'view_event', act: ['edit_event'], actLabel: 'Bearbeiten', viewLocked: true },
   { id: 'participants', label: 'Teilnehmerliste', view: 'view_participants' },
   { id: 'rsvp', label: 'Zu-/Absage', view: 'view_rsvp', act: ['vote'], actLabel: 'Abstimmen' },
   { id: 'poll', label: 'Umfrage', view: 'view_poll', act: ['vote_poll'], actLabel: 'Abstimmen' },

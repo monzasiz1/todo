@@ -1208,7 +1208,7 @@ export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pa
                       </button>
                     </div>
                   )}
-                  {isEvent && isOwnerResolved && (
+                  {isOwnerResolved && (
                     <button
                       className="task-detail-more-item tdm-item"
                       onClick={() => { setShowMenu(false); setGuestSheetOpen(true); }}
@@ -1599,7 +1599,7 @@ export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pa
 
         {isMobile && task.enable_group_rsvp === true && (!task.group_id || isGroupMember) && renderVoteSection()}
 
-        {isMobile && isEvent && (
+        {isMobile && (
           <EventPollSection
             taskId={task.id}
             enabledHint={task.enable_event_poll === true}
@@ -1607,7 +1607,7 @@ export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pa
           />
         )}
 
-        {isMobile && isEvent && (
+        {isMobile && (
           <EventItemsSection
             taskId={task.id}
             enabledHint={task.enable_event_items === true}
@@ -1954,7 +1954,7 @@ export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pa
 
         {!isMobile && task.enable_group_rsvp === true && (!task.group_id || isGroupMember) && renderVoteSection()}
 
-        {!isMobile && isEvent && (
+        {!isMobile && (
           <EventPollSection
             taskId={task.id}
             enabledHint={task.enable_event_poll === true}
@@ -1962,7 +1962,7 @@ export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pa
           />
         )}
 
-        {!isMobile && isEvent && (
+        {!isMobile && (
           <EventItemsSection
             taskId={task.id}
             enabledHint={task.enable_event_items === true}
@@ -1972,12 +1972,13 @@ export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pa
           />
         )}
 
-        {isEvent && (
+        {(
           <EventGuestsSection
             taskId={task.id}
             isOwner={isOwnerResolved}
             refreshKey={guestRefreshKey + liveTick}
             onInviteGuest={() => setGuestSheetOpen(true)}
+            hideWhenEmpty={!isEvent}
           />
         )}
 

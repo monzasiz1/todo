@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { format, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
 import {
-  CalendarDays, Calendar, CalendarCheck, Clock, MapPin, Users, ThumbsUp, ThumbsDown, MessageCircle, Send, Trash2,
+  CalendarDays, Calendar, CalendarCheck, ListChecks, Clock, MapPin, Users, ThumbsUp, ThumbsDown, MessageCircle, Send, Trash2,
   StickyNote, Paperclip, Download, Pencil, UserPlus, UserRound, ExternalLink, FileText, CheckCircle2, X,
   Copy, Check, Share2, LogOut, ShieldCheck, Sparkles, ChevronDown,
 } from 'lucide-react';
@@ -403,7 +403,7 @@ export default function GuestEventPage() {
           <h1>{phase === 'ended' ? 'Gastzugang beendet' : 'Link nicht mehr gültig'}</h1>
           <p className="ga-muted">
             {error || (phase === 'ended'
-              ? 'Dein Zugang zu diesem Termin ist abgelaufen oder wurde beendet. Deine Gastdaten wurden gelöscht.'
+              ? 'Dein Gastzugang ist abgelaufen oder wurde beendet. Deine Gastdaten wurden gelöscht.'
               : 'Dieser Einladungslink ist abgelaufen, wurde widerrufen oder ist ungültig. Bitte frag die Person, die dich eingeladen hat, nach einem neuen Link.')}
           </p>
         </div>
@@ -440,10 +440,10 @@ export default function GuestEventPage() {
             )}
             {error && <div className="ga-error">{error}</div>}
             <button type="submit" className="ga-btn ga-btn-primary" disabled={joining || name.trim().length < 2}>
-              {joining ? 'Einen Moment…' : 'Termin ansehen'}
+              {joining ? 'Einen Moment…' : (invite?.type === 'task' ? 'Aufgabe ansehen' : 'Termin ansehen')}
             </button>
             <p className="ga-muted ga-small">
-              Kein Account, keine App, keine E-Mail nötig. Dein Name ist nur für die Teilnehmenden dieses Termins sichtbar
+              Kein Account, keine App, keine E-Mail nötig. Dein Name ist nur für die Teilnehmenden {invite?.type === 'task' ? 'dieser Aufgabe' : 'dieses Termins'} sichtbar
               und wird nach Ablauf des Zugangs ({formatRemaining(invite?.expires_at)}) automatisch gelöscht.{' '}
               <a href="/datenschutz#gastzugang" target="_blank" rel="noopener noreferrer" className="gv-inline-link">Mehr zum Datenschutz</a>
             </p>
@@ -535,10 +535,12 @@ export default function GuestEventPage() {
           </div>
 
           <div className="task-detail-title-row">
-            <div className="task-detail-event-icon"><CalendarCheck size={28} /></div>
+            <div className="task-detail-event-icon">{event.type === 'task' ? <ListChecks size={28} /> : <CalendarCheck size={28} />}</div>
             <div>
               <h2 className="task-detail-title">{event.title}</h2>
-              <span className="task-detail-status event">Termin</span>
+              {event.type === 'task'
+                ? <span className="task-detail-status task">Aufgabe</span>
+                : <span className="task-detail-status event">Termin</span>}
               <span className="gv-status-guest">
                 <AvatarBadge name={guest.name} color={guest.color} size={16} /> Du bist Gast · {guest.name}
               </span>
@@ -698,7 +700,7 @@ export default function GuestEventPage() {
                 <span className="rsvp-head-ic gv-panel-ic" aria-hidden><StickyNote size={15} /></span>
                 <div className="rsvp-head-text">
                   <strong>Notizen</strong>
-                  <span>{view.notes.length === 1 ? '1 Notiz' : `${view.notes.length} Notizen`} zum Termin</span>
+                  <span>{view.notes.length === 1 ? '1 Notiz' : `${view.notes.length} Notizen`} {event.type === 'task' ? 'zur Aufgabe' : 'zum Termin'}</span>
                 </div>
               </div>
               <div className="gv-note-list">
@@ -818,7 +820,7 @@ function GuestParticipants({ participants }) {
             <div className="ev-guest-text">
               <span className="ev-guest-name">{p.name}{p.is_me ? ' (du)' : ''}</span>
               <span className="ev-guest-sub">
-                {p.kind === 'organizer' ? 'Organisiert den Termin' : p.is_guest ? 'Per Link eingeladen' : 'Mitglied'}
+                {p.kind === 'organizer' ? 'Organisiert' : p.is_guest ? 'Per Link eingeladen' : 'Mitglied'}
               </span>
             </div>
             {p.kind === 'organizer' && <span className="gv-role-pill">Organisator</span>}

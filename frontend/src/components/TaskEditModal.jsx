@@ -321,7 +321,7 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
         if (mounted) setTeamsConnected(false);
       }
 
-      if (initialEventItemsRef.current === null && (task.type || 'task') === 'event') {
+      if (initialEventItemsRef.current === null) {
         try {
           const it = await api.getEventItems(task.id);
           if (mounted && initialEventItemsRef.current === null) {
@@ -333,7 +333,7 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
         }
       }
 
-      if ((task.type || 'task') === 'event') {
+      {
         try {
           const p = await api.getEventPoll(task.id);
           if (mounted && p) {
@@ -554,7 +554,7 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
       let partialError = false;
 
       // 4. Aufgaben zum Termin ein-/ausschalten (eigener Endpunkt)
-      if (taskType === 'event' && enableEventItems !== (initialEventItemsRef.current === true)) {
+      if (enableEventItems !== (initialEventItemsRef.current === true)) {
         try {
           await api.setEventItemsEnabled(seriesTaskId, enableEventItems);
           initialEventItemsRef.current = enableEventItems;
@@ -565,8 +565,8 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
         }
       }
 
-      // 5. Umfrage: nur geaenderte Einstellungen senden
-      if (taskType === 'event') {
+      // 5. Umfrage: nur geaenderte Einstellungen senden (Termine und Aufgaben)
+      {
         const before = initialPollRef.current || { enabled: false, question: '', multi: false, allow_add: true };
         const changes = {};
         if (pollSettings.enabled !== before.enabled) changes.enabled = pollSettings.enabled;
@@ -1084,7 +1084,7 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
                   onClick={() => setEnableGroupRsvp((v) => !v)}
                 />
               </label>
-              {taskType === 'event' && (
+              {(
                 <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none' }}>
                   <ListChecks size={14} style={{ color: '#b45309' }} />
                   <span style={{ flex: 1 }}>Aufgaben (z. B. Mitbringliste) aktivieren</span>
@@ -1097,7 +1097,7 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
                   />
                 </label>
               )}
-              {taskType === 'event' && (
+              {(
                 <EventPollSettingsFields value={pollSettings} onChange={setPollSettings} />
               )}
           </div>

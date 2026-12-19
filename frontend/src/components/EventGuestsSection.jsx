@@ -13,7 +13,7 @@ import './GuestAccess.css';
  *  - Gaeste (ohne Account) in der Teilnehmeruebersicht, als Gast markiert
  *  - Einstieg "Gast einladen" fuer den Ersteller
  */
-export default function EventGuestsSection({ taskId, isOwner, onInviteGuest, refreshKey = 0 }) {
+export default function EventGuestsSection({ taskId, isOwner, onInviteGuest, refreshKey = 0, hideWhenEmpty = false }) {
   const [guests, setGuests] = useState([]);
 
   useEffect(() => {
@@ -29,6 +29,9 @@ export default function EventGuestsSection({ taskId, isOwner, onInviteGuest, ref
   const subtitle = guests.length === 0
     ? 'Ohne Account, nur per Link'
     : `${guests.length === 1 ? '1 Gast' : `${guests.length} Gäste`} eingeladen`;
+
+  // Bei Aufgaben nur zeigen, wenn wirklich Gaeste da sind (Einladen ueber das Menue)
+  if (hideWhenEmpty && guests.length === 0) return null;
 
   // Karte im Stil von Abstimmung und Aufgaben (rsvp-card)
   return (
@@ -50,7 +53,7 @@ export default function EventGuestsSection({ taskId, isOwner, onInviteGuest, ref
         <div className="ev-guests-empty">
           {isOwner
             ? 'Lade Familie oder Freunde ohne Account per Link ein – sie brauchen keine App.'
-            : 'Zu diesem Termin wurden keine Gäste eingeladen.'}
+            : 'Hierzu wurden keine Gäste eingeladen.'}
         </div>
       ) : (
         <ul className="ev-guests-list">
