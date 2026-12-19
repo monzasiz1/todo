@@ -91,6 +91,8 @@ export default function GroupsPage() {
   const { groups, fetchGroups, createGroup, joinGroup, loading } = useGroupStore();
   const [view, setView] = useState('list');
   const [selectedGroupId, setSelectedGroupId] = useState(null);
+  // Start-Tab der Gruppe, z. B. "members" bei einer Beitrittsanfrage.
+  const [initialDetailTab, setInitialDetailTab] = useState(null);
   const [showUpgrade, setShowUpgrade] = useState(false);
   const { can, limit } = usePlan();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -101,11 +103,23 @@ export default function GroupsPage() {
   useEffect(() => {
     const groupParam = searchParams.get('group');
     const taskParam = searchParams.get('task');
-    if (!groupParam && !taskParam) return;
+    const invitesParam = searchParams.get('invites');
+    const tabParam = searchParams.get('tab');
+    if (!groupParam && !taskParam && !invitesParam) return;
     setSearchParams({}, { replace: true });
+
+    // Mitteilung "Einladung" o. ae.: Uebersicht mit den offenen Einladungen zeigen,
+    // auch wenn gerade eine Gruppe offen ist.
+    if (invitesParam && !groupParam && !taskParam) {
+      setSelectedGroupId(null);
+      setView('list');
+      fetchGroups();
+      return;
+    }
 
     const applyNav = (groupId, taskId) => {
       if (groupId) {
+        setInitialDetailTab(tabParam === 'members' ? 'members' : null);
         setSelectedGroupId(groupId);
         setView('detail');
       }
@@ -230,7 +244,8 @@ export default function GroupsPage() {
           <GroupDetail
             key="detail"
             groupId={selectedGroupId}
-            onBack={() => { setView('list'); setSelectedGroupId(null); }}
+            initialTab={initialDetailTab}
+            onBack={() => { setView('list'); setSelectedGroupId(null); setInitialDetailTab(null); }}
           />
         )}
         {view === 'search-groups' && (
@@ -1031,7 +1046,7 @@ const DASHBOARD_REFRESH_PARAMS = [
   { force: true },
 ];
 
-function GroupDetail({ groupId, onBack }) {
+function GroupDetail({ groupId, onBack, initialTab = null }) {
   const {
     currentGroup, members, groupTasks, myRole, subgroups, loading,
     fetchGroup, changeMemberRole, removeMember, deleteGroup, updateGroup,
@@ -1059,7 +1074,11 @@ function GroupDetail({ groupId, onBack }) {
   const restoreDismissedTask = useTaskStore((s) => s.restoreDismissedTask);
   const { detailTask, openTask, closeTask } = useOpenTask();
   const [recentOpen, setRecentOpen] = useState(false); // "Letzte Einträge" ein-/ausklappbar, Standard: eingeklappt
-  const [tab, setTab] = useState('tasks'); // 'tasks' | 'members' | 'settings'
+  const [tab, setTab] = useState(initialTab === 'members' ? 'members' : 'tasks'); // 'tasks' | 'members' | 'settings'
+  // Aus einer Mitteilung (z. B. Beitrittsanfrage) direkt in den passenden Tab.
+  useEffect(() => {
+    if (initialTab === 'members') setTab('members');
+  }, [initialTab, groupId]);
   const [showAddTask, setShowAddTask] = useState(false);
   const [copied, setCopied] = useState(false);
   const [visibleCount, setVisibleCount] = useState(15);

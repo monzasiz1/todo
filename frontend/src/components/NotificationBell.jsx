@@ -45,27 +45,41 @@ function groupByDay(list) {
   return groups;
 }
 
+// Immer dorthin, worum es in der Mitteilung geht. Gleiche Zuordnung wie
+// beim Push (api/_lib/pushService.js resolveNotificationUrl).
 function getTarget(notification) {
   const { type, task_id, group_id, ref_id } = notification;
-  // Gemeldete Chat-Nachricht (an Gruppen-Admins): direkt zur Nachricht im Chat.
-  if (type === 'content_report' && group_id) {
-    return `/app/chat?group=${group_id}${ref_id ? `&msg=${ref_id}` : ''}`;
+  const g = group_id != null && group_id !== '' ? encodeURIComponent(String(group_id)) : null;
+  const t = task_id != null && task_id !== '' ? encodeURIComponent(String(task_id)) : null;
+  switch (type) {
+    case 'content_report':
+      if (g) return `/app/chat?group=${g}${ref_id ? `&msg=${encodeURIComponent(String(ref_id))}` : ''}`;
+      break;
+    case 'group_message':
+      return g ? `/app/chat?group=${g}` : '/app/chat';
+    case 'group_invite':
+    case 'group_removed':
+    case 'group_join_rejected':
+      return '/app/groups?invites=1';
+    case 'group_join_request':
+      return g ? `/app/groups?group=${g}&tab=members` : '/app/groups';
+    case 'group_join_accepted':
+      return g ? `/app/groups?group=${g}` : '/app/groups';
+    case 'note_mention':
+      return ref_id ? `/app/notes?openNote=${encodeURIComponent(String(ref_id))}` : '/app/notes';
+    case 'plan_expiry':
+      return '/app/pricing';
+    case 'focus_timer':
+    case 'engagement':
+      return '/app';
+    default:
+      break;
   }
-  // Neue Gruppen-Aufgaben/Termine: direkt den Eintrag öffnen (nicht die Gruppe).
-  if ((type === 'team_task' || type === 'team_task_created') && task_id) {
-    return `/app/calendar?task=${task_id}`;
-  }
-  if (type === 'group_message' || type === 'team_task' || type === 'team_task_created') {
-    return group_id ? `/app/groups?group=${group_id}` : '/app/groups';
-  }
-  if (type === 'task_completed') {
-    if (group_id) return `/app/groups?group=${group_id}`;
-    if (task_id) return `/app/calendar?task=${task_id}`;
-    return '/app/calendar';
-  }
-  if (task_id) return `/app/calendar?task=${task_id}`;
-  if (type === 'reminder' || type === 'reminder_created') return '/app/calendar';
-  if (type === 'daily_tasks') return '/app/calendar';
+  // Termine/Aufgaben (Erinnerung, neu in Gruppe, erledigt, Kommentar):
+  // direkt den Eintrag oeffnen.
+  if (t) return `/app/calendar?task=${t}`;
+  if (g) return `/app/groups?group=${g}`;
+  if (type === 'daily_tasks') return '/app';
   return '/app/calendar';
 }
 
