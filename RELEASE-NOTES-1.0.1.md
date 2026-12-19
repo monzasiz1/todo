@@ -12,7 +12,7 @@ Vor dem Absenden um alles ergänzen, was danach noch dazukommt.
 **Umfragen in Terminen**
 - Wie bei WhatsApp: Stell eine Frage („Was essen wir?“), trag beliebige Antworten ein – alle tippen ihre Wahl an und sehen sofort, wie abgestimmt wurde.
 - Eine oder mehrere Antworten erlauben, und auf Wunsch dürfen Teilnehmer eigene Antworten ergänzen.
-- Gäste ohne App können per Gast-Link ebenfalls abstimmen.
+- Gäste ohne App können per Gast-Link ebenfalls abstimmen und, wenn erlaubt, eigene Antworten ergänzen.
 
 **Gastzugang**
 - Rechte für Gäste jetzt einheitlich pro Bereich: Zu-/Absage, Umfrage, Aufgaben und Kommentare lassen sich jeweils auf „Aus“, „Ansehen“ oder „Mitmachen“ stellen.

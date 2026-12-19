@@ -486,7 +486,7 @@ async function loadGuestBySession(pool, token) {
   const { rows } = await pool.query(
     `SELECT g.id, g.task_id, g.invite_id, g.name, g.avatar_color, g.permissions, g.expires_at,
             i.occurrence_date, i.expires_at AS invite_expires_at, t.user_id AS owner_id,
-            t.enable_event_items, t.enable_group_rsvp, t.enable_event_poll, t.event_poll_multi
+            t.enable_event_items, t.enable_group_rsvp, t.enable_event_poll, t.event_poll_multi, t.event_poll_allow_add
        FROM task_guest_sessions s
        JOIN task_guests g ON g.id = s.guest_id
        JOIN task_guest_invites i ON i.id = g.invite_id
