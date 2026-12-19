@@ -18,6 +18,8 @@
  *   POST   /api/guest-access/poll/:optionId         { vote } abstimmen
  *   DELETE /api/guest-access/poll/:optionId         Antwort loeschen
  *   POST   /api/guest-access/me/poll/:optionId      { vote } Gast stimmt ab
+ *   POST   /api/guest-access/me/poll/options        { label } Gast ergaenzt Antwort (falls erlaubt)
+ *   DELETE /api/guest-access/me/poll/:optionId      Gast loescht eigene Antwort
  *   GET    /api/guest-access/items?taskId=          Aufgaben zum Termin { enabled, can_manage, items }
  *   PUT    /api/guest-access/items/settings         { taskId, enabled } Aufgaben ein-/ausschalten
  *   POST   /api/guest-access/items                  { taskId, title } (nur wenn aktiviert)
@@ -513,6 +515,9 @@ async function loadPoll(pool, task, taskId, occurrenceDate, viewer) {
     if (!viewer.guestId) {
       out.can_delete = viewer.canManage === true
         || (o.created_by_user_id != null && Number(o.created_by_user_id) === Number(viewer.userId));
+    } else {
+      // Gaeste duerfen nur ihre eigene Antwort wieder loeschen
+      out.can_delete = o.created_by_guest_id != null && Number(o.created_by_guest_id) === Number(viewer.guestId);
     }
     return out;
   });
@@ -992,7 +997,50 @@ module.exports = async function handler(req, res) {
       }
 
       // POST /me/poll/:optionId  { vote: bool } – in der Umfrage abstimmen
-      if (s1 === 'poll' && s2 && req.method === 'POST') {
+      // POST /me/poll/options { label } – Antwort ergaenzen, wenn der
+      // Organisator "Teilnehmer duerfen Antworten ergaenzen" erlaubt.
+      if (s1 === 'poll' && s2 === 'options' && segments.length === 3 && req.method === 'POST') {
+        if (!perms.vote_poll) return sendError(res, 403, 'Du darfst an dieser Umfrage nicht teilnehmen.');
+        if (guest.enable_event_poll !== true) return pollDisabled(res);
+        if (guest.event_poll_allow_add === false) {
+          return sendError(res, 403, 'Nur der Organisator kann Antworten hinzufügen.');
+        }
+        if (await ga.isRateLimited(pool, `guestpoll:${guest.id}`, 20, 600)) {
+          return sendError(res, 429, 'Zu viele neue Antworten. Bitte warte ein paar Minuten.');
+        }
+        const label = cleanPollText(body.label, MAX_POLL_OPTION_LENGTH);
+        if (!label || label.length > MAX_POLL_OPTION_LENGTH) {
+          return sendError(res, 400, `Antwort muss 1–${MAX_POLL_OPTION_LENGTH} Zeichen lang sein`);
+        }
+        const { rows: cnt } = await pool.query(
+          `SELECT COUNT(*)::int AS n FROM task_poll_options WHERE task_id = $1 AND occurrence_date IS NOT DISTINCT FROM $2::date`,
+          [guest.task_id, occ]
+        );
+        if (cnt[0].n >= MAX_POLL_OPTIONS) return sendError(res, 409, `Maximal ${MAX_POLL_OPTIONS} Antworten pro Umfrage.`);
+        await pool.query(
+          `INSERT INTO task_poll_options (task_id, occurrence_date, label, created_by_guest_id) VALUES ($1, $2, $3, $4)`,
+          [guest.task_id, occ, label, guest.id]
+        );
+        const view = await buildGuestView(pool, guest);
+        return res.status(201).json({ poll: view?.poll || null });
+      }
+
+      // DELETE /me/poll/:optionId – eigene Antwort entfernen
+      if (s1 === 'poll' && s2 && /^\d+$/.test(s2) && req.method === 'DELETE') {
+        if (!perms.vote_poll) return sendError(res, 403, 'Du darfst an dieser Umfrage nicht teilnehmen.');
+        if (guest.enable_event_poll !== true) return pollDisabled(res);
+        const { rowCount } = await pool.query(
+          `DELETE FROM task_poll_options
+            WHERE id = $1 AND task_id = $2 AND occurrence_date IS NOT DISTINCT FROM $3::date
+              AND created_by_guest_id = $4`,
+          [toInt(s2), guest.task_id, occ, guest.id]
+        );
+        if (!rowCount) return sendError(res, 403, 'Nur wer die Antwort angelegt hat, kann sie löschen.');
+        const view = await buildGuestView(pool, guest);
+        return res.json({ poll: view?.poll || null });
+      }
+
+      if (s1 === 'poll' && s2 && /^\d+$/.test(s2) && req.method === 'POST') {
         if (!perms.vote_poll) return sendError(res, 403, 'Du darfst an dieser Umfrage nicht teilnehmen.');
         if (guest.enable_event_poll !== true) return pollDisabled(res);
         const { rows } = await pool.query(

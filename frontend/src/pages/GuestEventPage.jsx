@@ -479,12 +479,29 @@ export default function GuestEventPage() {
   ) : null;
 
   // Umfrage (wie bei WhatsApp): nur wenn der Organisator sie aktiviert hat.
-  // Gaeste ergaenzen keine Antworten.
+  // Gaeste ergaenzen Antworten, wenn sie abstimmen duerfen und der Organisator
+  // "Teilnehmer duerfen Antworten ergaenzen" eingeschaltet hat.
+  const applyPollRes = (res) => { if (res?.poll && pendingRef.current === 1) setView((v) => ({ ...v, poll: res.poll })); };
+  const canAddPoll = perms.vote_poll === true && view.poll?.allow_add !== false;
   const pollCard = perms.view_poll && view.poll && view.poll.enabled ? (
     <EventPollCard
       poll={view.poll}
       canVote={perms.vote_poll === true}
-      onVote={(o, vote) => actNow(
+      canDelete={(o) => perms.vote_poll === true && o.can_delete === true}
+      onDelete={(o) => {
+        if (!window.confirm(`Antwort „${o.label}“ löschen? Die Stimmen dafür gehen verloren.`)) return;
+        actNow(
+          (v) => ({ ...v, poll: { ...v.poll, options: (v.poll.options || []).filter((x) => x.id !== o.id) } }),
+          () => guestApi.deletePollOption(guestToken, o.id),
+          applyPollRes,
+        );
+      }}
+      onAdd={canAddPoll ? (label) => actNow(
+        (v) => ({ ...v, poll: { ...v.poll, options: [...(v.poll.options || []), { id: `tmp_${Date.now()}`, label, count: 0, mine: false, voters: [], can_delete: false }] } }),
+        () => guestApi.addPollOption(guestToken, label),
+        applyPollRes,
+      ) : undefined}
+      onVote={(o, vote) => String(o.id).startsWith('tmp_') ? undefined : actNow(
         (v) => ({ ...v, poll: applyPollVote(v.poll, o, vote, me) }),
         () => guestApi.votePoll(guestToken, o.id, vote),
         // Nur die Antwort der letzten Anfrage uebernehmen (schnelles Umklicken)
