@@ -14,6 +14,7 @@ import { getPublicAppOrigin } from '../utils/api';
 import { GUEST_DURATIONS, formatRemaining, buildGuestInviteText } from '../lib/guestAccess';
 import AvatarBadge from '../components/AvatarBadge';
 import EventItemsCard from '../components/EventItemsCard';
+import EventPollCard, { applyPollVote } from '../components/EventPollCard';
 import PeekingBuddies from '../components/PeekingBuddies';
 import AttachmentViewer from '../components/AttachmentViewer';
 import '../components/GuestAccess.css';
@@ -475,6 +476,20 @@ export default function GuestEventPage() {
     />
   ) : null;
 
+  // Umfrage (wie bei WhatsApp): nur wenn der Organisator sie aktiviert hat.
+  // Abstimmen mit dem Recht "An Umfrage teilnehmen"; Gaeste ergaenzen keine Antworten.
+  const pollCard = view.poll && view.poll.enabled ? (
+    <EventPollCard
+      poll={view.poll}
+      canVote={perms.vote === true}
+      onVote={(o, vote) => actNow(
+        (v) => ({ ...v, poll: applyPollVote(v.poll, o, vote, me) }),
+        () => guestApi.votePoll(guestToken, o.id, vote),
+        (res) => { if (res?.poll) setView((v) => ({ ...v, poll: res.poll })); },
+      )}
+    />
+  ) : null;
+
   // Nur vorhanden, wenn der Organisator Aufgaben aktiviert hat
   const itemsCard = perms.view_items && Array.isArray(view.items) ? (
     <EventItemsCard
@@ -628,6 +643,7 @@ export default function GuestEventPage() {
           )}
 
           {isMobile && voteCard}
+          {isMobile && pollCard}
           {isMobile && itemsCard}
 
           {perms.view_files && Array.isArray(view.files) && view.files.length > 0 && (() => {
@@ -703,6 +719,7 @@ export default function GuestEventPage() {
 
         <div className="task-detail-aside">
           {!isMobile && voteCard}
+          {!isMobile && pollCard}
           {!isMobile && itemsCard}
 
           {perms.view_participants && Array.isArray(view.participants) && (

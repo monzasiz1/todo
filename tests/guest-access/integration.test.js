@@ -180,6 +180,37 @@ test('Gastzugaenge: Abnahmeszenarien 1–13 (echte DB)', { skip }, async (t) => 
   assert.equal((await call({ method: 'PATCH', path: `me/items/${cake.id}`, headers: guest(daniel), body: { done: false } })).statusCode, 403);
   assert.equal((await call({ method: 'PATCH', path: `me/items/${cake.id}`, headers: guest(daniel), body: { claim: true } })).statusCode, 409);
   assert.equal((await call({ method: 'PATCH', path: `me/items/${garland.id}`, headers: guest(daniel), body: { claim: true } })).statusCode, 200);
+
+  // 8b. Umfrage zum Termin (wie bei WhatsApp): optional, Einzel-/Mehrfachauswahl
+  assert.equal((await call({ method: 'POST', path: 'poll/options', headers: asMax, body: { taskId: party.id, label: 'Pizza' } })).statusCode, 409);
+  assert.equal('poll' in (await call({ path: 'me', headers: guest(sarah) })).body, false, 'ohne Aktivierung keine Umfrage');
+  assert.equal((await call({ method: 'PUT', path: 'poll/settings', headers: asLisa, body: { taskId: party.id, enabled: true } })).statusCode, 403);
+  const pollOn = await call({ method: 'PUT', path: 'poll/settings', headers: asMax,
+    body: { taskId: party.id, enabled: true, question: 'Was essen wir?', allow_add: false } });
+  assert.equal(pollOn.statusCode, 200, JSON.stringify(pollOn.body));
+  assert.equal(pollOn.body.question, 'Was essen wir?');
+  await call({ method: 'POST', path: 'poll/options', headers: asMax, body: { taskId: party.id, label: 'Pizza' } });
+  const [pizza, grill] = (await call({ method: 'POST', path: 'poll/options', headers: asMax, body: { taskId: party.id, label: 'Grillen' } })).body.options;
+  //    ohne Freigabe duerfen Mitglieder keine Antworten ergaenzen
+  assert.equal((await call({ method: 'POST', path: 'poll/options', headers: asLisa, body: { taskId: party.id, label: 'Sushi' } })).statusCode, 403);
+  //    Einzelauswahl: eine neue Stimme ersetzt die bisherige
+  await call({ method: 'POST', path: `poll/${pizza.id}`, headers: asLisa, body: { vote: true } });
+  const switched = await call({ method: 'POST', path: `poll/${grill.id}`, headers: asLisa, body: { vote: true } });
+  assert.equal(switched.statusCode, 200, JSON.stringify(switched.body));
+  assert.deepEqual(switched.body.options.map((o) => [o.label, o.count, o.mine]), [['Pizza', 0, false], ['Grillen', 1, true]]);
+  //    Gast stimmt ab
+  const guestPoll = await call({ method: 'POST', path: `me/poll/${pizza.id}`, headers: guest(sarah), body: { vote: true } });
+  assert.equal(guestPoll.statusCode, 200, JSON.stringify(guestPoll.body));
+  assert.equal(guestPoll.body.poll.options.find((o) => o.id === pizza.id).mine, true);
+  //    Mehrfachauswahl: beide Stimmen bleiben
+  await call({ method: 'PUT', path: 'poll/settings', headers: asMax, body: { taskId: party.id, multi: true } });
+  const both = await call({ method: 'POST', path: `poll/${pizza.id}`, headers: asLisa, body: { vote: true } });
+  assert.deepEqual(both.body.options.map((o) => o.mine), [true, true]);
+  assert.equal(both.body.voter_count, 2);
+  assert.ok(both.body.options[0].voters.some((p) => p.name === 'Sarah' && p.is_guest));
+  //    Stimme zuruecknehmen
+  const undone = await call({ method: 'POST', path: `poll/${pizza.id}`, headers: asLisa, body: { vote: false } });
+  assert.equal(undone.body.options.find((o) => o.id === pizza.id).mine, false);
   // persoenlicher Link: dritte Person kommt nicht rein
   const stranger = await call({ method: 'POST', path: 'join', body: { token: token2, name: 'Fremder' } });
   assert.equal(stranger.statusCode, 409);

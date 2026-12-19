@@ -44,7 +44,7 @@ import { de } from 'date-fns/locale';
 const TaskEditModal = lazy(() => import('./TaskEditModal'));
 const ShareTaskSheet = lazy(() => import('./ShareTaskSheet'));
 const GuestAccessSheet = lazy(() => import('./GuestAccessSheet'));
-import EventGuestsSection, { EventItemsSection } from './EventGuestsSection';
+import EventGuestsSection, { EventItemsSection, EventPollSection } from './EventGuestsSection';
 import TaskAttachments from './TaskAttachments';
 import AvatarBadge from './AvatarBadge';
 import DeleteTaskChoiceModal from './DeleteTaskChoiceModal';
@@ -1600,6 +1600,14 @@ export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pa
         {isMobile && task.enable_group_rsvp === true && (!task.group_id || isGroupMember) && renderVoteSection()}
 
         {isMobile && isEvent && (
+          <EventPollSection
+            taskId={task.id}
+            enabledHint={task.enable_event_poll === true}
+            refreshKey={guestRefreshKey + liveTick}
+          />
+        )}
+
+        {isMobile && isEvent && (
           <EventItemsSection
             taskId={task.id}
             enabledHint={task.enable_event_items === true}
@@ -1945,6 +1953,14 @@ export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pa
         )}
 
         {!isMobile && task.enable_group_rsvp === true && (!task.group_id || isGroupMember) && renderVoteSection()}
+
+        {!isMobile && isEvent && (
+          <EventPollSection
+            taskId={task.id}
+            enabledHint={task.enable_event_poll === true}
+            refreshKey={guestRefreshKey + liveTick}
+          />
+        )}
 
         {!isMobile && isEvent && (
           <EventItemsSection

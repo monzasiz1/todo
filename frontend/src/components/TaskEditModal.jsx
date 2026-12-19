@@ -6,6 +6,7 @@ import { useFriendsStore } from '../store/friendsStore';
 import { useGroupStore } from '../store/groupStore';
 import { useAuthStore } from '../store/authStore';
 import { canAttachFiles } from '../lib/groupTaskAccess';
+import EventPollSettingsFields from './EventPollSettingsFields';
 import { api } from '../utils/api';
 import {
   X, Check, Calendar, CalendarCheck, Clock, Tag, Flag, FileText, Bell,
@@ -262,6 +263,10 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
   // Detailansicht mit; fehlt er, wird er nachgeladen.
   const [enableEventItems, setEnableEventItems] = useState(task.enable_event_items === true);
   const initialEventItemsRef = useRef(typeof task.enable_event_items === 'boolean' ? task.enable_event_items : null);
+  // Umfrage zum Termin (wie bei WhatsApp): Stand wird nachgeladen,
+  // gespeichert wird nur, was sich geaendert hat.
+  const [pollSettings, setPollSettings] = useState({ enabled: false, question: '', multi: false, allow_add: true });
+  const initialPollRef = useRef(null);
   const [showGroups, setShowGroups] = useState(!!task.group_id);
 
   const [saving, setSaving] = useState(false);
@@ -325,6 +330,24 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
           }
         } catch {
           // Gast-/Aufgaben-Funktion nicht verfuegbar – Schalter bleibt aus
+        }
+      }
+
+      if ((task.type || 'task') === 'event') {
+        try {
+          const p = await api.getEventPoll(task.id);
+          if (mounted && p) {
+            const loaded = {
+              enabled: p.enabled === true,
+              question: p.question || '',
+              multi: p.multi === true,
+              allow_add: p.allow_add !== false,
+            };
+            initialPollRef.current = loaded;
+            setPollSettings(loaded);
+          }
+        } catch {
+          // Umfrage nicht verfuegbar – Schalter bleibt aus
         }
       }
     };
@@ -539,6 +562,28 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
         } catch (err) {
           partialError = true;
           addToast(err.message || 'Aufgaben-Einstellung konnte nicht gespeichert werden', 'error');
+        }
+      }
+
+      // 5. Umfrage: nur geaenderte Einstellungen senden
+      if (taskType === 'event') {
+        const before = initialPollRef.current || { enabled: false, question: '', multi: false, allow_add: true };
+        const changes = {};
+        if (pollSettings.enabled !== before.enabled) changes.enabled = pollSettings.enabled;
+        if (pollSettings.enabled) {
+          if (pollSettings.question.trim() !== (before.question || '').trim()) changes.question = pollSettings.question.trim();
+          if (pollSettings.multi !== before.multi) changes.multi = pollSettings.multi;
+          if (pollSettings.allow_add !== before.allow_add) changes.allow_add = pollSettings.allow_add;
+        }
+        if (Object.keys(changes).length > 0) {
+          try {
+            await api.updateEventPollSettings(seriesTaskId, changes);
+            initialPollRef.current = { ...before, ...changes, question: changes.question ?? before.question };
+            finalTask = { ...finalTask, enable_event_poll: pollSettings.enabled };
+          } catch (err) {
+            partialError = true;
+            addToast(err.message || 'Umfrage-Einstellung konnte nicht gespeichert werden', 'error');
+          }
         }
       }
 
@@ -1051,6 +1096,9 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
                     onClick={() => setEnableEventItems((v) => !v)}
                   />
                 </label>
+              )}
+              {taskType === 'event' && (
+                <EventPollSettingsFields value={pollSettings} onChange={setPollSettings} />
               )}
           </div>
 

@@ -932,6 +932,18 @@ export const api = {
   getTaskGuests: (taskId) =>
     request(`/guest-access/participants?taskId=${encodeURIComponent(taskId)}`),
 
+  // Umfrage zum Termin (wie bei WhatsApp: Frage + Antworten, alle stimmen ab)
+  getEventPoll: (taskId) =>
+    request(`/guest-access/poll?taskId=${encodeURIComponent(taskId)}`, { cache: 'no-store' }),
+  updateEventPollSettings: (taskId, settings) =>
+    request('/guest-access/poll/settings', { method: 'PUT', body: JSON.stringify({ taskId, ...settings }) }),
+  addEventPollOption: (taskId, label) =>
+    request('/guest-access/poll/options', { method: 'POST', body: JSON.stringify({ taskId, label }) }),
+  voteEventPoll: (optionId, vote) =>
+    request(`/guest-access/poll/${optionId}`, { method: 'POST', body: JSON.stringify({ vote: vote === true }) }),
+  deleteEventPollOption: (optionId) =>
+    request(`/guest-access/poll/${optionId}`, { method: 'DELETE' }),
+
   // Aufgaben zum Termin (Mitglieder und Gaeste koennen uebernehmen)
   getEventItems: (taskId) =>
     request(`/guest-access/items?taskId=${encodeURIComponent(taskId)}`, { cache: 'no-store' }),
