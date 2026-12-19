@@ -4,6 +4,7 @@ const storage = require('./_lib/storage');
 const { sendPushToUser } = require('./_lib/pushService');
 const { broadcast: rtBroadcast } = require('./_lib/realtimeBroadcast');
 const { hasTable, hasColumn } = require('./_lib/schemaOnce');
+const { getGroupMuted, setGroupMuted } = require('./_lib/groupMute');
 
 // Leichter Trigger an alle, die den Chat dieser Gruppe gerade offen haben
 // (Topic 'rt-group-<id>', siehe frontend/src/lib/groupRealtime.js).
@@ -870,6 +871,14 @@ module.exports = async function handler(req, res) {
       const memberPerms = await getGroupMemberPerms(pool, groupId);
       const customRoles = await getGroupCustomRoles(pool, groupId);
 
+      // Eigener Stumm-Schalter fuer Push-Mitteilungen dieser Gruppe.
+      let notificationsMuted = false;
+      try {
+        notificationsMuted = await getGroupMuted(pool, groupId, user.id);
+      } catch (muteErr) {
+        console.warn('[groups] mute lookup failed:', muteErr.message);
+      }
+
       // Abstimmungszahlen (Zusagen/Absagen/Offen) wie im Dashboard mitliefern,
       // sonst zeigt die Gruppenliste bei Terminen mit Abstimmung ueberall 0.
       let groupTasks = sanitizePersonalCategoryForViewer(tasksResult.rows, user.id);
@@ -888,10 +897,12 @@ module.exports = async function handler(req, res) {
           chat_available: (await getUserPlan(pool, groupResult.rows[0].created_by)) === 'team',
           member_permissions: memberPerms,
           custom_roles: customRoles,
+          notifications_muted: notificationsMuted,
         },
         members: membersResult.rows,
         tasks: groupTasks,
         myRole: membership.role,
+        notificationsMuted,
         subgroups: subgroupsResult.rows,
         memberPermissions: memberPerms,
         customRoles: customRoles,
@@ -899,6 +910,23 @@ module.exports = async function handler(req, res) {
     } catch (err) {
       console.error('Group detail error:', err);
       return res.status(500).json({ error: 'Fehler beim Laden der Gruppe' });
+    }
+  }
+
+  // ============================================
+  // PUT /api/groups/:id/notifications — Push dieser Gruppe an/aus (eigenes Mitglied)
+  // ============================================
+  if (segments.length === 2 && segments[1] === 'notifications' && req.method === 'PUT') {
+    try {
+      const groupId = segments[0];
+      const membership = await getMembership(groupId);
+      if (!membership) return res.status(403).json({ error: 'Kein Mitglied dieser Gruppe' });
+      const muted = req.body?.muted === true;
+      await setGroupMuted(pool, groupId, user.id, muted);
+      return res.json({ success: true, notificationsMuted: muted });
+    } catch (err) {
+      console.error('Group notifications toggle error:', err);
+      return res.status(500).json({ error: 'Einstellung konnte nicht gespeichert werden' });
     }
   }
 

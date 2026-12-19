@@ -42884,3 +42884,32 @@ html[data-theme="dark"] .bq-auth-switch button.bq-auth-back-link {
     max-width: 140px !important;
   }
 }
+
+/* Gruppe: Push-Mitteilungen an/aus (Chip im Gruppenkopf) */
+.group-notif-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 25px;
+  padding: 0 10px 0 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 199, 89, 0.35);
+  background: rgba(52, 199, 89, 0.12);
+  color: #1f8a47;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+.group-notif-chip:hover { background: rgba(52, 199, 89, 0.2); }
+.group-notif-chip.is-muted {
+  border-color: rgba(142, 142, 147, 0.35);
+  background: rgba(142, 142, 147, 0.14);
+  color: var(--text-secondary, #636366);
+}
+.group-notif-chip.is-muted:hover { background: rgba(142, 142, 147, 0.22); }
+.group-notif-chip:disabled { opacity: 0.6; cursor: default; }
+html[data-theme="dark"] .group-notif-chip:not(.is-muted) { color: #4cd964; }

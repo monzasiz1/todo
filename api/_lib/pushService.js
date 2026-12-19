@@ -2,6 +2,7 @@
 const { getPool } = require('./db');
 const { isApnsConfigured, sendApnsNotifications } = require('./apns');
 const { ensureNotificationRefColumn } = require('./notificationRef');
+const { isGroupMutedForUser } = require('./groupMute');
 
 // VAPID keys aus Environment Variables
 const VAPID_PUBLIC = process.env.VAPID_PUBLIC_KEY;
@@ -87,6 +88,12 @@ async function sendPushToUser(userId, payload, type, taskId = null, groupId = nu
   }
 
   // ─── STEP 2: Try push delivery ───────────────────────────────────────────
+  // Gruppe vom Nutzer stummgeschaltet: nur in der Glocke, kein Push.
+  if (groupId != null && (await isGroupMutedForUser(pool, groupId, userId, type))) {
+    console.log(`[pushService] group ${groupId} muted for user ${userId} — no push for ${type}`);
+    return 0;
+  }
+
   let subs = [];
   try {
     const result = await pool.query(

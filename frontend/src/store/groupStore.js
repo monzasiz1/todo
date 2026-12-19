@@ -162,7 +162,10 @@ export const useGroupStore = create((set, get) => ({
   updateGroup: async (id, updates) => {
     const data = await api.updateGroup(id, updates);
     set((s) => ({
-      currentGroup: data.group,
+      // Eigene Felder (z. B. notifications_muted) behalten, die das Update nicht liefert.
+      currentGroup: s.currentGroup && String(s.currentGroup.id) === String(id)
+        ? { ...s.currentGroup, ...data.group }
+        : data.group,
       groups: s.groups.map(g => g.id === id ? { ...g, ...data.group } : g),
       groupDetailsById: {
         ...(s.groupDetailsById || {}),
@@ -175,6 +178,29 @@ export const useGroupStore = create((set, get) => ({
       },
     }));
     return data.group;
+  },
+
+  // Push-Mitteilungen dieser Gruppe fuer mich an/aus (optimistisch).
+  setGroupNotificationsMuted: async (groupId, muted) => {
+    const key = String(groupId);
+    const apply = (value) => set((s) => {
+      const isCurrent = s.currentGroup && String(s.currentGroup.id) === key;
+      const nextCurrent = isCurrent ? { ...s.currentGroup, notifications_muted: value } : s.currentGroup;
+      const detail = s.groupDetailsById?.[key];
+      return {
+        currentGroup: nextCurrent,
+        groupDetailsById: detail
+          ? { ...s.groupDetailsById, [key]: { ...detail, group: { ...(detail.group || {}), notifications_muted: value } } }
+          : s.groupDetailsById,
+      };
+    });
+    apply(muted === true);
+    try {
+      await api.setGroupNotificationsMuted(groupId, muted === true);
+    } catch (err) {
+      apply(muted !== true);
+      throw err;
+    }
   },
 
   deleteGroup: async (id) => {

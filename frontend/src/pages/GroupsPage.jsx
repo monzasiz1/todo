@@ -13,7 +13,7 @@ import {
   Users, UserPlus, Globe, Plus, Hash, Copy, Check, ChevronRight, ChevronDown, Crown,
   Shield, UserMinus, Settings, Trash2, LogOut, X,
   Calendar, CalendarCheck, Clock, Flag, Search, ArrowLeft, ListTodo,
-  Camera, Tag, AlertTriangle, Pencil, ChevronsDown, ThumbsUp, Bell, EyeOff, RotateCcw,
+  Camera, Tag, AlertTriangle, Pencil, ChevronsDown, ThumbsUp, Bell, BellOff, EyeOff, RotateCcw,
   Activity, CalendarClock, Sparkles,
   MessageCircle, FileText, Save, Palette, Wallet,
 } from 'lucide-react';
@@ -1035,10 +1035,26 @@ function GroupDetail({ groupId, onBack }) {
   const {
     currentGroup, members, groupTasks, myRole, subgroups, loading,
     fetchGroup, changeMemberRole, removeMember, deleteGroup, updateGroup,
-    updateGroupPermissions,
+    updateGroupPermissions, setGroupNotificationsMuted,
   } = useGroupStore();
   const { user } = useAuthStore();
   const addToast = useTaskStore((s) => s.addToast);
+  const [notifSaving, setNotifSaving] = useState(false);
+  const toggleGroupNotifications = async () => {
+    if (notifSaving || !currentGroup) return;
+    const nextMuted = currentGroup.notifications_muted !== true;
+    setNotifSaving(true);
+    try {
+      await setGroupNotificationsMuted(currentGroup.id, nextMuted);
+      addToast(nextMuted
+        ? 'Keine Mitteilungen mehr von dieser Gruppe'
+        : 'Mitteilungen dieser Gruppe sind wieder an');
+    } catch (err) {
+      addToast(err?.message || 'Einstellung konnte nicht gespeichert werden', 'error');
+    } finally {
+      setNotifSaving(false);
+    }
+  };
   const fetchTasks = useTaskStore((s) => s.fetchTasks);
   const restoreDismissedTask = useTaskStore((s) => s.restoreDismissedTask);
   const { detailTask, openTask, closeTask } = useOpenTask();
@@ -1362,6 +1378,20 @@ function GroupDetail({ groupId, onBack }) {
                   {copied ? <Check size={13} /> : <Copy size={13} />}
                 </button>
               )}
+              {/* Push-Mitteilungen dieser Gruppe fuer mich an/aus */}
+              <button
+                type="button"
+                className={`group-notif-chip${currentGroup.notifications_muted ? ' is-muted' : ''}`}
+                onClick={toggleGroupNotifications}
+                disabled={notifSaving}
+                aria-pressed={currentGroup.notifications_muted !== true}
+                title={currentGroup.notifications_muted
+                  ? 'Mitteilungen dieser Gruppe einschalten'
+                  : 'Mitteilungen dieser Gruppe stummschalten'}
+              >
+                {currentGroup.notifications_muted ? <BellOff size={13} /> : <Bell size={13} />}
+                {currentGroup.notifications_muted ? 'Stumm' : 'Mitteilungen an'}
+              </button>
             </div>
           </div>
         </div>
