@@ -939,19 +939,23 @@ export default function SharedSpendingPage() {
         )}
 
         {!loading && acceptedGroups.length === 0 && !activeGroup && !detailLoading && (
-          <div className="spending-empty-main">
-            <Sparkles size={28} />
-            <h3>Noch keine Gruppe</h3>
+          <div className="bq-groups-empty spending-empty-state">
+            <div className="bq-groups-empty-icon"><Wallet size={30} /></div>
+            <h3>Noch keine Budget-Gruppe</h3>
             <p>Lege deine erste Budget-Gruppe an, lade Freunde ein und teile Kosten live.</p>
-            <button type="button" className="sankey-btn sankey-btn-primary" onClick={() => setShowCreate(true)}>
-              <Plus size={16} /> Erste Gruppe anlegen
+            <button type="button" className="bq-groups-action is-primary" style={{ marginTop: 14 }} onClick={() => setShowCreate(true)}>
+              <span className="bq-groups-action-ico"><Plus size={16} /></span>
+              <span className="bq-groups-action-text">
+                <strong>Erste Gruppe anlegen</strong>
+                <small>In 30 Sekunden startklar</small>
+              </span>
             </button>
           </div>
         )}
 
         {!activeGroup && !detailLoading && acceptedGroups.length > 0 && (
-          <div className="spending-empty-main">
-            <Sparkles size={28} />
+          <div className="bq-groups-empty spending-empty-state">
+            <div className="bq-groups-empty-icon"><Users size={30} /></div>
             <h3>Wähle eine Gruppe</h3>
             <p>Tippe oben auf eine Gruppe, um Ausgaben & Einnahmen zu sehen.</p>
           </div>
