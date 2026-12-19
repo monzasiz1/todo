@@ -902,3 +902,25 @@ button.gv-people-more {
   background: color-mix(in srgb, var(--card-solid) 88%, transparent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 22px rgba(0, 0, 0, 0.12);
 }
+
+/* Gruppierte Anordnung: rechte Spalte (Leute & Austausch) fuellt die Hoehe,
+   die Kommentare wachsen bis nach unten – wie ein Chat am Rand. */
+@media (min-width: 1280px) {
+  .gv-app:not(.is-mobile) .gv-detail.task-detail-modal {
+    grid-template-columns: minmax(360px, 0.9fr) minmax(0, 1.7fr);
+  }
+  .gv-detail .task-detail-aside.gv-aside-wide { padding: 20px; }
+}
+.gv-aside-cols.is-grouped {
+  flex: 1 0 auto;
+  align-items: stretch;
+}
+.gv-aside-cols.is-grouped > .gv-aside-col:last-child > .task-detail-comments-section {
+  flex: 1 1 auto;
+}
+/* "Gastzugang beenden" links unter den Infos */
+.gv-detail .task-detail-main > .gv-leave {
+  display: flex;
+  justify-content: center;
+  padding: 0 24px 24px;
+}
