@@ -526,6 +526,9 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
       }
 
       let finalTask = updatedTask || task;
+      // Teilfehler (z. B. Aufgaben-Schalter abgelehnt): dann NICHT zusaetzlich
+      // "Änderungen gespeichert" melden – sonst widersprechen sich die Hinweise.
+      let partialError = false;
 
       // 4. Aufgaben zum Termin ein-/ausschalten (eigener Endpunkt)
       if (taskType === 'event' && enableEventItems !== (initialEventItemsRef.current === true)) {
@@ -534,6 +537,7 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
           initialEventItemsRef.current = enableEventItems;
           finalTask = { ...finalTask, enable_event_items: enableEventItems };
         } catch (err) {
+          partialError = true;
           addToast(err.message || 'Aufgaben-Einstellung konnte nicht gespeichert werden', 'error');
         }
       }
@@ -558,12 +562,13 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
             };
             addToast('Teams-Meeting erstellt');
           } catch (err) {
+            partialError = true;
             addToast(err.message || 'Teams-Meeting konnte nicht erstellt werden', 'error');
           }
         }
       }
 
-      addToast('Änderungen gespeichert');
+      if (!partialError) addToast('Änderungen gespeichert');
 
       onSaved?.(finalTask);
       
