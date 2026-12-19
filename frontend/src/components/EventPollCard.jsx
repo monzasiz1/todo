@@ -18,6 +18,7 @@ export default function EventPollCard({
   onVote,
   onDelete,
   onAdd, // ohne onAdd kein Eingabefeld (z. B. Gaeste oder Hinzufuegen gesperrt)
+  addPlaceholder = 'Antwort hinzufügen, z. B. Pizza',
 }) {
   const [newLabel, setNewLabel] = useState('');
   const options = Array.isArray(poll?.options) ? poll.options : [];
@@ -101,7 +102,7 @@ export default function EventPollCard({
         <div className="ev-items-add ev-poll-add">
           <input
             className="ga-input" value={newLabel} maxLength={120}
-            placeholder="Antwort hinzufügen, z. B. Pizza"
+            placeholder={addPlaceholder}
             aria-label="Antwort hinzufügen"
             onChange={(e) => setNewLabel(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }}

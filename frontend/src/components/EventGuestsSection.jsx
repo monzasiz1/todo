@@ -116,22 +116,30 @@ export function EventPollSection({ taskId, enabledHint, refreshKey = 0, onEnable
 
   useEffect(() => { load(); }, [load, refreshKey]);
 
-  const run = async (optimistic, fn, fallbackMsg) => {
+  // Aenderungen sofort anzeigen, an den Server aber nacheinander senden.
+  // Eine Server-Antwort uebernimmt nur die letzte Anfrage, sonst wuerde ein
+  // schnelles Umklicken von einer verspaeteten Antwort zurueckgesetzt.
+  const queueRef = useRef(Promise.resolve());
+  const run = (optimistic, fn, fallbackMsg) => {
     versionRef.current += 1;
     pendingRef.current += 1;
     if (optimistic) setPoll((p) => { const n = optimistic(p); pollCache.set(cacheKey, n); return n; });
-    let failed = false;
-    try {
-      const res = await fn();
-      versionRef.current += 1;
-      if (res && Array.isArray(res.options)) commit(res);
-    } catch (err) {
-      failed = true;
-      addToast?.(err?.message || fallbackMsg, 'error');
-    } finally {
-      pendingRef.current -= 1;
-    }
-    if (failed) load();
+    const job = queueRef.current.then(async () => {
+      let failed = false;
+      try {
+        const res = await fn();
+        versionRef.current += 1;
+        if (pendingRef.current === 1 && res && Array.isArray(res.options)) commit(res);
+      } catch (err) {
+        failed = true;
+        addToast?.(err?.message || fallbackMsg, 'error');
+      } finally {
+        pendingRef.current -= 1;
+      }
+      if (failed) load();
+    });
+    queueRef.current = job.catch(() => {});
+    return job;
   };
 
   if (!poll?.enabled) return null;
@@ -145,7 +153,10 @@ export function EventPollSection({ taskId, enabledHint, refreshKey = 0, onEnable
       className={className}
       poll={poll}
       canDelete={(o) => o.can_delete === true}
-      onVote={(o, vote) => run(
+      addPlaceholder={poll.can_manage && poll.allow_add === false
+        ? 'Antwort hinzufügen (nur Organisatoren)'
+        : undefined}
+      onVote={(o, vote) => String(o.id).startsWith('tmp_') ? undefined : run(
         (p) => applyPollVote(p, o, vote, meVoter),
         () => api.voteEventPoll(o.id, vote),
         'Stimme konnte nicht gespeichert werden',

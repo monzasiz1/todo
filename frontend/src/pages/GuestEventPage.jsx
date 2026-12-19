@@ -487,7 +487,8 @@ export default function GuestEventPage() {
       onVote={(o, vote) => actNow(
         (v) => ({ ...v, poll: applyPollVote(v.poll, o, vote, me) }),
         () => guestApi.votePoll(guestToken, o.id, vote),
-        (res) => { if (res?.poll) setView((v) => ({ ...v, poll: res.poll })); },
+        // Nur die Antwort der letzten Anfrage uebernehmen (schnelles Umklicken)
+        (res) => { if (res?.poll && pendingRef.current === 1) setView((v) => ({ ...v, poll: res.poll })); },
       )}
     />
   ) : null;
