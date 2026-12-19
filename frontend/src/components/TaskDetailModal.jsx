@@ -49,7 +49,7 @@ import TaskAttachments from './TaskAttachments';
 import AvatarBadge from './AvatarBadge';
 import DeleteTaskChoiceModal from './DeleteTaskChoiceModal';
 import { isRecurringTask, getSeriesParentId, getRecurrenceLabel } from '../lib/taskSeries';
-import { canEditTask } from '../lib/groupTaskAccess';
+import { canEditTask, canManageGroupNotes } from '../lib/groupTaskAccess';
 
 // ── Abstimmung: sofort anzeigen statt nachladen ─────────────────────────
 // Die Aufgabe bringt die Zahlen (und die eigene Stimme) schon aus der Liste
@@ -649,6 +649,7 @@ export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pa
   // Bearbeiten nur, wenn die Rolle es erlaubt (eigene/fremde Eintraege, siehe
   // lib/groupTaskAccess) – nicht erst anbieten und dann "Keine Berechtigung".
   const canEdit = canEditTask(task, { isOwner: isOwnerResolved, groups: groupsFromStore });
+  const canManageNotes = canManageGroupNotes(task, groupsFromStore);
   // Komplett loeschen: eigener Eintrag mit Bearbeiten-Recht oder Gruppen-Admin.
   const canFullDeleteTask = (isOwnerResolved && canEdit) || isGroupAdminTask;
   const isExternallySharedTask = !isOwnerResolved && (!task?.group_id || !isGroupMember);
@@ -1545,6 +1546,7 @@ export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pa
           pickerQuery={notePickerQuery}
           setPickerQuery={setNotePickerQuery}
           currentUserId={currentUserId}
+          canManageNotes={canManageNotes}
         />
 
         {task.location && task.location.trim() && showMapChoice && createPortal(
@@ -2183,7 +2185,7 @@ function resolveTaskLinkId(task) {
   return parentId || rawId;
 }
 
-function LinkedNotesSection({ task, notesAll, updateNoteStore, onOpenNote, pickerOpen, setPickerOpen, pickerQuery, setPickerQuery, currentUserId }) {
+function LinkedNotesSection({ task, notesAll, updateNoteStore, onOpenNote, pickerOpen, setPickerOpen, pickerQuery, setPickerQuery, currentUserId, canManageNotes = true }) {
   const taskLinkId = useMemo(() => resolveTaskLinkId(task), [task]);
 
   const linkedNotes = useMemo(() => {
@@ -2290,6 +2292,8 @@ function LinkedNotesSection({ task, notesAll, updateNoteStore, onOpenNote, picke
         </div>
       )}
 
+      {/* Ohne Rolle "Notizen verwalten" kein Anheften (Server lehnt es ab). */}
+      {canManageNotes && (
       <div className="task-detail-notes-add-wrap">
         <button
           type="button"
@@ -2363,6 +2367,7 @@ function LinkedNotesSection({ task, notesAll, updateNoteStore, onOpenNote, picke
           getPortalRoot()
         )}
       </div>
+      )}
     </div>
   );
 }

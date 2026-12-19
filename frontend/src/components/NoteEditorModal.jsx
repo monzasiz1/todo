@@ -358,7 +358,11 @@ export default function NoteEditorModal({ note, onClose, onUpdate, onDelete, onC
   // Edit-Permission haebelt einen extern gesetzten readOnly-Prop aus
   // (z.B. wenn TaskDetailModal die Note als "foreign" markiert, der User
   // sie aber via note_shares mit edit bearbeiten darf).
-  const readOnly = (readOnlyProp && !hasEditPermission) || (!isOwnerOfNote && !hasEditPermission);
+  // read_only vom Server (z. B. Team-Notiz ohne Rolle "Notizen verwalten")
+  // hat immer Vorrang.
+  const readOnly = (!isOwnerOfNote && note?.read_only === true)
+    || (readOnlyProp && !hasEditPermission)
+    || (!isOwnerOfNote && !hasEditPermission);
   const [saveState, setSaveState] = useState('idle'); // 'idle' | 'saving' | 'saved'
   const [taskPickerOpen, setTaskPickerOpen] = useState(false);
   const [taskQuery, setTaskQuery] = useState('');
