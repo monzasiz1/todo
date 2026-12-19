@@ -174,7 +174,7 @@ test('Link-Vorschau: Einladungstext mit Termin, ohne Gastnamen, HTML escaped', a
   assert.match(res.body, /Umfrage: „Was &lt;essen&gt; wir\?“/);
   assert.match(res.body, /Als Gast dabei/);
   // Grosses Vorschaubild fuer WhatsApp & Co.
-  assert.match(res.body, /og:image" content="[^"]+\/og\/guest-invite\.jpg"/);
+  assert.match(res.body, /og:image" content="[^"]+\/og\/guest-invite\.jpg(\?v=\d+)?"/);
   assert.match(res.body, /twitter:card" content="summary_large_image"/);
   assert.ok(!res.body.includes('<script>'));
   assert.ok(!res.body.includes('Sarah'), 'Label des Links bleibt privat');

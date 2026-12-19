@@ -1,92 +1,84 @@
+# Erzeugt das Vorschaubild fuer geteilte Gast-Links (1200x630, JPEG).
+# Aufbau zentriert: WhatsApp Web/Desktop zeigen nur ein quadratisches
+# Vorschaubild aus der Bildmitte (630x630) – Logo und Ueberschrift liegen
+# deshalb komplett in diesem Bereich, die Seiten sind nur Hintergrund.
+#
+#   powershell -File scripts/og-guest-invite.ps1 -Logo frontend/public/icons/icon-512.png -Out frontend/public/og/guest-invite.jpg
+#
+# Hinweis: Sonderzeichen nur als [char]-Code (PowerShell 5 liest das Skript
+# nicht als UTF-8). Variablennamen sind ohne Gross-/Kleinschreibung.
 param([string]$Logo, [string]$Out)
 Add-Type -AssemblyName System.Drawing
-$W = 1200; $H = 630
-$bmp = New-Object System.Drawing.Bitmap $W, $H
+$ImgW = 1200; $ImgH = 630
+$bmp = New-Object System.Drawing.Bitmap $ImgW, $ImgH
 $g = [System.Drawing.Graphics]::FromImage($bmp)
 $g.SmoothingMode = 'AntiAlias'
 $g.TextRenderingHint = 'AntiAliasGridFit'
 $g.InterpolationMode = 'HighQualityBicubic'
 
 function C($hex, $a = 255) { $c = [System.Drawing.ColorTranslator]::FromHtml($hex); [System.Drawing.Color]::FromArgb($a, $c.R, $c.G, $c.B) }
-function RoundRect($x, $y, $w, $h, $r) {
+function RoundRect($x, $y, $rw, $rh, $r) {
   $p = New-Object System.Drawing.Drawing2D.GraphicsPath
   $d = $r * 2
-  $p.AddArc($x, $y, $d, $d, 180, 90); $p.AddArc($x + $w - $d, $y, $d, $d, 270, 90)
-  $p.AddArc($x + $w - $d, $y + $h - $d, $d, $d, 0, 90); $p.AddArc($x, $y + $h - $d, $d, $d, 90, 90)
+  $p.AddArc($x, $y, $d, $d, 180, 90); $p.AddArc($x + $rw - $d, $y, $d, $d, 270, 90)
+  $p.AddArc($x + $rw - $d, $y + $rh - $d, $d, $d, 0, 90); $p.AddArc($x, $y + $rh - $d, $d, $d, 90, 90)
   $p.CloseFigure(); return $p
 }
-function Glow($cx, $cy, $r, $hex, $alpha) {
+function Glow($gx, $gy, $r, $hex, $alpha) {
   $p = New-Object System.Drawing.Drawing2D.GraphicsPath
-  $p.AddEllipse($cx - $r, $cy - $r, 2 * $r, 2 * $r)
+  $p.AddEllipse($gx - $r, $gy - $r, 2 * $r, 2 * $r)
   $b = New-Object System.Drawing.Drawing2D.PathGradientBrush $p
   $b.CenterColor = C $hex $alpha
   $b.SurroundColors = @([System.Drawing.Color]::FromArgb(0, 0, 0, 0))
   $g.FillPath($b, $p)
 }
+$center = New-Object System.Drawing.StringFormat
+$center.Alignment = 'Center'
+function Centered($text, $font, $brush, $top, $height) {
+  $g.DrawString($text, $font, $brush, (New-Object System.Drawing.RectangleF 0, $top, $ImgW, $height), $center)
+}
 
-# Hintergrund
-$bg = New-Object System.Drawing.Drawing2D.LinearGradientBrush (New-Object System.Drawing.Point 0, 0), (New-Object System.Drawing.Point $W, $H), (C '#0B1220'), (C '#16203A')
-$g.FillRectangle($bg, 0, 0, $W, $H)
-Glow 180 120 520 '#0A84FF' 70
-Glow 1120 600 520 '#7C5CFF' 60
-Glow 980 40 260 '#FF9F0A' 26
+# Hintergrund mit Lichtern links/rechts (ausserhalb des Quadrats)
+$bg = New-Object System.Drawing.Drawing2D.LinearGradientBrush (New-Object System.Drawing.Point 0, 0), (New-Object System.Drawing.Point $ImgW, $ImgH), (C '#0B1220'), (C '#16203A')
+$g.FillRectangle($bg, 0, 0, $ImgW, $ImgH)
+Glow 600 250 380 '#0A84FF' 80
+Glow 80 560 420 '#0A84FF' 55
+Glow 1130 80 420 '#7C5CFF' 60
+Glow 1080 600 300 '#FF9F0A' 26
 
-# Karte
-$card = RoundRect 48 48 ($W - 96) ($H - 96) 36
-$g.FillPath((New-Object System.Drawing.SolidBrush (C '#FFFFFF' 10)), $card)
-$g.DrawPath((New-Object System.Drawing.Pen (C '#FFFFFF' 28), 2), $card)
-
-# Logo mit Schatten
+# Logo mittig mit weichem Leuchten
 $logoImg = [System.Drawing.Image]::FromFile($Logo)
-$lx = 104; $ly = 175; $ls = 280
-for ($i = 6; $i -ge 1; $i--) {
-  $sh = RoundRect ($lx - $i * 2) ($ly + 10 - $i * 2 + 6) ($ls + $i * 4) ($ls + $i * 4) (60 + $i * 2)
-  $g.FillPath((New-Object System.Drawing.SolidBrush (C '#0A84FF' 10)), $sh)
+$ls = 230; $lx = ($ImgW - $ls) / 2; $ly = 92
+for ($i = 8; $i -ge 1; $i--) {
+  $sh = RoundRect ($lx - $i * 3) ($ly + 8 - $i * 3) ($ls + $i * 6) ($ls + $i * 6) (52 + $i * 3)
+  $g.FillPath((New-Object System.Drawing.SolidBrush (C '#0A84FF' 9)), $sh)
 }
 $g.DrawImage($logoImg, $lx, $ly, $ls, $ls)
 
-$tx = 440
-# Pille
-$pillFont = New-Object System.Drawing.Font 'Segoe UI Semibold', 20, ([System.Drawing.FontStyle]::Regular), ([System.Drawing.GraphicsUnit]::Pixel)
-$pillText = "EINLADUNG  $([char]0x00B7)  GASTZUGANG"
+# Ueberschrift + Untertitel (Breite < 600px, passt ins Quadrat)
+$h1 = New-Object System.Drawing.Font 'Segoe UI', 62, ([System.Drawing.FontStyle]::Bold), ([System.Drawing.GraphicsUnit]::Pixel)
+Centered 'Du bist eingeladen' $h1 (New-Object System.Drawing.SolidBrush (C '#FFFFFF')) 348 80
+$sub = New-Object System.Drawing.Font 'Segoe UI Semibold', 27, ([System.Drawing.FontStyle]::Regular), ([System.Drawing.GraphicsUnit]::Pixel)
+$dot = [char]0x00B7
+Centered "Ohne App  $dot  Ohne Account" $sub (New-Object System.Drawing.SolidBrush (C '#C7CFE0')) 436 40
+
+# Pille unten mittig
+$pillFont = New-Object System.Drawing.Font 'Segoe UI Semibold', 19, ([System.Drawing.FontStyle]::Regular), ([System.Drawing.GraphicsUnit]::Pixel)
+$pillText = "EINLADUNG  $dot  GASTZUGANG"
 $ps = $g.MeasureString($pillText, $pillFont)
-$pill = RoundRect $tx 150 ($ps.Width + 36) 44 22
+$pw = $ps.Width + 40; $px = ($ImgW - $pw) / 2
+$pill = RoundRect $px 500 $pw 42 21
 $g.FillPath((New-Object System.Drawing.SolidBrush (C '#FF9F0A' 40)), $pill)
 $g.DrawPath((New-Object System.Drawing.Pen (C '#FF9F0A' 110), 1.5), $pill)
-$g.DrawString($pillText, $pillFont, (New-Object System.Drawing.SolidBrush (C '#FFB340')), ($tx + 18), 160)
+Centered $pillText $pillFont (New-Object System.Drawing.SolidBrush (C '#FFB340')) 510 30
 
-# Ueberschrift
-$h1 = New-Object System.Drawing.Font 'Segoe UI', 72, ([System.Drawing.FontStyle]::Bold), ([System.Drawing.GraphicsUnit]::Pixel)
-$g.DrawString('Du bist eingeladen', $h1, (New-Object System.Drawing.SolidBrush (C '#FFFFFF')), ($tx - 6), 214)
-
-# Untertitel
-$sub = New-Object System.Drawing.Font 'Segoe UI', 30, ([System.Drawing.FontStyle]::Regular), ([System.Drawing.GraphicsUnit]::Pixel)
-$g.DrawString("Zu- oder absagen, abstimmen und mithelfen $([char]0x2013)`nalles an einem Ort.", $sub, (New-Object System.Drawing.SolidBrush (C '#C7CFE0')), $tx, 318)
-
-# Chips
-$chipFont = New-Object System.Drawing.Font 'Segoe UI Semibold', 22, ([System.Drawing.FontStyle]::Regular), ([System.Drawing.GraphicsUnit]::Pixel)
-$cx = $tx
-foreach ($label in @('Ohne App', 'Ohne Account', 'In Sekunden dabei')) {
-  $s = $g.MeasureString($label, $chipFont)
-  $chipW = $s.Width + 64
-  $chip = RoundRect $cx 432 $chipW 50 25
-  $g.FillPath((New-Object System.Drawing.SolidBrush (C '#FFFFFF' 16)), $chip)
-  $g.DrawPath((New-Object System.Drawing.Pen (C '#FFFFFF' 40), 1.5), $chip)
-  # Haken
-  $pen = New-Object System.Drawing.Pen (C '#34C759'), 3.5
-  $pen.StartCap = 'Round'; $pen.EndCap = 'Round'; $pen.LineJoin = 'Round'
-  $g.DrawLines($pen, [System.Drawing.PointF[]]@((New-Object System.Drawing.PointF ($cx + 20), 457), (New-Object System.Drawing.PointF ($cx + 28), 465), (New-Object System.Drawing.PointF ($cx + 42), 449)))
-  $g.DrawString($label, $chipFont, (New-Object System.Drawing.SolidBrush (C '#E6EAF2')), ($cx + 48), 443)
-  $cx += $chipW + 14
-}
-
-# Marke unten rechts
-$brandFont = New-Object System.Drawing.Font 'Segoe UI', 26, ([System.Drawing.FontStyle]::Bold), ([System.Drawing.GraphicsUnit]::Pixel)
-$urlFont = New-Object System.Drawing.Font 'Segoe UI', 22, ([System.Drawing.FontStyle]::Regular), ([System.Drawing.GraphicsUnit]::Pixel)
+# Marke unten rechts (nur im Breitformat sichtbar)
 $far = New-Object System.Drawing.StringFormat
 $far.Alignment = 'Far'
-$g.DrawString('beequ.de', $urlFont, (New-Object System.Drawing.SolidBrush (C '#8E9AB5')), (New-Object System.Drawing.RectangleF 0, 524, ($W - 92), 40), $far)
-$g.DrawString('BeeQu', $brandFont, (New-Object System.Drawing.SolidBrush (C '#FFFFFF')), (New-Object System.Drawing.RectangleF 0, 520, ($W - 92 - 104), 40), $far)
+$brandFont = New-Object System.Drawing.Font 'Segoe UI', 26, ([System.Drawing.FontStyle]::Bold), ([System.Drawing.GraphicsUnit]::Pixel)
+$urlFont = New-Object System.Drawing.Font 'Segoe UI', 22, ([System.Drawing.FontStyle]::Regular), ([System.Drawing.GraphicsUnit]::Pixel)
+$g.DrawString('beequ.de', $urlFont, (New-Object System.Drawing.SolidBrush (C '#8E9AB5')), (New-Object System.Drawing.RectangleF 0, 568, ($ImgW - 40), 40), $far)
+$g.DrawString('BeeQu', $brandFont, (New-Object System.Drawing.SolidBrush (C '#FFFFFF')), (New-Object System.Drawing.RectangleF 0, 564, ($ImgW - 40 - 104), 40), $far)
 
 $g.Dispose()
 $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
