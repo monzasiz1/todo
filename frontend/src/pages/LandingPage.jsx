@@ -454,7 +454,14 @@ export default function LandingPage() {
     const root = document.documentElement;
     const prev = root.style.colorScheme;
     root.style.colorScheme = 'dark';
-    return () => { root.style.colorScheme = prev; };
+    // Normales Seiten-Scrollen statt body als eigenem Scroll-Container
+    // (siehe .lp-doc in landing-2027.css). Sonst bleibt iOS-Safari am
+    // Seitenende hängen und man kommt nicht mehr hoch.
+    root.classList.add('lp-doc');
+    return () => {
+      root.style.colorScheme = prev;
+      root.classList.remove('lp-doc');
+    };
   }, []);
 
   // Sektionen blenden beim Hoch- und Runterscrollen weich ein/aus (richtungsabhängig).
