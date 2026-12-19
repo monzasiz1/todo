@@ -212,7 +212,13 @@ export function EventItemsSection({ taskId, isOwner, enabledHint, refreshKey = 0
       // Waehrend des Ladens geaendert? Dann gilt der neuere lokale Stand.
       if (versionRef.current !== startedAt || pendingRef.current > 0) return;
       const enabled = res?.enabled === true;
-      commit({ enabled, items: Array.isArray(res?.items) ? res.items : [] });
+      commit({
+        enabled,
+        items: Array.isArray(res?.items) ? res.items : [],
+        can_add: res?.can_add !== false,
+        can_manage: res?.can_manage === true,
+        allow_add: res?.allow_add !== false,
+      });
       onEnabledChange?.(enabled);
     } catch {
       // Netzfehler: bisherigen Stand stehen lassen (nicht ausblenden)
@@ -258,7 +264,8 @@ export function EventItemsSection({ taskId, isOwner, enabledHint, refreshKey = 0
       onClaim={(it) => run(patch(it, { assignee: myAssignee, is_mine: true }), () => api.updateEventItem(it.id, { claim: true }), 'Konnte nicht übernommen werden')}
       onRelease={(it) => run(patch(it, { assignee: null, is_mine: false, done: false }), () => api.updateEventItem(it.id, { claim: false }), 'Konnte nicht gespeichert werden')}
       onDelete={(it) => run((items) => items.filter((x) => x.id !== it.id), () => api.deleteEventItem(it.id), 'Konnte nicht gelöscht werden')}
-      onAdd={(title) => run(
+      addPlaceholder={state.can_manage && state.allow_add === false ? 'Neue Aufgabe (nur Organisatoren)' : undefined}
+      onAdd={state.can_add === false ? undefined : (title) => run(
         (items) => [...items, { id: `tmp_${Date.now()}`, title, done: false, assignee: null, is_mine: false, can_delete: false }],
         () => api.addEventItem(taskId, title),
         'Aufgabe konnte nicht angelegt werden',

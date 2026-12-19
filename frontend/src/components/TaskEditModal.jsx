@@ -262,6 +262,8 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
   // "Aufgaben zum Termin" – optional wie die Abstimmung. Der Wert kommt aus der
   // Detailansicht mit; fehlt er, wird er nachgeladen.
   const [enableEventItems, setEnableEventItems] = useState(task.enable_event_items === true);
+  const [itemsAllowAdd, setItemsAllowAdd] = useState(true);
+  const initialItemsAllowAddRef = useRef(true);
   const initialEventItemsRef = useRef(typeof task.enable_event_items === 'boolean' ? task.enable_event_items : null);
   // Umfrage zum Termin (wie bei WhatsApp): Stand wird nachgeladen,
   // gespeichert wird nur, was sich geaendert hat.
@@ -327,6 +329,10 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
           if (mounted && initialEventItemsRef.current === null) {
             initialEventItemsRef.current = it?.enabled === true;
             setEnableEventItems(it?.enabled === true);
+          }
+          if (mounted) {
+            initialItemsAllowAddRef.current = it?.allow_add !== false;
+            setItemsAllowAdd(it?.allow_add !== false);
           }
         } catch {
           // Gast-/Aufgaben-Funktion nicht verfuegbar – Schalter bleibt aus
@@ -554,6 +560,15 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
       let partialError = false;
 
       // 4. Aufgaben zum Termin ein-/ausschalten (eigener Endpunkt)
+      if (enableEventItems && itemsAllowAdd !== initialItemsAllowAddRef.current) {
+        try {
+          await api.updateEventItemsSettings(seriesTaskId, { allow_add: itemsAllowAdd });
+          initialItemsAllowAddRef.current = itemsAllowAdd;
+        } catch (err) {
+          partialError = true;
+          addToast(err.message || 'Einstellung zu Aufgaben konnte nicht gespeichert werden', 'error');
+        }
+      }
       if (enableEventItems !== (initialEventItemsRef.current === true)) {
         try {
           await api.setEventItemsEnabled(seriesTaskId, enableEventItems);
@@ -1084,7 +1099,7 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
                   onClick={() => setEnableGroupRsvp((v) => !v)}
                 />
               </label>
-              {(
+              <div>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none' }}>
                   <ListChecks size={14} style={{ color: '#b45309' }} />
                   <span style={{ flex: 1 }}>Aufgaben (z. B. Mitbringliste) aktivieren</span>
@@ -1096,7 +1111,19 @@ export default function TaskEditModal({ task, onClose, onSaved }) {
                     onClick={() => setEnableEventItems((v) => !v)}
                   />
                 </label>
-              )}
+                {enableEventItems && (
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none', fontSize: '0.9em', color: 'var(--text-secondary)', paddingLeft: 22, marginTop: 8 }}>
+                    <span style={{ flex: 1 }}>Teilnehmer dürfen Aufgaben ergänzen</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={itemsAllowAdd}
+                      className={`manual-task-allday-btn${itemsAllowAdd ? ' on' : ''}`}
+                      onClick={() => setItemsAllowAdd((v) => !v)}
+                    />
+                  </label>
+                )}
+              </div>
               {(
                 <EventPollSettingsFields value={pollSettings} onChange={setPollSettings} />
               )}

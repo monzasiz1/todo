@@ -303,6 +303,12 @@ async function ensureGuestSchema(pool) {
     pool.query(`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS enable_event_items BOOLEAN NOT NULL DEFAULT FALSE`)
   );
 
+  // "Teilnehmer duerfen Aufgaben ergaenzen" (wie bei der Umfrage). Standard an,
+  // damit Mitglieder wie bisher Aufgaben anlegen koennen.
+  await ensureSchemaOnce(pool, 'guest_access.event_items_allow_add.v1', () =>
+    pool.query(`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS event_items_allow_add BOOLEAN NOT NULL DEFAULT TRUE`)
+  );
+
   // "Umfrage zum Termin" (wie eine WhatsApp-Umfrage): Frage + beliebige
   // Antworten, Mitglieder und Gaeste stimmen ab. Optional wie die Aufgaben.
   // Einstellungen am Termin, Antworten/Stimmen je Vorkommen (Serien).
@@ -428,7 +434,7 @@ async function findAccessibleTask(pool, taskId, userId) {
   const { rows } = await pool.query(
     `SELECT t.id, t.user_id, t.date, t.type, t.title, t.recurrence_rule, t.recurrence_parent_id,
             t.enable_event_items, t.enable_event_poll, t.event_poll_question, t.event_poll_multi,
-            t.event_poll_allow_add, COALESCE(tp.can_edit, false) AS perm_can_edit
+            t.event_poll_allow_add, t.event_items_allow_add, COALESCE(tp.can_edit, false) AS perm_can_edit
        FROM tasks t
        LEFT JOIN task_permissions tp ON tp.task_id = t.id AND tp.user_id = $2
       WHERE t.id = $1
@@ -486,7 +492,7 @@ async function loadGuestBySession(pool, token) {
   const { rows } = await pool.query(
     `SELECT g.id, g.task_id, g.invite_id, g.name, g.avatar_color, g.permissions, g.expires_at,
             i.occurrence_date, i.expires_at AS invite_expires_at, t.user_id AS owner_id,
-            t.enable_event_items, t.enable_group_rsvp, t.enable_event_poll, t.event_poll_multi, t.event_poll_allow_add
+            t.enable_event_items, t.enable_group_rsvp, t.enable_event_poll, t.event_poll_multi, t.event_poll_allow_add, t.event_items_allow_add
        FROM task_guest_sessions s
        JOIN task_guests g ON g.id = s.guest_id
        JOIN task_guest_invites i ON i.id = g.invite_id

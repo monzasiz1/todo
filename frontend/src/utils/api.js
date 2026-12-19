@@ -949,6 +949,8 @@ export const api = {
     request(`/guest-access/items?taskId=${encodeURIComponent(taskId)}`, { cache: 'no-store' }),
   setEventItemsEnabled: (taskId, enabled) =>
     request('/guest-access/items/settings', { method: 'PUT', body: JSON.stringify({ taskId, enabled: enabled === true }) }),
+  updateEventItemsSettings: (taskId, settings) =>
+    request('/guest-access/items/settings', { method: 'PUT', body: JSON.stringify({ taskId, ...settings }) }),
   addEventItem: (taskId, title) =>
     request('/guest-access/items', { method: 'POST', body: JSON.stringify({ taskId, title }) }),
   updateEventItem: (itemId, payload) =>

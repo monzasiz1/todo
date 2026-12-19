@@ -521,6 +521,16 @@ export default function GuestEventPage() {
       onToggleDone={(it) => actNow(patchItem(it, { done: !it.done }), () => guestApi.updateItem(guestToken, it.id, { done: !it.done }), setItems)}
       onClaim={(it) => actNow(patchItem(it, { assignee: me, is_mine: true }), () => guestApi.updateItem(guestToken, it.id, { claim: true }), setItems)}
       onRelease={(it) => actNow(patchItem(it, { assignee: null, is_mine: false, done: false }), () => guestApi.updateItem(guestToken, it.id, { claim: false }), setItems)}
+      canDelete={(it) => perms.claim_items === true && it.can_delete === true}
+      onDelete={(it) => {
+        if (!window.confirm(`Aufgabe „${it.title}“ löschen?`)) return;
+        actNow((v) => ({ ...v, items: (v.items || []).filter((x) => x.id !== it.id) }), () => guestApi.deleteItem(guestToken, it.id), setItems);
+      }}
+      onAdd={perms.claim_items === true && view.items_allow_add !== false ? (title) => actNow(
+        (v) => ({ ...v, items: [...(v.items || []), { id: `tmp_${Date.now()}`, title, done: false, assignee: null, is_mine: false, can_delete: false }] }),
+        () => guestApi.addItem(guestToken, title),
+        setItems,
+      ) : undefined}
     />
   ) : null;
 

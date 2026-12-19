@@ -21,7 +21,8 @@ export default function EventItemsCard({
   onClaim,
   onRelease,
   onDelete,
-  onAdd, // ohne onAdd kein Eingabefeld (z. B. Gaeste)
+  onAdd, // ohne onAdd kein Eingabefeld (Ergaenzen nicht erlaubt)
+  addPlaceholder = 'Neue Aufgabe, z. B. Kuchen',
 }) {
   const [newTitle, setNewTitle] = useState('');
 
@@ -115,7 +116,7 @@ export default function EventItemsCard({
         <div className="ev-items-add">
           <input
             className="ga-input" value={newTitle} maxLength={200}
-            placeholder="Neue Aufgabe, z. B. Kuchen"
+            placeholder={addPlaceholder}
             aria-label="Neue Aufgabe"
             onChange={(e) => setNewTitle(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }}

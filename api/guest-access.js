@@ -20,8 +20,10 @@
  *   POST   /api/guest-access/me/poll/:optionId      { vote } Gast stimmt ab
  *   POST   /api/guest-access/me/poll/options        { label } Gast ergaenzt Antwort (falls erlaubt)
  *   DELETE /api/guest-access/me/poll/:optionId      Gast loescht eigene Antwort
+ *   POST   /api/guest-access/me/items               { title } Gast ergaenzt Aufgabe (falls erlaubt)
+ *   DELETE /api/guest-access/me/items/:id           Gast loescht eigene Aufgabe
  *   GET    /api/guest-access/items?taskId=          Aufgaben zum Termin { enabled, can_manage, items }
- *   PUT    /api/guest-access/items/settings         { taskId, enabled } Aufgaben ein-/ausschalten
+ *   PUT    /api/guest-access/items/settings         { taskId, enabled?, allow_add? } Aufgaben ein-/ausschalten, Ergaenzen erlauben
  *   POST   /api/guest-access/items                  { taskId, title } (nur wenn aktiviert)
  *   PATCH  /api/guest-access/items/:id              { claim?, done?, title? }
  *   DELETE /api/guest-access/items/:id
@@ -440,6 +442,8 @@ async function loadItems(pool, taskId, occurrenceDate, viewer) {
     };
     if (!viewer.guestId) {
       out.can_delete = viewer.isOwner || Number(it.created_by_user_id) === Number(viewer.userId);
+    } else {
+      out.can_delete = it.created_by_guest_id != null && Number(it.created_by_guest_id) === Number(viewer.guestId);
     }
     return out;
   });
@@ -613,7 +617,7 @@ async function buildGuestView(pool, guest) {
   const occ = guest.occurrence_date;
   const { rows } = await pool.query(
     `SELECT t.id, t.title, t.description, t.date, t.date_end, t.time, t.time_end, t.location, t.type,
-            t.recurrence_rule, t.enable_group_rsvp, t.enable_event_items,
+            t.recurrence_rule, t.enable_group_rsvp, t.enable_event_items, t.event_items_allow_add,
             t.enable_event_poll, t.event_poll_question, t.event_poll_multi, t.event_poll_allow_add,
             u.name AS organizer_name
        FROM tasks t LEFT JOIN users u ON u.id = t.user_id
@@ -670,11 +674,11 @@ async function buildGuestView(pool, guest) {
   // Aufgaben sind wie die Abstimmung optional: nur wenn fuer den Termin aktiviert.
   if (perms.view_items && t.enable_event_items === true) {
     view.items = await loadItems(pool, taskId, occ, { guestId: guest.id });
+    view.items_allow_add = t.event_items_allow_add !== false;
   }
 
   // Umfrage: sehen mit "view_poll", abstimmen mit "vote_poll"; Namen der
   // Abstimmenden nur mit "Teilnehmer sehen", sonst nur die Zahlen.
-  // Gaeste fuegen keine Antworten hinzu.
   if (t.enable_event_poll === true && perms.view_poll) {
     view.poll = await loadPoll(pool, t, taskId, occ, { guestId: guest.id, showNames: perms.view_participants === true });
   }
@@ -1054,6 +1058,45 @@ module.exports = async function handler(req, res) {
         return res.json({ poll: view?.poll || null });
       }
 
+      // POST /me/items { title } – Aufgabe ergaenzen, wenn der Organisator
+      // "Teilnehmer duerfen Aufgaben ergaenzen" erlaubt (Recht: Aufgaben uebernehmen).
+      if (s1 === 'items' && !s2 && req.method === 'POST') {
+        if (!perms.claim_items) return sendError(res, 403, 'Du darfst keine Aufgaben hinzufügen.');
+        if (guest.enable_event_items !== true) return itemsDisabled(res);
+        if (guest.event_items_allow_add === false) {
+          return sendError(res, 403, 'Nur der Organisator kann Aufgaben hinzufügen.');
+        }
+        if (await ga.isRateLimited(pool, `guestitem:${guest.id}`, 20, 600)) {
+          return sendError(res, 429, 'Zu viele neue Aufgaben. Bitte warte ein paar Minuten.');
+        }
+        const title = String(body.title ?? '').replace(/\s+/g, ' ').trim();
+        if (!title || title.length > 200) return sendError(res, 400, 'Titel muss 1–200 Zeichen lang sein');
+        const { rows: cnt } = await pool.query(
+          `SELECT COUNT(*)::int AS n FROM task_event_items WHERE task_id = $1 AND occurrence_date IS NOT DISTINCT FROM $2::date`,
+          [guest.task_id, occ]
+        );
+        if (cnt[0].n >= MAX_ITEMS_PER_TASK) return sendError(res, 409, `Maximal ${MAX_ITEMS_PER_TASK} Aufgaben pro Termin.`);
+        await pool.query(
+          `INSERT INTO task_event_items (task_id, occurrence_date, title, created_by_guest_id) VALUES ($1, $2, $3, $4)`,
+          [guest.task_id, occ, title, guest.id]
+        );
+        return res.status(201).json({ items: await loadItems(pool, guest.task_id, occ, { guestId: guest.id }) });
+      }
+
+      // DELETE /me/items/:id – eigene Aufgabe entfernen
+      if (s1 === 'items' && s2 && req.method === 'DELETE') {
+        if (!perms.claim_items) return sendError(res, 403, 'Keine Berechtigung');
+        if (guest.enable_event_items !== true) return itemsDisabled(res);
+        const { rowCount } = await pool.query(
+          `DELETE FROM task_event_items
+            WHERE id = $1 AND task_id = $2 AND occurrence_date IS NOT DISTINCT FROM $3::date
+              AND created_by_guest_id = $4`,
+          [toInt(s2), guest.task_id, occ, guest.id]
+        );
+        if (!rowCount) return sendError(res, 403, 'Nur wer die Aufgabe angelegt hat, kann sie löschen.');
+        return res.json({ items: await loadItems(pool, guest.task_id, occ, { guestId: guest.id }) });
+      }
+
       // PATCH /me/items/:id  { claim?: bool, done?: bool }
       if (s1 === 'items' && s2 && req.method === 'PATCH') {
         if (!perms.view_items) return sendError(res, 403, 'Keine Berechtigung');
@@ -1392,9 +1435,12 @@ module.exports = async function handler(req, res) {
         if (!ref) return sendError(res, 404, 'Termin nicht gefunden');
         const canManage = await canManageEventItems(pool, ref, user.id);
         const enabled = ref.task.enable_event_items === true;
+        const allowAdd = ref.task.event_items_allow_add !== false;
         return res.json({
           enabled,
           can_manage: canManage,
+          allow_add: allowAdd,
+          can_add: enabled && (canManage || allowAdd),
           items: enabled ? await loadItems(pool, ref.taskId, ref.occurrenceDate, { userId: user.id, isOwner: canManage }) : [],
         });
       }
@@ -1406,12 +1452,21 @@ module.exports = async function handler(req, res) {
         if (!ref) return sendError(res, 404, 'Termin nicht gefunden');
         const isOwner = await canManageEventItems(pool, ref, user.id);
         if (!isOwner) return sendError(res, 403, 'Aufgaben zum Termin verwalten ist für deine Rolle nicht freigegeben');
-        const enabled = body.enabled === true;
-        await pool.query('UPDATE tasks SET enable_event_items = $2, updated_at = NOW() WHERE id = $1', [ref.taskId, enabled]);
+        // { enabled?, allow_add? } – nur gesendete Felder aendern
+        const hasEnabled = Object.prototype.hasOwnProperty.call(body, 'enabled');
+        const hasAllowAdd = Object.prototype.hasOwnProperty.call(body, 'allow_add');
+        const enabled = hasEnabled ? body.enabled === true : ref.task.enable_event_items === true;
+        const allowAdd = hasAllowAdd ? body.allow_add !== false : ref.task.event_items_allow_add !== false;
+        await pool.query(
+          'UPDATE tasks SET enable_event_items = $2, event_items_allow_add = $3, updated_at = NOW() WHERE id = $1',
+          [ref.taskId, enabled, allowAdd]
+        );
         await cacheManager.invalidateByEvent(String(ref.task.user_id), 'task_updated').catch(() => {});
         return res.json({
           enabled,
           can_manage: true,
+          allow_add: allowAdd,
+          can_add: enabled,
           items: enabled ? await loadItems(pool, ref.taskId, ref.occurrenceDate, { userId: user.id, isOwner }) : [],
         });
       }
@@ -1419,6 +1474,9 @@ module.exports = async function handler(req, res) {
         const ref = await ga.resolveTaskRef(pool, body.taskId, user.id);
         if (!ref) return sendError(res, 404, 'Termin nicht gefunden');
         if (ref.task.enable_event_items !== true) return itemsDisabled(res);
+        if (ref.task.event_items_allow_add === false && !(await canManageEventItems(pool, ref, user.id))) {
+          return sendError(res, 403, 'Nur der Organisator kann Aufgaben hinzufügen.');
+        }
         const title = String(body.title ?? '').replace(/\s+/g, ' ').trim();
         if (!title || title.length > 200) return sendError(res, 400, 'Titel muss 1–200 Zeichen lang sein');
         const { rows: cnt } = await pool.query(
