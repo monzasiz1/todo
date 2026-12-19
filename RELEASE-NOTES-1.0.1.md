@@ -9,6 +9,11 @@ Vor dem Absenden um alles ergänzen, was danach noch dazukommt.
 
 **Neu in dieser Version**
 
+**Umfragen in Terminen**
+- Wie bei WhatsApp: Stell eine Frage („Was essen wir?“), trag beliebige Antworten ein – alle tippen ihre Wahl an und sehen sofort, wie abgestimmt wurde.
+- Eine oder mehrere Antworten erlauben, und auf Wunsch dürfen Teilnehmer eigene Antworten ergänzen.
+- Gäste ohne App können per Gast-Link ebenfalls abstimmen.
+
 **Gruppen**
 - Mitteilungen pro Gruppe stummschalten: Du entscheidest für jede Gruppe selbst, ob du Push-Mitteilungen bekommst.
 - Neue Rollenrechte: „Fremde Einträge bearbeiten“ und „Dateien anhängen“ lassen sich jetzt pro Rolle festlegen.

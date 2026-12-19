@@ -12,6 +12,12 @@
  *
  * Registrierte Teilnehmer (Bearer-JWT, Zugriff auf den Termin):
  *   GET    /api/guest-access/participants?taskId=   Gaeste in der Teilnehmeruebersicht
+ *   GET    /api/guest-access/poll?taskId=           Umfrage zum Termin { enabled, question, multi, options, ... }
+ *   PUT    /api/guest-access/poll/settings          { taskId, enabled?, question?, multi?, allow_add? }
+ *   POST   /api/guest-access/poll/options           { taskId, label } Antwort hinzufuegen
+ *   POST   /api/guest-access/poll/:optionId         { vote } abstimmen
+ *   DELETE /api/guest-access/poll/:optionId         Antwort loeschen
+ *   POST   /api/guest-access/me/poll/:optionId      { vote } Gast stimmt ab
  *   GET    /api/guest-access/items?taskId=          Aufgaben zum Termin { enabled, can_manage, items }
  *   PUT    /api/guest-access/items/settings         { taskId, enabled } Aufgaben ein-/ausschalten
  *   POST   /api/guest-access/items                  { taskId, title } (nur wenn aktiviert)
@@ -437,6 +443,118 @@ async function loadItems(pool, taskId, occurrenceDate, viewer) {
   });
 }
 
+// ── Umfrage zum Termin ───────────────────────────────────────────────
+const MAX_POLL_OPTIONS = 20;
+const MAX_POLL_OPTION_LENGTH = 120;
+const MAX_POLL_QUESTION_LENGTH = 200;
+
+function pollDisabled(res) {
+  return sendError(res, 409, 'Die Umfrage ist für diesen Termin nicht aktiviert.', { code: 'poll_disabled' });
+}
+
+// Liefert die Umfrage eines Termin(-Vorkommens) fuer einen Betrachter.
+//   viewer: { userId } oder { guestId }, canManage (Antworten anderer
+//   loeschen), showNames (Gaeste ohne Teilnehmer-Recht sehen nur Zahlen).
+async function loadPoll(pool, task, taskId, occurrenceDate, viewer) {
+  const base = {
+    enabled: task.enable_event_poll === true,
+    question: task.event_poll_question || '',
+    multi: task.event_poll_multi === true,
+    allow_add: task.event_poll_allow_add !== false,
+    options: [],
+    voter_count: 0,
+  };
+  if (!base.enabled) return base;
+
+  const { rows: options } = await pool.query(
+    `SELECT id, label, created_by_user_id, created_by_guest_id
+       FROM task_poll_options
+      WHERE task_id = $1 AND occurrence_date IS NOT DISTINCT FROM $2::date
+      ORDER BY created_at ASC, id ASC`,
+    [taskId, occurrenceDate]
+  );
+  const { rows: votes } = await pool.query(
+    `SELECT v.option_id, v.user_id, v.guest_id,
+            u.name AS user_name, u.avatar_color AS user_color, ${AVATAR_SQL} AS user_avatar_url,
+            g.name AS guest_name, g.avatar_color AS guest_color
+       FROM task_poll_votes v
+       JOIN task_poll_options o ON o.id = v.option_id
+       LEFT JOIN users u ON u.id = v.user_id
+       LEFT JOIN task_guests g ON g.id = v.guest_id
+      WHERE o.task_id = $1 AND o.occurrence_date IS NOT DISTINCT FROM $2::date
+      ORDER BY v.created_at ASC, v.id ASC`,
+    [taskId, occurrenceDate]
+  );
+
+  const showNames = viewer.showNames !== false;
+  const voterKeys = new Set();
+  const byOption = new Map();
+  for (const v of votes) {
+    const key = v.user_id ? `u${v.user_id}` : `g${v.guest_id}`;
+    voterKeys.add(key);
+    const isMe = viewer.guestId
+      ? Number(v.guest_id) === Number(viewer.guestId)
+      : (v.user_id != null && Number(v.user_id) === Number(viewer.userId));
+    const entry = byOption.get(v.option_id) || { count: 0, mine: false, voters: [] };
+    entry.count += 1;
+    if (isMe) entry.mine = true;
+    if (showNames || isMe) {
+      entry.voters.push(v.user_id
+        ? { name: v.user_name || 'Mitglied', color: v.user_color || '#007AFF', avatar_url: v.user_avatar_url || null, is_guest: false, is_me: isMe }
+        : { name: ga.firstName(v.guest_name) || 'Gast', color: v.guest_color || '#8E8E93', avatar_url: null, is_guest: true, is_me: isMe });
+    }
+    byOption.set(v.option_id, entry);
+  }
+
+  base.voter_count = voterKeys.size;
+  base.options = options.map((o) => {
+    const e = byOption.get(o.id) || { count: 0, mine: false, voters: [] };
+    const out = { id: o.id, label: o.label, count: e.count, mine: e.mine, voters: e.voters };
+    if (!viewer.guestId) {
+      out.can_delete = viewer.canManage === true
+        || (o.created_by_user_id != null && Number(o.created_by_user_id) === Number(viewer.userId));
+    }
+    return out;
+  });
+  return base;
+}
+
+// Stimme setzen/entfernen. Bei Einzelauswahl ersetzt eine neue Stimme die
+// bisherige des Waehlers in derselben Umfrage (wie bei WhatsApp).
+async function castPollVote(pool, option, { userId = null, guestId = null }, vote, multi) {
+  const col = userId ? 'user_id' : 'guest_id';
+  const who = userId || guestId;
+  if (!vote) {
+    await pool.query(`DELETE FROM task_poll_votes WHERE option_id = $1 AND ${col} = $2`, [option.id, who]);
+    return;
+  }
+  if (!multi) {
+    // Vergleich der Vorkommen direkt in der DB (kein Datum durch JS reichen,
+    // sonst kann die Zeitzone den Tag verschieben).
+    await pool.query(
+      `DELETE FROM task_poll_votes v
+        USING task_poll_options o, task_poll_options cur
+        WHERE cur.id = $2
+          AND v.option_id = o.id AND v.${col} = $1 AND o.id <> cur.id
+          AND o.task_id = cur.task_id
+          AND o.occurrence_date IS NOT DISTINCT FROM cur.occurrence_date`,
+      [who, option.id]
+    );
+  }
+  try {
+    await pool.query(
+      `INSERT INTO task_poll_votes (option_id, ${col}) VALUES ($1, $2)`,
+      [option.id, who]
+    );
+  } catch (err) {
+    if (err?.code !== '23505') throw err; // schon abgestimmt -> nichts zu tun
+  }
+}
+
+function cleanPollText(raw, max) {
+  return String(raw ?? '').replace(/\s+/g, ' ').trim().slice(0, max + 1);
+}
+
 async function loadComments(pool, taskId, occurrenceDate, viewerGuestId) {
   const { rows } = await pool.query(
     `SELECT c.id, c.emoji, c.text, c.created_at, c.guest_id,
@@ -476,7 +594,9 @@ async function buildGuestView(pool, guest) {
   const occ = guest.occurrence_date;
   const { rows } = await pool.query(
     `SELECT t.id, t.title, t.description, t.date, t.date_end, t.time, t.time_end, t.location, t.type,
-            t.recurrence_rule, t.enable_group_rsvp, t.enable_event_items, u.name AS organizer_name
+            t.recurrence_rule, t.enable_group_rsvp, t.enable_event_items,
+            t.enable_event_poll, t.event_poll_question, t.event_poll_multi, t.event_poll_allow_add,
+            u.name AS organizer_name
        FROM tasks t LEFT JOIN users u ON u.id = t.user_id
       WHERE t.id = $1`,
     [taskId]
@@ -527,6 +647,12 @@ async function buildGuestView(pool, guest) {
   // Aufgaben sind wie die Abstimmung optional: nur wenn fuer den Termin aktiviert.
   if (perms.view_items && t.enable_event_items === true) {
     view.items = await loadItems(pool, taskId, occ, { guestId: guest.id });
+  }
+
+  // Umfrage: abstimmen mit dem Recht "vote"; Namen der Abstimmenden nur mit
+  // "Teilnehmer sehen", sonst nur die Zahlen. Gaeste fuegen keine Antworten hinzu.
+  if (t.enable_event_poll === true && (perms.vote || perms.view_participants)) {
+    view.poll = await loadPoll(pool, t, taskId, occ, { guestId: guest.id, showNames: perms.view_participants === true });
   }
 
   if (perms.view_notes) {
@@ -846,6 +972,21 @@ module.exports = async function handler(req, res) {
         return res.json({ comments: await loadComments(pool, guest.task_id, occ, guest.id) });
       }
 
+      // POST /me/poll/:optionId  { vote: bool } – in der Umfrage abstimmen
+      if (s1 === 'poll' && s2 && req.method === 'POST') {
+        if (!perms.vote) return sendError(res, 403, 'Du darfst an dieser Umfrage nicht teilnehmen.');
+        if (guest.enable_event_poll !== true) return pollDisabled(res);
+        const { rows } = await pool.query(
+          `SELECT id, task_id FROM task_poll_options
+            WHERE id = $1 AND task_id = $2 AND occurrence_date IS NOT DISTINCT FROM $3::date`,
+          [toInt(s2), guest.task_id, occ]
+        );
+        if (!rows[0]) return sendError(res, 404, 'Antwort nicht gefunden');
+        await castPollVote(pool, rows[0], { guestId: guest.id }, body.vote === true, guest.event_poll_multi === true);
+        const view = await buildGuestView(pool, guest);
+        return res.json({ poll: view?.poll || null });
+      }
+
       // PATCH /me/items/:id  { claim?: bool, done?: bool }
       if (s1 === 'items' && s2 && req.method === 'PATCH') {
         if (!perms.view_items) return sendError(res, 403, 'Keine Berechtigung');
@@ -1070,6 +1211,107 @@ module.exports = async function handler(req, res) {
       if (!ref) return sendError(res, 404, 'Termin nicht gefunden');
       const participants = await loadParticipants(pool, ref.taskId, ref.occurrenceDate);
       return res.json({ guests: participants.filter((p) => p.is_guest) });
+    }
+
+    // ── Umfrage zum Termin (registrierte Nutzer) ──
+    //   GET    /poll?taskId=            Umfrage laden
+    //   PUT    /poll/settings           { taskId, enabled?, question?, multi?, allow_add? }
+    //   POST   /poll/options            { taskId, label } Antwort hinzufuegen
+    //   POST   /poll/:optionId          { vote: bool } abstimmen
+    //   DELETE /poll/:optionId          Antwort loeschen
+    // Einstellungen aendern darf, wer den Termin bearbeiten darf (wie Aufgaben).
+    if (s0 === 'poll') {
+      const pollResponse = async (ref, canManage) => {
+        const { rows } = await pool.query(
+          `SELECT enable_event_poll, event_poll_question, event_poll_multi, event_poll_allow_add
+             FROM tasks WHERE id = $1`,
+          [ref.taskId]
+        );
+        const task = rows[0] || ref.task;
+        const poll = await loadPoll(pool, task, ref.taskId, ref.occurrenceDate, { userId: user.id, canManage });
+        return { ...poll, can_manage: canManage, can_add: poll.enabled && (canManage || poll.allow_add) };
+      };
+
+      if (!s1 && req.method === 'GET') {
+        const ref = await ga.resolveTaskRef(pool, req.query.taskId, user.id);
+        if (!ref) return sendError(res, 404, 'Termin nicht gefunden');
+        return res.json(await pollResponse(ref, await canManageEventItems(pool, ref, user.id)));
+      }
+
+      if (s1 === 'settings' && !s2 && req.method === 'PUT') {
+        const ref = await ga.resolveTaskRef(pool, body.taskId, user.id);
+        if (!ref) return sendError(res, 404, 'Termin nicht gefunden');
+        const canManage = await canManageEventItems(pool, ref, user.id);
+        if (!canManage) return sendError(res, 403, 'Die Umfrage verwalten ist für deine Rolle nicht freigegeben');
+        const sets = [];
+        const vals = [ref.taskId];
+        const add = (sql, v) => { vals.push(v); sets.push(`${sql} = $${vals.length}`); };
+        if (Object.prototype.hasOwnProperty.call(body, 'enabled')) add('enable_event_poll', body.enabled === true);
+        if (Object.prototype.hasOwnProperty.call(body, 'question')) {
+          const q = cleanPollText(body.question, MAX_POLL_QUESTION_LENGTH);
+          if (q.length > MAX_POLL_QUESTION_LENGTH) return sendError(res, 400, `Die Frage darf höchstens ${MAX_POLL_QUESTION_LENGTH} Zeichen lang sein`);
+          add('event_poll_question', q || null);
+        }
+        if (Object.prototype.hasOwnProperty.call(body, 'multi')) add('event_poll_multi', body.multi === true);
+        if (Object.prototype.hasOwnProperty.call(body, 'allow_add')) add('event_poll_allow_add', body.allow_add !== false);
+        if (sets.length) {
+          await pool.query(`UPDATE tasks SET ${sets.join(', ')}, updated_at = NOW() WHERE id = $1`, vals);
+          await cacheManager.invalidateByEvent(String(ref.task.user_id), 'task_updated').catch(() => {});
+        }
+        return res.json(await pollResponse(ref, canManage));
+      }
+
+      if (s1 === 'options' && !s2 && req.method === 'POST') {
+        const ref = await ga.resolveTaskRef(pool, body.taskId, user.id);
+        if (!ref) return sendError(res, 404, 'Termin nicht gefunden');
+        if (ref.task.enable_event_poll !== true) return pollDisabled(res);
+        const canManage = await canManageEventItems(pool, ref, user.id);
+        if (!canManage && ref.task.event_poll_allow_add === false) {
+          return sendError(res, 403, 'Nur der Organisator kann Antworten hinzufügen.');
+        }
+        const label = cleanPollText(body.label, MAX_POLL_OPTION_LENGTH);
+        if (!label || label.length > MAX_POLL_OPTION_LENGTH) {
+          return sendError(res, 400, `Antwort muss 1–${MAX_POLL_OPTION_LENGTH} Zeichen lang sein`);
+        }
+        const { rows: cnt } = await pool.query(
+          `SELECT COUNT(*)::int AS n FROM task_poll_options WHERE task_id = $1 AND occurrence_date IS NOT DISTINCT FROM $2::date`,
+          [ref.taskId, ref.occurrenceDate]
+        );
+        if (cnt[0].n >= MAX_POLL_OPTIONS) return sendError(res, 409, `Maximal ${MAX_POLL_OPTIONS} Antworten pro Umfrage.`);
+        await pool.query(
+          `INSERT INTO task_poll_options (task_id, occurrence_date, label, created_by_user_id) VALUES ($1, $2, $3, $4)`,
+          [ref.taskId, ref.occurrenceDate, label, user.id]
+        );
+        return res.status(201).json(await pollResponse(ref, canManage));
+      }
+
+      if (s1 && /^\d+$/.test(s1) && !s2 && (req.method === 'POST' || req.method === 'DELETE')) {
+        const { rows } = await pool.query(
+          `SELECT id, task_id, occurrence_date, created_by_user_id FROM task_poll_options WHERE id = $1`,
+          [toInt(s1)]
+        );
+        const option = rows[0];
+        if (!option) return sendError(res, 404, 'Antwort nicht gefunden');
+        const occ = ga.normalizeDate(option.occurrence_date);
+        // Zugriff ueber den Termin pruefen (Serien: Vorlage + Datum)
+        const refId = occ && option.task_id ? `v_${option.task_id}_${occ}` : String(option.task_id);
+        const resolved = await ga.resolveTaskRef(pool, refId, user.id);
+        if (!resolved) return sendError(res, 404, 'Antwort nicht gefunden');
+        // Termin und Vorkommen gelten so, wie die Antwort gespeichert ist.
+        const ref = { ...resolved, taskId: Number(option.task_id), occurrenceDate: occ };
+        const canManage = await canManageEventItems(pool, ref, user.id);
+
+        if (req.method === 'DELETE') {
+          const isCreator = option.created_by_user_id != null && Number(option.created_by_user_id) === Number(user.id);
+          if (!canManage && !isCreator) return sendError(res, 403, 'Nur wer die Antwort angelegt hat, kann sie löschen.');
+          await pool.query('DELETE FROM task_poll_options WHERE id = $1', [option.id]);
+          return res.json(await pollResponse(ref, canManage));
+        }
+
+        if (ref.task.enable_event_poll !== true) return pollDisabled(res);
+        await castPollVote(pool, option, { userId: user.id }, body.vote === true, ref.task.event_poll_multi === true);
+        return res.json(await pollResponse(ref, canManage));
+      }
     }
 
     // ── Aufgaben zum Termin (registrierte Nutzer) ──

@@ -361,6 +361,60 @@ html[data-theme="dark"] .gv-card, html[data-theme="dark"] .gv-section { backgrou
 /* Gastseite: Karte steht ausserhalb des Detail-Modals */
 .gv-page .ev-items-card { margin-top: 0; }
 
+/* ── Umfrage zum Termin (wie bei WhatsApp): Karte im Stil der Abstimmung ── */
+.task-detail-modal .task-detail-section.ev-poll-card,
+.ev-poll-card.ev-poll-card {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, #5856D6 22%, var(--border, rgba(60, 60, 67, 0.18)));
+  background:
+    radial-gradient(260px 120px at 0% 0%, color-mix(in srgb, #5856D6 12%, transparent), transparent 70%),
+    linear-gradient(165deg, color-mix(in srgb, var(--text, #fff) 3%, var(--card-solid, #fff)), var(--card-solid, #fff));
+  box-shadow: none;
+  overflow: hidden;
+}
+.ev-poll-card .ev-poll-ic { color: #5856D6; background: color-mix(in srgb, #5856D6 16%, transparent); }
+.ev-poll-card .ev-poll-my-badge { color: #5856D6; background: color-mix(in srgb, #5856D6 14%, transparent); }
+.ev-poll-question { overflow-wrap: anywhere; }
+.ev-poll-empty { font-size: 13px; color: var(--text-tertiary, #aeaeb2); }
+
+.ev-poll-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ev-poll-option { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ev-poll-choice {
+  position: relative; overflow: hidden; isolation: isolate;
+  flex: 1; min-width: 0;
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 10px; border-radius: 12px; cursor: pointer; text-align: left;
+  font: inherit; color: var(--text);
+  background: color-mix(in srgb, var(--text, #000) 4%, transparent);
+  border: 1px solid transparent;
+  transition: border-color 0.15s ease;
+}
+.ev-poll-choice:disabled { cursor: default; }
+.ev-poll-option.is-mine .ev-poll-choice { border-color: color-mix(in srgb, #5856D6 40%, transparent); }
+.ev-poll-bar {
+  position: absolute; inset: 0 auto 0 0; z-index: -1;
+  background: color-mix(in srgb, #5856D6 14%, transparent);
+  transition: width 0.25s ease;
+}
+.ev-poll-option.is-mine .ev-poll-bar { background: color-mix(in srgb, #5856D6 22%, transparent); }
+.ev-poll-mark {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 18px; height: 18px; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--text, #000) 25%, transparent);
+  color: #fff;
+}
+.ev-poll-mark.is-multi { border-radius: 5px; }
+.ev-poll-option.is-mine .ev-poll-mark { background: #5856D6; border-color: #5856D6; }
+.ev-poll-label { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.ev-poll-voters { display: inline-flex; flex-shrink: 0; }
+.ev-poll-voters > * + * { margin-left: -6px; }
+.ev-poll-count { flex-shrink: 0; min-width: 18px; text-align: right; font-size: 13px; font-weight: 700; color: var(--text-secondary, #8e8e93); }
+.ev-poll-add-btn { background: #5856D6; }
+
 /* ── Gastansicht im Look der App-Detailansicht (TaskDetailModal) ──
    Desktop: das zweispaltige Detail-Modal mittig auf App-Hintergrund.
    Handy (<= 1024px): Vollbild wie in der App (.is-mobile-fullscreen). */
@@ -395,11 +449,13 @@ html[data-theme="dark"] .gv-status-guest { color: #ffb340; }
 /* Karten in der Hauptspalte bekommen denselben Seitenabstand wie die Abschnitte */
 .gv-detail .task-detail-main > .rsvp-card,
 .gv-detail .task-detail-main > .ev-items-card,
+.gv-detail .task-detail-main > .ev-poll-card,
 .gv-detail .task-detail-main > .task-attachments {
   margin: 16px 24px 0;
 }
 .gv-detail.is-mobile-fullscreen .task-detail-main > .rsvp-card,
 .gv-detail.is-mobile-fullscreen .task-detail-main > .ev-items-card,
+.gv-detail.is-mobile-fullscreen .task-detail-main > .ev-poll-card,
 .gv-detail.is-mobile-fullscreen .task-detail-main > .task-attachments {
   margin: 16px 16px 0;
 }

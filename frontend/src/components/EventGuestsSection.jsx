@@ -5,6 +5,7 @@ import { useTaskStore } from '../store/taskStore';
 import { useAuthStore } from '../store/authStore';
 import AvatarBadge from './AvatarBadge';
 import EventItemsCard from './EventItemsCard';
+import EventPollCard, { applyPollVote } from './EventPollCard';
 import './GuestAccess.css';
 
 /**
@@ -72,6 +73,96 @@ export default function EventGuestsSection({ taskId, isOwner, onInviteGuest, ref
 // Letzter bekannter Stand je Termin: beim erneuten Oeffnen sofort sichtbar,
 // aktualisiert wird still im Hintergrund.
 const itemsCache = new Map();
+const pollCache = new Map();
+
+/**
+ * "Umfrage zum Termin" fuer registrierte Teilnehmer (wie bei WhatsApp).
+ * Optional: erscheint nur, wenn sie fuer den Termin aktiviert wurde.
+ * Abstimmen zeigt sofort an, der Server bestaetigt im Hintergrund.
+ */
+export function EventPollSection({ taskId, enabledHint, refreshKey = 0, onEnabledChange, className = '' }) {
+  const addToast = useTaskStore((s) => s.addToast);
+  const me = useAuthStore((s) => s.user);
+  const cacheKey = String(taskId || '');
+  const [poll, setPoll] = useState(() => pollCache.get(cacheKey) || { enabled: enabledHint === true, options: [] });
+  const versionRef = useRef(0);
+  const pendingRef = useRef(0);
+
+  useEffect(() => {
+    setPoll(pollCache.get(cacheKey) || { enabled: enabledHint === true, options: [] });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cacheKey]);
+
+  const commit = useCallback((next) => {
+    pollCache.set(cacheKey, next);
+    setPoll(next);
+  }, [cacheKey]);
+
+  const load = useCallback(async () => {
+    if (!taskId || pendingRef.current > 0) return;
+    const startedAt = versionRef.current;
+    try {
+      const res = await api.getEventPoll(taskId);
+      if (versionRef.current !== startedAt || pendingRef.current > 0) return;
+      commit(res || { enabled: false, options: [] });
+      onEnabledChange?.(res?.enabled === true);
+    } catch {
+      // Netzfehler: bisherigen Stand stehen lassen
+    }
+  }, [taskId, onEnabledChange, commit]);
+
+  useEffect(() => { load(); }, [load, refreshKey]);
+
+  const run = async (optimistic, fn, fallbackMsg) => {
+    versionRef.current += 1;
+    pendingRef.current += 1;
+    if (optimistic) setPoll((p) => { const n = optimistic(p); pollCache.set(cacheKey, n); return n; });
+    let failed = false;
+    try {
+      const res = await fn();
+      versionRef.current += 1;
+      if (res && Array.isArray(res.options)) commit(res);
+    } catch (err) {
+      failed = true;
+      addToast?.(err?.message || fallbackMsg, 'error');
+    } finally {
+      pendingRef.current -= 1;
+    }
+    if (failed) load();
+  };
+
+  if (!poll?.enabled) return null;
+
+  const meVoter = me
+    ? { name: me.name, color: me.avatar_color || '#007AFF', avatar_url: me.avatar_url || null, is_guest: false }
+    : null;
+
+  return (
+    <EventPollCard
+      className={className}
+      poll={poll}
+      canDelete={(o) => o.can_delete === true}
+      onVote={(o, vote) => run(
+        (p) => applyPollVote(p, o, vote, meVoter),
+        () => api.voteEventPoll(o.id, vote),
+        'Stimme konnte nicht gespeichert werden',
+      )}
+      onDelete={(o) => {
+        if (!window.confirm(`Antwort „${o.label}“ löschen? Die Stimmen dafür gehen verloren.`)) return;
+        run(
+          (p) => ({ ...p, options: (p.options || []).filter((x) => x.id !== o.id) }),
+          () => api.deleteEventPollOption(o.id),
+          'Antwort konnte nicht gelöscht werden',
+        );
+      }}
+      onAdd={poll.can_add ? (label) => run(
+        (p) => ({ ...p, options: [...(p.options || []), { id: `tmp_${Date.now()}`, label, count: 0, mine: false, voters: [], can_delete: false }] }),
+        () => api.addEventPollOption(taskId, label),
+        'Antwort konnte nicht hinzugefügt werden',
+      ) : undefined}
+    />
+  );
+}
 
 /**
  * "Aufgaben zum Termin" fuer registrierte Teilnehmer. Wie die Abstimmung

@@ -15,6 +15,9 @@
 //   task_guest_sessions  – Sitzungstoken eines Gasts (Hash)
 //   task_event_items     – "Aufgaben zum Termin" (Mitbringliste/To-dos), von
 //                          Mitgliedern und Gaesten uebernehmbar
+//   task_poll_options / task_poll_votes
+//                        – "Umfrage zum Termin" (Antworten + Stimmen von
+//                          Mitgliedern und Gaesten)
 //   task_comments.guest_id / task_votes.guest_id
 //                        – Kommentare/Zusagen von Gaesten in den BESTEHENDEN
 //                          Tabellen; werden mit dem Gast geloescht.
@@ -263,6 +266,36 @@ async function ensureGuestSchema(pool) {
   await ensureSchemaOnce(pool, 'guest_access.event_items_flag.v1', () =>
     pool.query(`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS enable_event_items BOOLEAN NOT NULL DEFAULT FALSE`)
   );
+
+  // "Umfrage zum Termin" (wie eine WhatsApp-Umfrage): Frage + beliebige
+  // Antworten, Mitglieder und Gaeste stimmen ab. Optional wie die Aufgaben.
+  // Einstellungen am Termin, Antworten/Stimmen je Vorkommen (Serien).
+  await ensureSchemaOnce(pool, 'guest_access.event_poll.v1', async () => {
+    await pool.query(`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS enable_event_poll BOOLEAN NOT NULL DEFAULT FALSE`);
+    await pool.query(`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS event_poll_question VARCHAR(200)`);
+    await pool.query(`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS event_poll_multi BOOLEAN NOT NULL DEFAULT FALSE`);
+    await pool.query(`ALTER TABLE tasks ADD COLUMN IF NOT EXISTS event_poll_allow_add BOOLEAN NOT NULL DEFAULT TRUE`);
+    await pool.query(`CREATE TABLE IF NOT EXISTS task_poll_options (
+      id SERIAL PRIMARY KEY,
+      task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+      occurrence_date DATE,
+      label VARCHAR(120) NOT NULL,
+      created_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_by_guest_id INTEGER REFERENCES task_guests(id) ON DELETE SET NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )`);
+    await pool.query(`CREATE INDEX IF NOT EXISTS idx_task_poll_options_task ON task_poll_options(task_id, occurrence_date)`);
+    await pool.query(`CREATE TABLE IF NOT EXISTS task_poll_votes (
+      id SERIAL PRIMARY KEY,
+      option_id INTEGER NOT NULL REFERENCES task_poll_options(id) ON DELETE CASCADE,
+      user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+      guest_id INTEGER REFERENCES task_guests(id) ON DELETE CASCADE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      CONSTRAINT task_poll_votes_author_present CHECK (user_id IS NOT NULL OR guest_id IS NOT NULL)
+    )`);
+    await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS uq_task_poll_votes_user ON task_poll_votes(option_id, user_id) WHERE user_id IS NOT NULL`);
+    await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS uq_task_poll_votes_guest ON task_poll_votes(option_id, guest_id) WHERE guest_id IS NOT NULL`);
+  });
   schemaReady = true;
 }
 
@@ -358,7 +391,8 @@ async function findAccessibleTask(pool, taskId, userId) {
   if (!/^\d+$/.test(String(taskId))) return null;
   const { rows } = await pool.query(
     `SELECT t.id, t.user_id, t.date, t.type, t.title, t.recurrence_rule, t.recurrence_parent_id,
-            t.enable_event_items, COALESCE(tp.can_edit, false) AS perm_can_edit
+            t.enable_event_items, t.enable_event_poll, t.event_poll_question, t.event_poll_multi,
+            t.event_poll_allow_add, COALESCE(tp.can_edit, false) AS perm_can_edit
        FROM tasks t
        LEFT JOIN task_permissions tp ON tp.task_id = t.id AND tp.user_id = $2
       WHERE t.id = $1
@@ -416,7 +450,7 @@ async function loadGuestBySession(pool, token) {
   const { rows } = await pool.query(
     `SELECT g.id, g.task_id, g.invite_id, g.name, g.avatar_color, g.permissions, g.expires_at,
             i.occurrence_date, i.expires_at AS invite_expires_at, t.user_id AS owner_id,
-            t.enable_event_items, t.enable_group_rsvp
+            t.enable_event_items, t.enable_group_rsvp, t.enable_event_poll, t.event_poll_multi
        FROM task_guest_sessions s
        JOIN task_guests g ON g.id = s.guest_id
        JOIN task_guest_invites i ON i.id = g.invite_id

@@ -77,6 +77,7 @@ export const guestApi = {
   addComment: (guestToken, text) => call('/me/comments', { method: 'POST', body: { text }, guestToken }),
   deleteComment: (guestToken, id) => call(`/me/comments/${id}`, { method: 'DELETE', guestToken }),
   updateItem: (guestToken, id, payload) => call(`/me/items/${id}`, { method: 'PATCH', body: payload, guestToken }),
+  votePoll: (guestToken, optionId, vote) => call(`/me/poll/${optionId}`, { method: 'POST', body: { vote: vote === true }, guestToken }),
   updateEvent: (guestToken, payload) => call('/me/event', { method: 'PATCH', body: payload, guestToken }),
   createInvite: (guestToken, payload) => call('/me/invites', { method: 'POST', body: payload, guestToken }),
   leave: (guestToken) => call('/me', { method: 'DELETE', guestToken }),

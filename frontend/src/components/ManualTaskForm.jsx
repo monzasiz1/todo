@@ -9,6 +9,7 @@ import { useFriendsStore } from '../store/friendsStore';
 import { usePlan } from '../hooks/usePlan';
 import UpgradeModal from './UpgradeModal';
 import ProBadge from './ProBadge';
+import EventPollSettingsFields from './EventPollSettingsFields';
 
 const PRIORITIES = [
   { value: 'low', label: 'Niedrig', color: 'var(--success)' },
@@ -116,6 +117,8 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
   const [subgroupId, setSubgroupId] = useState('');
   const [enableGroupRsvp, setEnableGroupRsvp] = useState(false);
   const [enableEventItems, setEnableEventItems] = useState(false);
+  // Umfrage zum Termin (wie bei WhatsApp): Frage + Antworten direkt beim Erstellen
+  const [pollSettings, setPollSettings] = useState({ enabled: false, question: '', multi: false, allow_add: true, options: [] });
   const [visibility, setVisibility] = useState('private');
   const [permissions, setPermissions] = useState([]);
   const [showSharing, setShowSharing] = useState(false);
@@ -128,7 +131,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
 
   // „Weitere Optionen“ automatisch aufklappen, sobald dort etwas gesetzt ist
   // (z. B. beim Erstellen aus einer Gruppe oder mit Vorbelegung).
-  const moreActive = !!(reminderAt || recurrenceRule || groupId || permissions.length || enableGroupRsvp || enableEventItems || addTeamsMeeting);
+  const moreActive = !!(reminderAt || recurrenceRule || groupId || permissions.length || enableGroupRsvp || enableEventItems || pollSettings.enabled || addTeamsMeeting);
   useEffect(() => { if (moreActive) setShowMore(true); }, [moreActive]);
 
   useEffect(() => {
@@ -187,6 +190,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
     }
     setEnableGroupRsvp(false);
     setEnableEventItems(false);
+    setPollSettings({ enabled: false, question: '', multi: false, allow_add: true, options: [] });
     setVisibility('private');
     setPermissions([]);
     setShowSharing(false);
@@ -280,6 +284,26 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
             createdTask = { ...createdTask, enable_event_items: true };
           } catch {
             // Termin ist angelegt; Aufgaben lassen sich spaeter im Termin aktivieren
+          }
+        }
+
+        // Umfrage aktivieren und die eingetragenen Antworten anlegen
+        if (pollSettings.enabled && taskType === 'event' && createdTask?.id) {
+          try {
+            await api.updateEventPollSettings(createdTask.id, {
+              enabled: true,
+              question: pollSettings.question.trim(),
+              multi: pollSettings.multi === true,
+              allow_add: pollSettings.allow_add !== false,
+            });
+            createdTask = { ...createdTask, enable_event_poll: true };
+            const labels = (pollSettings.options || []).map((o) => String(o).trim()).filter(Boolean);
+            for (const label of labels) {
+              // nacheinander, damit die Reihenfolge erhalten bleibt
+              await api.addEventPollOption(createdTask.id, label);
+            }
+          } catch (err) {
+            useTaskStore.getState().addToast?.(err?.message || 'Umfrage konnte nicht vollständig angelegt werden', 'error');
           }
         }
 
@@ -821,6 +845,12 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
                     onClick={() => setEnableEventItems((v) => !v)}
                   />
                 </label>
+              </div>
+            )}
+
+            {taskType === 'event' && (
+              <div className="task-edit-field" style={{ marginBottom: 0 }}>
+                <EventPollSettingsFields value={pollSettings} onChange={setPollSettings} withOptions />
               </div>
             )}
 
