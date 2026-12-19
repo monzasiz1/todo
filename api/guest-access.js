@@ -524,30 +524,44 @@ async function loadPoll(pool, task, taskId, occurrenceDate, viewer) {
 async function castPollVote(pool, option, { userId = null, guestId = null }, vote, multi) {
   const col = userId ? 'user_id' : 'guest_id';
   const who = userId || guestId;
-  if (!vote) {
-    await pool.query(`DELETE FROM task_poll_votes WHERE option_id = $1 AND ${col} = $2`, [option.id, who]);
-    return;
-  }
-  if (!multi) {
-    // Vergleich der Vorkommen direkt in der DB (kein Datum durch JS reichen,
-    // sonst kann die Zeitzone den Tag verschieben).
-    await pool.query(
-      `DELETE FROM task_poll_votes v
-        USING task_poll_options o, task_poll_options cur
-        WHERE cur.id = $2
-          AND v.option_id = o.id AND v.${col} = $1 AND o.id <> cur.id
-          AND o.task_id = cur.task_id
-          AND o.occurrence_date IS NOT DISTINCT FROM cur.occurrence_date`,
-      [who, option.id]
-    );
-  }
+  // Schnelles Umklicken schickt mehrere Anfragen parallel. Ohne Sperre koennten
+  // bei Einzelauswahl zwei Stimmen gleichzeitig bestehen bleiben. Daher je
+  // Abstimmendem und Umfrage nacheinander in einer Transaktion.
+  const client = await pool.connect();
   try {
-    await pool.query(
-      `INSERT INTO task_poll_votes (option_id, ${col}) VALUES ($1, $2)`,
-      [option.id, who]
+    await client.query('BEGIN');
+    await client.query(
+      `SELECT pg_advisory_xact_lock(hashtext('poll_vote:' || $1::text || ':' || $2::text || ':' || $3::text))`,
+      [col, String(who), String(option.task_id)]
     );
+    if (!vote) {
+      await client.query(`DELETE FROM task_poll_votes WHERE option_id = $1 AND ${col} = $2`, [option.id, who]);
+    } else {
+      if (!multi) {
+        // Vergleich der Vorkommen direkt in der DB (kein Datum durch JS reichen,
+        // sonst kann die Zeitzone den Tag verschieben).
+        await client.query(
+          `DELETE FROM task_poll_votes v
+            USING task_poll_options o, task_poll_options cur
+            WHERE cur.id = $2
+              AND v.option_id = o.id AND v.${col} = $1 AND o.id <> cur.id
+              AND o.task_id = cur.task_id
+              AND o.occurrence_date IS NOT DISTINCT FROM cur.occurrence_date`,
+          [who, option.id]
+        );
+      }
+      // schon abgestimmt -> nichts zu tun
+      await client.query(
+        `INSERT INTO task_poll_votes (option_id, ${col}) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+        [option.id, who]
+      );
+    }
+    await client.query('COMMIT');
   } catch (err) {
-    if (err?.code !== '23505') throw err; // schon abgestimmt -> nichts zu tun
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
   }
 }
 
