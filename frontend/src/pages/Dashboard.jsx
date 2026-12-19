@@ -16,7 +16,7 @@ import { usePlan } from '../hooks/usePlan';
 import UpgradeModal from '../components/UpgradeModal';
 import { isRecurringTask } from '../lib/taskSeries';
 
-const SECTIONS_OPEN_BY_DEFAULT = new Set(['today', 'tomorrow', 'week']);
+const SECTIONS_OPEN_BY_DEFAULT = new Set(['today', 'tomorrow', 'week', 'later']);
 
 function getSeriesKey(task) {
   // Use user_id + normalized title + recurrence_rule as key.
@@ -452,6 +452,9 @@ function buildSmartInsights({
 }
 
 const DASHBOARD_FETCH_LIMIT = '160';
+// Gilt nur noch für das Aufklappen wiederkehrender Serien (virtuelle
+// Termine). Echte Einträge kommen ohne Zeit-Obergrenze, begrenzt nur
+// durch DASHBOARD_FETCH_LIMIT (die nächsten N nach Datum).
 const DASHBOARD_HORIZON_DAYS = '28';
 const DASHBOARD_COMPLETED_LOOKBACK_DAYS = '30';
 const INITIAL_GROUP_VISIBLE = 18;
@@ -491,7 +494,7 @@ export default function Dashboard() {
   const fetchGroups = useGroupStore((s) => s.fetchGroups);
   const { limit, atLimit } = usePlan();
   const [showCompleted, setShowCompleted] = useState(false);
-  // Standard: nur Heute, Morgen und Diese Woche offen — alle anderen
+  // Standard: Heute, Morgen, Diese Woche und Später offen — alle anderen
   // Abschnitte (inkl. Wiederkehrend) starten zugeklappt. Hier stehen nur
   // die vom Nutzer umgeschalteten Abschnitte.
   const [collapsedSections, setCollapsedSections] = useState({});
