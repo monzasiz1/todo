@@ -2831,7 +2831,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                     avatarUrl={source.avatarUrl} group={source.key !== 'friend'}
                     size={17}
                   />
-                  <span>{source.name}</span>
+                  <span className="cal-src-label">{source.name}</span>
                 </button>
               ))}
             </div>
@@ -2861,7 +2861,7 @@ export default function Calendar({ onDayClick, tasks: tasksProp, onVisibleRangeC
                           avatarUrl={source.avatarUrl} group={source.key !== 'friend'}
                           size={15}
                         />
-                        <span>{source.name}</span>
+                        <span className="cal-src-label">{source.name}</span>
                       </button>
                     );
                   })}

@@ -42853,3 +42853,34 @@ html[data-theme="dark"] .bq-auth-switch button.bq-auth-back-link {
 .bq-auth-switch button.bq-auth-back-link:active {
   transform: scale(0.97);
 }
+
+/* Kalender: lange Gruppennamen (z. B. Vereinsnamen) in Umschalter und
+   "Einblenden"-Chips kompakt halten – einzeilig, mit "…" gekuerzt.
+   Der volle Name steht im title (Tooltip). */
+.calendar-source-switch-btn,
+.calendar-own-include-chip {
+  max-width: 180px !important;
+  min-width: 0;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  align-self: flex-start;
+  white-space: nowrap !important;
+}
+.calendar-source-switch-btn .cal-src-label,
+.calendar-own-include-chip .cal-src-label {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.calendar-own-include-list {
+  justify-content: flex-start !important;
+}
+@media (max-width: 600px) {
+  .calendar-source-switch-btn,
+  .calendar-own-include-chip {
+    max-width: 140px !important;
+  }
+}
