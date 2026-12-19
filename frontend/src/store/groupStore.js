@@ -250,7 +250,9 @@ export const useGroupStore = create((set, get) => ({
 
   updateGroupTask: (taskId, updates) => {
     set((s) => {
-      const nextTasks = s.groupTasks.map((t) => (t.id === taskId ? { ...t, ...updates } : t));
+      const key = String(taskId);
+      if (!s.groupTasks.some((t) => String(t.id) === key)) return s;
+      const nextTasks = s.groupTasks.map((t) => (String(t.id) === key ? { ...t, ...updates } : t));
       const currentId = s.currentGroup?.id;
       return {
         groupTasks: nextTasks,
