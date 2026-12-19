@@ -3131,3 +3131,4 @@ module.exports = async function handler(req, res) {
 // Fuer andere API-Module (z. B. groups.js: Abstimmungszahlen in der
 // Gruppenansicht). Nach module.exports = handler anhaengen.
 module.exports.enrichTaskVoteStats = enrichTaskVoteStats;
+module.exports.canEditGroupTask = canEditGroupTask;

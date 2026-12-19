@@ -28,4 +28,5 @@ Vor dem Absenden um alles ergänzen, was danach noch dazukommt.
 
 **Fehlerbehebungen**
 - Dateien an Gruppeneinträge anhängen funktioniert wieder.
+- Wer einen Gruppentermin bearbeiten darf, kann jetzt auch dessen Aufgaben einschalten und verwalten.
 - Kleinere Verbesserungen und Fehlerbehebungen.

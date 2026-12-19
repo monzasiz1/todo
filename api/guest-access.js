@@ -376,6 +376,32 @@ async function loadParticipants(pool, taskId, occurrenceDate, { forGuestId = nul
 }
 
 // ── Aufgaben zum Termin ──────────────────────────────────────────────
+// Darf der Nutzer die Aufgaben dieses Termins verwalten? Gleiche Regel wie
+// beim Bearbeiten des Termins: Gruppen-Termin -> Gruppenrolle
+// (tasks.js canEditGroupTask), sonst Ersteller oder Freigabe mit Bearbeiten.
+async function canManageEventItems(pool, ref, userId) {
+  const isOwner = Number(ref.task.user_id) === Number(userId);
+  try {
+    const { rows } = await pool.query(
+      `SELECT 1 FROM group_tasks gt
+         JOIN group_members gm ON gm.group_id = gt.group_id AND gm.user_id = $2
+        WHERE gt.task_id = $1
+        LIMIT 1`,
+      [ref.taskId, userId]
+    );
+    if (rows.length > 0) {
+      const { canEditGroupTask } = require('./tasks');
+      if (typeof canEditGroupTask === 'function') {
+        const check = await canEditGroupTask(pool, ref.taskId, userId);
+        return check?.allowed === true;
+      }
+    }
+  } catch (err) {
+    console.warn('[guest-access] group permission check failed:', err.message);
+  }
+  return isOwner || ref.task.perm_can_edit === true;
+}
+
 async function loadItems(pool, taskId, occurrenceDate, viewer) {
   const { rows } = await pool.query(
     `SELECT it.id, it.title, it.done, it.done_at, it.created_at,
@@ -1047,16 +1073,20 @@ module.exports = async function handler(req, res) {
     }
 
     // ── Aufgaben zum Termin (registrierte Nutzer) ──
+    // Verwalten (ein-/ausschalten, fremde Aufgaben loeschen/umbenennen,
+    // Zuordnung loesen, abhaken) darf, wer den Termin bearbeiten darf:
+    // Ersteller, Freigabe mit Bearbeiten-Recht oder – bei Gruppen-Terminen –
+    // die Gruppenrolle (wie beim Bearbeiten des Termins selbst).
     if (s0 === 'items') {
       if (!s1 && req.method === 'GET') {
         const ref = await ga.resolveTaskRef(pool, req.query.taskId, user.id);
         if (!ref) return sendError(res, 404, 'Termin nicht gefunden');
-        const isOwner = Number(ref.task.user_id) === Number(user.id);
+        const canManage = await canManageEventItems(pool, ref, user.id);
         const enabled = ref.task.enable_event_items === true;
         return res.json({
           enabled,
-          can_manage: isOwner || ref.task.perm_can_edit === true,
-          items: enabled ? await loadItems(pool, ref.taskId, ref.occurrenceDate, { userId: user.id, isOwner }) : [],
+          can_manage: canManage,
+          items: enabled ? await loadItems(pool, ref.taskId, ref.occurrenceDate, { userId: user.id, isOwner: canManage }) : [],
         });
       }
       // PUT /items/settings { taskId, enabled } – Aufgaben fuer den Termin
@@ -1065,8 +1095,8 @@ module.exports = async function handler(req, res) {
       if (s1 === 'settings' && !s2 && req.method === 'PUT') {
         const ref = await ga.resolveTaskRef(pool, body.taskId, user.id);
         if (!ref) return sendError(res, 404, 'Termin nicht gefunden');
-        const isOwner = Number(ref.task.user_id) === Number(user.id);
-        if (!isOwner && ref.task.perm_can_edit !== true) return sendError(res, 403, 'Keine Berechtigung');
+        const isOwner = await canManageEventItems(pool, ref, user.id);
+        if (!isOwner) return sendError(res, 403, 'Aufgaben zum Termin verwalten ist für deine Rolle nicht freigegeben');
         const enabled = body.enabled === true;
         await pool.query('UPDATE tasks SET enable_event_items = $2, updated_at = NOW() WHERE id = $1', [ref.taskId, enabled]);
         await cacheManager.invalidateByEvent(String(ref.task.user_id), 'task_updated').catch(() => {});
@@ -1091,7 +1121,7 @@ module.exports = async function handler(req, res) {
           `INSERT INTO task_event_items (task_id, occurrence_date, title, created_by_user_id) VALUES ($1, $2, $3, $4)`,
           [ref.taskId, ref.occurrenceDate, title, user.id]
         );
-        const isOwner = Number(ref.task.user_id) === Number(user.id);
+        const isOwner = await canManageEventItems(pool, ref, user.id);
         return res.status(201).json({ items: await loadItems(pool, ref.taskId, ref.occurrenceDate, { userId: user.id, isOwner }) });
       }
       if (s1 && (req.method === 'PATCH' || req.method === 'DELETE')) {
@@ -1104,7 +1134,7 @@ module.exports = async function handler(req, res) {
         if (!item) return sendError(res, 404, 'Aufgabe nicht gefunden');
         const ref = await ga.resolveTaskRef(pool, String(item.task_id), user.id);
         if (!ref) return sendError(res, 404, 'Aufgabe nicht gefunden');
-        const isOwner = Number(ref.task.user_id) === Number(user.id);
+        const isOwner = await canManageEventItems(pool, ref, user.id);
         const occ = ga.normalizeDate(item.occurrence_date);
 
         if (req.method === 'DELETE') {
