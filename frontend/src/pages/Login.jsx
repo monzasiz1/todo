@@ -7,6 +7,7 @@ import PeekingBuddies from '../components/PeekingBuddies';
 import { useAuthKeyboardDock } from '../hooks/useAuthKeyboardDock';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AlertCircle, ArrowLeft, ArrowRight, Key, Mail, ShieldCheck } from 'lucide-react';
+import PwToggle from '../components/PwToggle';
 
 const ease = [0.25, 0.46, 0.45, 0.94];
 
@@ -15,7 +16,8 @@ export default function Login() {
   const location = useLocation();
   const [email, setEmail]       = useState('');
   const [password, setPassword] = useState('');
-  const [step, setStep]         = useState('credentials'); // 'credentials' | '2fa' | 'forgot' | 'reset'
+  const [showPw, setShowPw]     = useState(false);
+  const [step, setStep]        = useState('credentials'); // 'credentials' | '2fa' | 'forgot' | 'reset'
   // Passwort vergessen: Code per E-Mail, dann neues Passwort setzen.
   const [resetCode, setResetCode] = useState('');
   const [newPw, setNewPw]         = useState('');
@@ -198,9 +200,11 @@ export default function Login() {
                     <label htmlFor="password">Passwort</label>
                     <div className="bq-input-wrap">
                       <Key size={16} className="bq-input-icon" />
-                      <input id="password" type="password" placeholder="Dein Passwort"
+                      <input id="password" type={showPw ? 'text' : 'password'} placeholder="Dein Passwort"
+                        className="has-pw-toggle"
                         value={password} onChange={(e) => setPassword(e.target.value)}
                         required autoComplete="current-password" />
+                      <PwToggle shown={showPw} onToggle={() => setShowPw((v) => !v)} />
                     </div>
                     <button type="button" className="bq-auth-forgot-link" onClick={goForgot}>
                       Passwort vergessen?
@@ -240,18 +244,22 @@ export default function Login() {
                     <label htmlFor="new-pw">Neues Passwort</label>
                     <div className="bq-input-wrap">
                       <Key size={16} className="bq-input-icon" />
-                      <input id="new-pw" type="password" placeholder="Mind. 6 Zeichen"
+                      <input id="new-pw" type={showPw ? 'text' : 'password'} placeholder="Mind. 6 Zeichen"
+                        className="has-pw-toggle"
                         value={newPw} onChange={(e) => setNewPw(e.target.value)}
                         required minLength={6} autoComplete="new-password" />
+                      <PwToggle shown={showPw} onToggle={() => setShowPw((v) => !v)} />
                     </div>
                   </div>
                   <div className="bq-field">
                     <label htmlFor="new-pw2">Neues Passwort wiederholen</label>
                     <div className="bq-input-wrap">
                       <Key size={16} className="bq-input-icon" />
-                      <input id="new-pw2" type="password" placeholder="Noch einmal eingeben"
+                      <input id="new-pw2" type={showPw ? 'text' : 'password'} placeholder="Noch einmal eingeben"
+                        className="has-pw-toggle"
                         value={newPw2} onChange={(e) => setNewPw2(e.target.value)}
                         required minLength={6} autoComplete="new-password" />
+                      <PwToggle shown={showPw} onToggle={() => setShowPw((v) => !v)} />
                     </div>
                   </div>
                   <button type="button" className="bq-auth-forgot-link" onClick={requestResetCode} disabled={resetBusy}>

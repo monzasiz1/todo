@@ -206,6 +206,31 @@
 }
 .bq-input-wrap:focus-within .bq-input-icon { color: #007AFF; }
 
+/* ── Passwort anzeigen (Auge) ── */
+.bq-input-wrap input.has-pw-toggle { padding-right: 50px; }
+.bq-pw-toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none !important;
+  border-radius: 10px;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #8E8E93 !important;
+  cursor: pointer;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.18s, background 0.18s;
+}
+.bq-pw-toggle:hover,
+.bq-pw-toggle:focus-visible { color: #007AFF !important; background: rgba(0,122,255,0.08) !important; outline: none; }
+
 /* ── Autofill-Fix (Chrome/Safari): verhindert dunkle/gelbliche Hintergründe
    und stellt sicher, dass Text immer lesbar bleibt. */
 .bq-input-wrap input:-webkit-autofill,
