@@ -117,6 +117,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
   const [subgroupId, setSubgroupId] = useState('');
   const [enableGroupRsvp, setEnableGroupRsvp] = useState(false);
   const [enableEventItems, setEnableEventItems] = useState(false);
+  const [itemsAllowAdd, setItemsAllowAdd] = useState(true);
   // Umfrage zum Termin (wie bei WhatsApp): Frage + Antworten direkt beim Erstellen
   const [pollSettings, setPollSettings] = useState({ enabled: false, question: '', multi: false, allow_add: true, options: [] });
   const [visibility, setVisibility] = useState('private');
@@ -190,6 +191,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
     }
     setEnableGroupRsvp(false);
     setEnableEventItems(false);
+    setItemsAllowAdd(true);
     setPollSettings({ enabled: false, question: '', multi: false, allow_add: true, options: [] });
     setVisibility('private');
     setPermissions([]);
@@ -280,7 +282,7 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
         // Aufgaben zum Termin aktivieren (optional wie die Abstimmung)
         if (enableEventItems && createdTask?.id) {
           try {
-            await api.setEventItemsEnabled(createdTask.id, true);
+            await api.updateEventItemsSettings(createdTask.id, { enabled: true, allow_add: itemsAllowAdd });
             createdTask = { ...createdTask, enable_event_items: true };
           } catch {
             // Termin ist angelegt; Aufgaben lassen sich spaeter im Termin aktivieren
@@ -845,6 +847,18 @@ export default function ManualTaskForm({ onTaskCreated, defaultDate = null, embe
                     onClick={() => setEnableEventItems((v) => !v)}
                   />
                 </label>
+                {enableEventItems && (
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none', fontSize: '0.9em', color: 'var(--text-secondary)', paddingLeft: 22, marginTop: 8 }}>
+                    <span style={{ flex: 1 }}>Teilnehmer dürfen Aufgaben ergänzen</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={itemsAllowAdd}
+                      className={`manual-task-allday-btn${itemsAllowAdd ? ' on' : ''}`}
+                      onClick={() => setItemsAllowAdd((v) => !v)}
+                    />
+                  </label>
+                )}
               </div>
             )}
 

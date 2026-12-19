@@ -475,7 +475,14 @@ test('Aufgaben ein-/ausschalten: nur Ersteller oder Bearbeiter', async () => {
   assert.equal(ok.statusCode, 200);
   assert.equal(ok.body.enabled, true);
   const upd = currentPool.calls.find((c) => /UPDATE tasks SET enable_event_items/.test(c.text));
-  assert.deepEqual(upd.params, [42, true]);
+  // Ergaenzen-Erlaubnis bleibt unveraendert (Standard: an)
+  assert.deepEqual(upd.params, [42, true, true]);
+
+  const off = await invoke(handler, { method: 'PUT', path: 'items/settings', headers: ownerAuth, body: { taskId: 42, allow_add: false } });
+  assert.equal(off.statusCode, 200);
+  assert.equal(off.body.allow_add, false);
+  const upd2 = currentPool.calls.filter((c) => /UPDATE tasks SET enable_event_items/.test(c.text)).pop();
+  assert.equal(upd2.params[2], false);
 });
 
 test('Ablauf-Loeschung entfernt nur Gastdaten, nie Termine oder Nutzer', async () => {
