@@ -335,6 +335,7 @@ export const useTaskStore = create((set, get) => ({
         loading: false,
         lastTasksFetchAt: Date.now(),
         lastTasksFetchKey: fetchKey,
+        ...(useDashboardEndpoint ? { dashboardHasMore: data?.has_more === true } : {}),
       });
       writeCachedTasks(filteredTasks);
       writeCachedTaskRanges(staleRanges);

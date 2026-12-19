@@ -2708,7 +2708,9 @@ module.exports = async function handler(req, res) {
         const enrichedTasks = await enrichTaskVoteStats(pool, mergedTasks, user.id);
 
         // 🚀 CACHE: Store result for 30 seconds
-        const response = { tasks: enrichedTasks, lite: true };
+        // has_more: das Limit wurde ausgeschöpft -> es gibt vermutlich weitere
+        // Einträge; das Dashboard bietet dann "Mehr laden" an.
+        const response = { tasks: enrichedTasks, lite: true, has_more: (result.rows || []).length >= limit, limit };
         const cacheKey = buildDashboardCacheKey(user.id, completedFilter, limit, horizonDays, completedLookbackDays);
         try {
           await cacheManager.set(cacheKey, response, 120, String(user.id));

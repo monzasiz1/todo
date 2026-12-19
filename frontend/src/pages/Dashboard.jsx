@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTaskStore } from '../store/taskStore';
 import { useGroupStore } from '../store/groupStore';
@@ -451,7 +451,13 @@ function buildSmartInsights({
   return items;
 }
 
-const DASHBOARD_FETCH_LIMIT = '160';
+// Server-Paging: erst die nächsten 160 Einträge, per "Weitere laden" in
+// 160er-Schritten nach (Obergrenze 1000 = Server-Maximum).
+const DASHBOARD_FETCH_LIMIT = 160;
+const DASHBOARD_FETCH_STEP = 160;
+const DASHBOARD_FETCH_MAX = 1000;
+// Pro Abschnitt werden Karten in diesen Schritten eingeblendet.
+const SECTION_PAGE_SIZE = 18;
 // Gilt nur noch für das Aufklappen wiederkehrender Serien (virtuelle
 // Termine). Echte Einträge kommen ohne Zeit-Obergrenze, begrenzt nur
 // durch DASHBOARD_FETCH_LIMIT (die nächsten N nach Datum).
@@ -504,6 +510,12 @@ export default function Dashboard() {
       : !SECTIONS_OPEN_BY_DEFAULT.has(key)
   );
   const [groupVisibleCounts, setGroupVisibleCounts] = useState({});
+  // Wie viele Einträge vom Server geholt werden (wächst per "Weitere laden").
+  // Ref, damit Intervall/Fokus-Refresh immer das aktuelle Limit nutzen.
+  const dashboardHasMore = useTaskStore((s) => s.dashboardHasMore === true);
+  const [fetchLimit, setFetchLimit] = useState(DASHBOARD_FETCH_LIMIT);
+  const fetchLimitRef = useRef(DASHBOARD_FETCH_LIMIT);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [showTaskLimitModal, setShowTaskLimitModal] = useState(false);
   const [showManualModal, setShowManualModal] = useState(false);
   // Neu erstellte Termine und Aufgaben direkt im Detail oeffnen (wie beim Antippen einer Karte).
@@ -553,7 +565,7 @@ export default function Dashboard() {
     // Load all tasks (open AND closed), let frontend filter do the rest
     fetchTasks({
       lite: 'true',
-      limit: DASHBOARD_FETCH_LIMIT,
+      limit: String(fetchLimitRef.current),
       horizon_days: DASHBOARD_HORIZON_DAYS,
       completed_lookback_days: DASHBOARD_COMPLETED_LOOKBACK_DAYS,
     }, { force: true });
@@ -570,7 +582,7 @@ export default function Dashboard() {
         lastAutoRefreshAt = Date.now();
         fetchTasks({
           lite: 'true',
-          limit: DASHBOARD_FETCH_LIMIT,
+          limit: String(fetchLimitRef.current),
           horizon_days: DASHBOARD_HORIZON_DAYS,
           completed_lookback_days: DASHBOARD_COMPLETED_LOOKBACK_DAYS,
         });
@@ -580,7 +592,7 @@ export default function Dashboard() {
     const fetchDashboard = (opts = {}) => {
       fetchTasks({
         lite: 'true',
-        limit: DASHBOARD_FETCH_LIMIT,
+        limit: String(fetchLimitRef.current),
         horizon_days: DASHBOARD_HORIZON_DAYS,
         completed_lookback_days: DASHBOARD_COMPLETED_LOOKBACK_DAYS,
       }, opts);
@@ -769,11 +781,37 @@ export default function Dashboard() {
     setCollapsedSections((s) => ({ ...s, [key]: !isSectionCollapsed(key) }));
   };
 
-  const toggleExpandedInSection = (key, totalCount) => {
+  const showMoreInSection = (key) => {
     setGroupVisibleCounts((s) => ({
       ...s,
-      [key]: (s[key] || INITIAL_GROUP_VISIBLE) >= totalCount ? INITIAL_GROUP_VISIBLE : totalCount,
+      [key]: (s[key] || INITIAL_GROUP_VISIBLE) + SECTION_PAGE_SIZE,
     }));
+  };
+
+  const showLessInSection = (key) => {
+    setGroupVisibleCounts((s) => ({ ...s, [key]: INITIAL_GROUP_VISIBLE }));
+  };
+
+  // Alles Geladene ist sichtbar, der Server hat aber noch mehr -> nächste
+  // Seite holen und direkt einen Schritt weiter einblenden.
+  const canLoadMoreFromServer = dashboardHasMore && fetchLimit < DASHBOARD_FETCH_MAX;
+  const loadMoreFromServer = async (key) => {
+    if (loadingMore || !canLoadMoreFromServer) return;
+    const next = Math.min(DASHBOARD_FETCH_MAX, fetchLimitRef.current + DASHBOARD_FETCH_STEP);
+    fetchLimitRef.current = next;
+    setFetchLimit(next);
+    setLoadingMore(true);
+    try {
+      await fetchTasks({
+        lite: 'true',
+        limit: String(next),
+        horizon_days: DASHBOARD_HORIZON_DAYS,
+        completed_lookback_days: DASHBOARD_COMPLETED_LOOKBACK_DAYS,
+      }, { force: true });
+    } finally {
+      setLoadingMore(false);
+    }
+    showMoreInSection(key);
   };
 
   const priorities = [
@@ -800,8 +838,12 @@ export default function Dashboard() {
     const collapsed = isSectionCollapsed(group.key);
     const visibleCount = groupVisibleCounts[group.key] || INITIAL_GROUP_VISIBLE;
     const visibleTasks = group.tasks.slice(0, visibleCount);
-    const hasMore = visibleTasks.length < group.tasks.length;
-    const isExpanded = !hasMore && group.tasks.length > INITIAL_GROUP_VISIBLE;
+    const hiddenCount = group.tasks.length - visibleTasks.length;
+    const hasMore = hiddenCount > 0;
+    // Nur "Später" und "Ohne Datum" können vom Server-Limit abgeschnitten
+    // sein (Sortierung: nach Datum, Einträge ohne Datum zuletzt).
+    const serverMore = !hasMore && canLoadMoreFromServer && (group.key === 'later' || group.key === 'nodate');
+    const isExpanded = !hasMore && !serverMore && group.tasks.length > INITIAL_GROUP_VISIBLE;
     return (
       <div key={group.key} className="dash-section" data-section={group.key}>
         <button
@@ -832,14 +874,24 @@ export default function Dashboard() {
               {visibleTasks.map((task, i) => (
                 <TaskCard key={task.id} task={task} index={i} showDashboardDateTile disableLayout />
               ))}
-              {group.tasks.length > INITIAL_GROUP_VISIBLE && (
-                <button className={`dash-section-expander ${isExpanded ? 'expanded' : ''}`} onClick={() => toggleExpandedInSection(group.key, group.tasks.length)}>
+              {(hasMore || serverMore || isExpanded) && (
+                <button
+                  className={`dash-section-expander ${isExpanded ? 'expanded' : ''}`}
+                  disabled={serverMore && loadingMore}
+                  onClick={() => {
+                    if (hasMore) showMoreInSection(group.key);
+                    else if (serverMore) loadMoreFromServer(group.key);
+                    else showLessInSection(group.key);
+                  }}
+                >
                   <span className="dash-section-expander-line" aria-hidden />
                   <span className="dash-section-expander-copy">
                     <ChevronsDown size={14} className="dash-section-expander-icon" />
-                    {isExpanded
-                      ? 'Weniger anzeigen'
-                      : `${group.tasks.length - visibleTasks.length} weitere anzeigen`}
+                    {hasMore
+                      ? `${Math.min(SECTION_PAGE_SIZE, hiddenCount)} weitere anzeigen${hiddenCount > SECTION_PAGE_SIZE ? ` (${hiddenCount} insgesamt)` : ''}`
+                      : serverMore
+                        ? (loadingMore ? 'Lädt …' : 'Weitere laden')
+                        : 'Weniger anzeigen'}
                   </span>
                   <span className="dash-section-expander-line" aria-hidden />
                 </button>
@@ -1000,7 +1052,7 @@ export default function Dashboard() {
               if (created?.id) openCreatedTask(created);
               fetchTasks({
                 lite: 'true',
-                limit: DASHBOARD_FETCH_LIMIT,
+                limit: String(fetchLimitRef.current),
                 horizon_days: DASHBOARD_HORIZON_DAYS,
                 completed_lookback_days: DASHBOARD_COMPLETED_LOOKBACK_DAYS,
               }, { force: true });
