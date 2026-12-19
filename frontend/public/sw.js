@@ -279,7 +279,13 @@ self.addEventListener('fetch', (event) => {
         return response;
       }).catch(() => null);
 
+      // Netzwerk zuerst (max. 2,5 s): so zeigt die index.html immer auf die
+      // Chunks des aktuellen Deploys. Nur bei langsamer/fehlender Verbindung
+      // die gecachte Shell nehmen.
       if (cached) {
+        const timeout = new Promise((resolve) => setTimeout(() => resolve(null), 2500));
+        const fresh = await Promise.race([networkPromise, timeout]);
+        if (fresh && fresh.status === 200) return fresh;
         event.waitUntil(networkPromise);
         return cached;
       }
@@ -309,6 +315,13 @@ self.addEventListener('fetch', (event) => {
         .catch(async () => {
           const cached = await caches.match(request, { ignoreSearch: true }).catch(() => null);
           if (cached) return cached;
+          // Nur wenn wirklich offline: Hinweis anzeigen. Online fehlt die
+          // Datei meist, weil eine alte index.html auf Chunks eines frueheren
+          // Deploys zeigt → echten Ladefehler liefern, damit die App-eigene
+          // Wiederherstellung (recover.js) Caches leert und neu laedt, statt
+          // die Seite durch die "Offline"-Meldung zu ersetzen.
+          const offline = self.navigator && self.navigator.onLine === false;
+          if (!offline) return Response.error();
           if (request.destination === 'script') return offlineScriptResponse();
           return offlineStyleResponse();
         })
