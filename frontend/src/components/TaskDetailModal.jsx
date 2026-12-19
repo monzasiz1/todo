@@ -49,6 +49,7 @@ import TaskAttachments from './TaskAttachments';
 import AvatarBadge from './AvatarBadge';
 import DeleteTaskChoiceModal from './DeleteTaskChoiceModal';
 import { isRecurringTask, getSeriesParentId, getRecurrenceLabel } from '../lib/taskSeries';
+import { canEditTask } from '../lib/groupTaskAccess';
 
 // ── Abstimmung: sofort anzeigen statt nachladen ─────────────────────────
 // Die Aufgabe bringt die Zahlen (und die eigene Stimme) schon aus der Liste
@@ -645,9 +646,11 @@ export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pa
     : false;
   // Nur Owner/Admin der Gruppe dürfen Berechtigungen verteilen
   const isGroupAdmin = task?.my_group_role === 'owner' || task?.my_group_role === 'admin';
-  const canEdit = !isOwnerResolved
-    ? (task?.can_edit === true || (!!task?.group_id && isGroupMember))
-    : true;
+  // Bearbeiten nur, wenn die Rolle es erlaubt (eigene/fremde Eintraege, siehe
+  // lib/groupTaskAccess) – nicht erst anbieten und dann "Keine Berechtigung".
+  const canEdit = canEditTask(task, { isOwner: isOwnerResolved, groups: groupsFromStore });
+  // Komplett loeschen: eigener Eintrag mit Bearbeiten-Recht oder Gruppen-Admin.
+  const canFullDeleteTask = (isOwnerResolved && canEdit) || isGroupAdminTask;
   const isExternallySharedTask = !isOwnerResolved && (!task?.group_id || !isGroupMember);
   const isDirectShareToMe = !isOwnerResolved
     && task?.visibility === 'selected_users'
@@ -844,6 +847,8 @@ export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pa
   if (!task) return null;
 
   const handleToggle = async () => {
+    // Abhaken ist Bearbeiten: ohne Recht der Rolle passiert nichts.
+    if (!canEdit) return;
     // Eigenes Abhaken: "Erledigt von dir" sofort zeigen, nicht erst nach der Server-Antwort.
     if (!task.completed && isCollabTask && !isEvent) {
       setCompletedInfo({
@@ -861,7 +866,7 @@ export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pa
   const handleDelete = () => {
     // Owner ODER Admin → Wahldialog. Andere → direkt dismissen.
     // Wiederkehrende: immer den Dialog, damit jeder die ganze Serie entfernen kann.
-    if (isOwnerResolved || isGroupAdminTask || isRecurringTask(task)) {
+    if (canFullDeleteTask || isRecurringTask(task)) {
       setDeleteChoiceOpen(true);
       return;
     }
@@ -1189,15 +1194,18 @@ export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pa
                       <span className="tdm-txt"><strong>Bearbeiten</strong><small>Titel, Zeit und Details ändern</small></span>
                     </button>
                   )}
-                  <div className="task-detail-more-item-wrap">
-                    <button
-                      className="task-detail-more-item tdm-item"
-                      onClick={() => { setShowMenu(false); setShowShareMenu(false); setShareSheetOpen(true); }}
-                    >
-                      <span className="tdm-ic tdm-ic--share"><Share2 size={15} /></span>
-                      <span className="tdm-txt"><strong>Teilen</strong><small>Mit Freunden oder Gruppe</small></span>
-                    </button>
-                  </div>
+                  {/* Teilen: bei Gruppeneintraegen nur mit passendem Recht */}
+                  {(!isGroupContextTask || canShare || canEdit) && (
+                    <div className="task-detail-more-item-wrap">
+                      <button
+                        className="task-detail-more-item tdm-item"
+                        onClick={() => { setShowMenu(false); setShowShareMenu(false); setShareSheetOpen(true); }}
+                      >
+                        <span className="tdm-ic tdm-ic--share"><Share2 size={15} /></span>
+                        <span className="tdm-txt"><strong>Teilen</strong><small>Mit Freunden oder Gruppe</small></span>
+                      </button>
+                    </div>
+                  )}
                   {isEvent && isOwnerResolved && (
                     <button
                       className="task-detail-more-item tdm-item"
@@ -1208,7 +1216,7 @@ export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pa
                     </button>
                   )}
                   <div className="tdm-sep" aria-hidden="true" />
-                  {(isOwnerResolved || isGroupAdminTask) ? (
+                  {canFullDeleteTask ? (
                     <button className="task-detail-more-item tdm-item danger" onClick={() => { setShowMenu(false); handleDelete(); }}>
                       <span className="tdm-ic tdm-ic--danger"><Trash2 size={15} /></span>
                       <span className="tdm-txt"><strong>{task?.type === 'event' ? 'Termin löschen' : 'Aufgabe löschen'}</strong></span>
@@ -1232,7 +1240,7 @@ export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pa
           {isEvent ? (
             <div className="task-detail-event-icon"><CalendarCheck size={28} /></div>
           ) : (
-            <motion.div className={`task-detail-checkbox ${task.completed ? 'checked' : ''}`} onClick={handleToggle} whileTap={{ scale: 0.85 }}>
+            <motion.div className={`task-detail-checkbox ${task.completed ? 'checked' : ''}${!canEdit ? ' disabled' : ''}`} onClick={handleToggle} whileTap={canEdit ? { scale: 0.85 } : {}} style={!canEdit ? { cursor: 'default', opacity: 0.6 } : undefined}>
               {task.completed ? <CheckCircle2 size={28} /> : <Circle size={28} />}
             </motion.div>
           )}
@@ -2040,7 +2048,7 @@ export default function TaskDetailModal({ task: taskProp, onClose, onUpdated, pa
       onClose={() => setDeleteChoiceOpen(false)}
       taskTitle={task?.title}
       taskType={task?.type}
-      canFullDelete={isOwnerResolved || isGroupAdminTask}
+      canFullDelete={canFullDeleteTask}
       isOwner={isOwnerResolved}
       isRecurringOccurrence={String(task?.id || '').startsWith('v_')}
       isRecurring={isRecurringTask(task)}

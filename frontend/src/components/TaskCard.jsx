@@ -17,6 +17,7 @@ import SharedTaskBadge from './SharedTaskBadge';
 import AvatarBadge from './AvatarBadge';
 import DeleteTaskChoiceModal from './DeleteTaskChoiceModal';
 import { isRecurringTask, getSeriesParentId, getRecurrenceLabel } from '../lib/taskSeries';
+import { canEditTask } from '../lib/groupTaskAccess';
 const ShareTaskSheet = lazy(() => import('./ShareTaskSheet'));
 
 function TaskCard({ task, index, disableLayout = false, showDashboardDateTile = false, showSharedInfo = true }) {
@@ -120,13 +121,11 @@ function TaskCard({ task, index, disableLayout = false, showDashboardDateTile = 
     }
     return task?.is_owner === true;
   })();
-  const canEdit = !isOwnerResolved
-    ? (task.can_edit === true || (!!task.group_id && (task.is_group_member === true || (task.is_group_member === undefined && task.my_group_role != null))))
-    : true;
-
   // Admin-Erkennung: bevorzugt aus task.my_group_role (wenn vom Endpoint geliefert),
   // sonst Fallback auf groupStore.groups (jede Gruppe enthält das eigene `role`).
   const groupsFromStore = useGroupStore((s) => s.groups);
+  // Bearbeiten/Erledigen nur, wenn die Rolle es erlaubt (siehe lib/groupTaskAccess).
+  const canEdit = canEditTask(task, { isOwner: isOwnerResolved, groups: groupsFromStore });
   const isGroupAdmin = (() => {
     if (isOwnerResolved || !task.group_id) return false;
     if (task.my_group_role === 'owner' || task.my_group_role === 'admin') return true;
@@ -140,7 +139,7 @@ function TaskCard({ task, index, disableLayout = false, showDashboardDateTile = 
     // Owner ODER Gruppen-Admin → Wahldialog (Komplett löschen vs Aus meinem Kalender)
     // Alle anderen (Member, Freund mit Freigabe) → direkt aus dem Kalender entfernen
     // Wiederkehrende: immer den Dialog, damit jeder die ganze Serie entfernen kann.
-    if (isOwnerResolved || isGroupAdmin || isRecurringTask(task)) {
+    if ((isOwnerResolved && canEdit) || isGroupAdmin || isRecurringTask(task)) {
       setDeleteChoiceOpen(true);
     } else {
       deleteTask(task.id, { mode: 'dismiss' });
@@ -715,13 +714,14 @@ function TaskCard({ task, index, disableLayout = false, showDashboardDateTile = 
       </div>
 
       {/* Actions */}
-      {canEdit && (
+      {/* Entfernen geht immer: ohne Bearbeiten-Recht nur "aus meinem Kalender". */}
+      {(canEdit || !isOwnerResolved) && (
         <div className="task-actions" onClick={(e) => e.stopPropagation()}>
           <motion.button
             className="task-action-btn delete"
             onClick={handleDeleteClick}
             whileTap={{ scale: 0.85 }}
-            title={isGroupAdmin ? 'Optionen zum Entfernen' : 'Löschen'}
+            title={isGroupAdmin ? 'Optionen zum Entfernen' : (canEdit && isOwnerResolved ? 'Löschen' : 'Aus meinem Kalender entfernen')}
           >
             <Trash2 size={16} />
           </motion.button>
@@ -729,10 +729,12 @@ function TaskCard({ task, index, disableLayout = false, showDashboardDateTile = 
       )}
     </motion.div>
       <div className="task-card-swipe-actions" aria-hidden={!swipeOpen}>
-        <button type="button" className="task-swipe-action edit" onClick={handleSwipeEdit} aria-label="Bearbeiten">
-          <span className="task-swipe-action-icon"><Pencil size={18} /></span>
-          <span className="task-swipe-action-label">Bearbeiten</span>
-        </button>
+        {canEdit && (
+          <button type="button" className="task-swipe-action edit" onClick={handleSwipeEdit} aria-label="Bearbeiten">
+            <span className="task-swipe-action-icon"><Pencil size={18} /></span>
+            <span className="task-swipe-action-label">Bearbeiten</span>
+          </button>
+        )}
         <button type="button" className="task-swipe-action share" onClick={handleSwipeShare} aria-label="Teilen">
           <span className="task-swipe-action-icon"><Share2 size={18} /></span>
           <span className="task-swipe-action-label">Teilen</span>
@@ -750,7 +752,7 @@ function TaskCard({ task, index, disableLayout = false, showDashboardDateTile = 
       onClose={() => setDeleteChoiceOpen(false)}
       taskTitle={task.title}
       taskType={task.type}
-      canFullDelete={isOwnerResolved || isGroupAdmin}
+      canFullDelete={(isOwnerResolved && canEdit) || isGroupAdmin}
       isOwner={isOwnerResolved}
       isRecurringOccurrence={String(task.id).startsWith('v_')}
       isRecurring={isRecurringTask(task)}

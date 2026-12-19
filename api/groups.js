@@ -196,6 +196,7 @@ const crypto = require('crypto');
 const DEFAULT_MEMBER_PERMS = {
   create_tasks: true,         // Tasks/Events in Gruppe erstellen
   edit_own_tasks: true,       // Eigene Gruppen-Tasks bearbeiten/loeschen
+  edit_others_tasks: false,   // Fremde Gruppen-Tasks bearbeiten / erledigen
   manage_notes: true,         // Notizen erstellen/bearbeiten (Gruppen-Kontext)
   chat: true,                 // Gruppen-Chat Nachrichten senden
   invite: false,              // Neue Mitglieder einladen
@@ -581,6 +582,8 @@ module.exports = async function handler(req, res) {
           ...row,
           chat_available: String(row.owner_plan || '').trim().toLowerCase() === 'team',
           can_write: eff ? eff.perms.chat !== false : true,
+          // Eigene effektive Rechte: die App blendet aus, was die Rolle nicht darf.
+          my_perms: eff ? eff.perms : null,
         };
       }));
       return res.json({ groups: enriched });

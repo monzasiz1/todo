@@ -78,7 +78,7 @@ function completedByNameSql(alias) {
 //   * Owner/Admin der Gruppe → immer erlaubt
 //   * Task-Owner UND Member  → benoetigt edit_own_tasks (per Custom-Rolle
 //                              oder Default member_permissions)
-//   * Nicht-Owner und Member → verboten (nur Admins editieren fremde Tasks)
+//   * Nicht-Owner und Member → benoetigt edit_others_tasks (Standard: aus)
 // Bei Tasks ohne Gruppen-Zuordnung: { allowed: true }.
 async function canEditGroupTask(pool, taskId, userId) {
   const taskRes = await pool.query('SELECT user_id FROM tasks WHERE id = $1', [taskId]);
@@ -102,18 +102,22 @@ async function canEditGroupTask(pool, taskId, userId) {
   try { ({ getEffectivePerms } = require('./groups')); } catch { /* ignore */ }
   for (const g of groups.rows) {
     if (g.role === 'owner' || g.role === 'admin') continue;
-    if (!isOwn) {
-      return { allowed: false, reason: 'not_admin', message: 'Nur Admins können fremde Gruppen-Tasks bearbeiten', isOwn };
-    }
+    let eff = null;
     if (typeof getEffectivePerms === 'function') {
       try {
-        const eff = await getEffectivePerms(pool, g.group_id, userId);
-        if (eff && eff.perms && !eff.perms.edit_own_tasks) {
-          return { allowed: false, reason: 'no_perm', message: 'Eigene Gruppen-Tasks bearbeiten ist für deine Rolle gesperrt' };
-        }
+        eff = await getEffectivePerms(pool, g.group_id, userId);
       } catch (err) {
         console.warn('[tasks] getEffectivePerms failed:', err.message);
       }
+    }
+    if (!isOwn) {
+      if (!(eff && eff.perms && eff.perms.edit_others_tasks === true)) {
+        return { allowed: false, reason: 'no_perm', message: 'Fremde Gruppen-Einträge bearbeiten ist für deine Rolle nicht freigegeben', isOwn };
+      }
+      continue;
+    }
+    if (eff && eff.perms && !eff.perms.edit_own_tasks) {
+      return { allowed: false, reason: 'no_perm', message: 'Eigene Gruppen-Einträge bearbeiten ist für deine Rolle gesperrt', isOwn };
     }
   }
   return { allowed: true, isOwn };

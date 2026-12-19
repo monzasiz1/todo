@@ -1110,11 +1110,11 @@ function GroupDetail({ groupId, onBack, initialTab = null }) {
   // group.member_permissions, sonst Defaults. Genauso wie der Server rechnet.
   const myPerms = useMemo(() => {
     const all = {
-      create_tasks: true, edit_own_tasks: true, manage_notes: true, chat: true,
+      create_tasks: true, edit_own_tasks: true, edit_others_tasks: true, manage_notes: true, chat: true,
       invite: true, create_categories: true, create_subgroups: true,
     };
     const defaults = {
-      create_tasks: true, edit_own_tasks: true, manage_notes: true, chat: true,
+      create_tasks: true, edit_own_tasks: true, edit_others_tasks: false, manage_notes: true, chat: true,
       invite: false, create_categories: false, create_subgroups: false,
     };
     if (isAdmin) return all;
@@ -1127,6 +1127,24 @@ function GroupDetail({ groupId, onBack, initialTab = null }) {
     return groupPerms;
   }, [isAdmin, members, user?.id, currentGroup?.member_permissions, currentGroup?.custom_roles]);
   const can = (key) => isAdmin || !!myPerms[key];
+
+  // Aktuelle Rechte auch in die Gruppenliste schreiben: Terminkarten und
+  // Detailansicht lesen dort, was die Rolle darf (Bearbeiten ein-/ausblenden).
+  useEffect(() => {
+    if (!currentGroup || String(currentGroup.id) !== String(groupId)) return;
+    useGroupStore.setState((s) => {
+      const list = Array.isArray(s.groups) ? s.groups : [];
+      let changed = false;
+      const next = list.map((g) => {
+        if (String(g.id) !== String(groupId)) return g;
+        const same = JSON.stringify(g.my_perms || null) === JSON.stringify(myPerms) && g.role === myRole;
+        if (same) return g;
+        changed = true;
+        return { ...g, my_perms: myPerms, role: myRole || g.role };
+      });
+      return changed ? { groups: next } : s;
+    });
+  }, [myPerms, myRole, groupId, currentGroup]);
 
   useEffect(() => { fetchGroup(groupId); }, [groupId]);
   useEffect(() => { setVisibleCount(15); }, [tab]);
@@ -1494,15 +1512,16 @@ function GroupDetail({ groupId, onBack, initialTab = null }) {
               >
                 <EyeOff size={16} /> <span className="group-tab-btn-label">Entfernte</span>
               </button>
-              <button
-                className="group-add-task-btn is-primary"
-                onClick={() => can('create_tasks') ? setShowAddTask(true) : addToast('Einträge erstellen ist für deine Rolle gesperrt')}
-                disabled={!can('create_tasks')}
-                title={can('create_tasks') ? 'Eintrag hinzufügen' : 'Für deine Rolle gesperrt'}
-                style={!can('create_tasks') ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
-              >
-                {can('create_tasks') ? <Plus size={16} /> : <Shield size={14} />} <span>Eintrag<span className="group-tab-btn-label"> hinzufügen</span></span>
-              </button>
+              {/* Nur zeigen, wenn die Rolle Eintraege erstellen darf */}
+              {can('create_tasks') && (
+                <button
+                  className="group-add-task-btn is-primary"
+                  onClick={() => setShowAddTask(true)}
+                  title="Eintrag hinzufügen"
+                >
+                  <Plus size={16} /> <span>Eintrag<span className="group-tab-btn-label"> hinzufügen</span></span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -2660,7 +2679,8 @@ function SubgroupManager({ groupId, members, subgroups, onRefresh }) {
 // ============================================
 const PERMISSION_DEFS = [
   { key: 'create_tasks',      label: 'Tasks erstellen',     short: 'Tasks',     icon: ListTodo },
-  { key: 'edit_own_tasks',    label: 'Eigene Tasks bearbeiten', short: 'Bearb.', icon: Pencil },
+  { key: 'edit_own_tasks',    label: 'Eigene Tasks bearbeiten', short: 'Eigene bearb.', icon: Pencil },
+  { key: 'edit_others_tasks', label: 'Fremde Tasks bearbeiten', short: 'Fremde bearb.', icon: Users },
   { key: 'manage_notes',      label: 'Notizen verwalten',   short: 'Notizen',   icon: FileText },
   { key: 'chat',              label: 'Chat senden',         short: 'Chat',      icon: MessageCircle },
   { key: 'invite',            label: 'Mitglieder einladen', short: 'Einladen',  icon: UserPlus },
@@ -2671,6 +2691,7 @@ const PERMISSION_DEFS = [
 const DEFAULT_PERMISSIONS_FALLBACK = {
   create_tasks: true,
   edit_own_tasks: true,
+  edit_others_tasks: false,
   manage_notes: true,
   chat: true,
   invite: false,
