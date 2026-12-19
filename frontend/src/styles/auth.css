@@ -542,6 +542,27 @@ html[data-theme="dark"] .bq-auth-verify {
   background: #ffffff !important;
 }
 
+/* Code-Kaestchen: theme-dark.css faerbt alle Inputs hell (color: var(--text))
+   — auf den hellen Kaestchen waren die Ziffern dann kaum lesbar. */
+.bq-verify-digit,
+html[data-theme="dark"] .bq-verify-digit {
+  color: #1C1C1E !important;
+  -webkit-text-fill-color: #1C1C1E !important;
+  background: #F9FAFB !important;
+  border-color: #D1D5DB !important;
+  opacity: 1;
+}
+html[data-theme="dark"] .bq-verify-digit:focus,
+.bq-verify-digit:focus {
+  background: #ffffff !important;
+  border-color: #007AFF !important;
+}
+html[data-theme="dark"] .bq-verify-digit.filled,
+.bq-verify-digit.filled {
+  background: #EFF6FF !important;
+  border-color: #007AFF !important;
+}
+
 /* Beim Ziehen/Nachfedern auf dem Handy keinen anderen Hintergrund zeigen:
    html/body bekommen auf Login/Registrierung die Farbe der Seite. */
 html:has(.bq-auth-page),
