@@ -609,7 +609,9 @@ function normalizeTaskRows(rows) {
 
 function buildDashboardCacheKey(userId, completedFilter, limit, horizonDays, completedLookbackDays) {
   const completedScope = completedFilter === null ? 'all' : String(completedFilter);
-  return `dashboard:v4:user:${userId}:${completedScope}:${limit}:h${horizonDays}:c${completedLookbackDays}`;
+  // v5: offene Einträge ohne Zeit-Obergrenze (horizon gilt nur noch für
+  // virtuelle Serien-Termine) -> alte Cache-Einträge nicht mehr ausliefern.
+  return `dashboard:v5:user:${userId}:${completedScope}:${limit}:h${horizonDays}:c${completedLookbackDays}`;
 }
 
 function buildDashboardOrderByClause() {
@@ -2309,8 +2311,8 @@ module.exports = async function handler(req, res) {
                WHERE ($2::boolean IS NULL OR t.completed = $2)
                  AND (
                    t.date IS NULL
-                   OR (COALESCE(t.completed, false) = true AND t.date >= CURRENT_DATE - ($5::int * INTERVAL '1 day'))
-                   OR (COALESCE(t.completed, false) = false AND t.date >= CURRENT_DATE AND t.date <= CURRENT_DATE + ($4::int * INTERVAL '1 day'))
+                   OR (COALESCE(t.completed, false) = true AND t.date >= CURRENT_DATE - ($4::int * INTERVAL '1 day'))
+                   OR (COALESCE(t.completed, false) = false AND COALESCE(t.date_end, t.date) >= CURRENT_DATE)
                  )
                ${dashboardOrderBy}
                LIMIT $3
@@ -2412,7 +2414,7 @@ module.exports = async function handler(req, res) {
                rt.time ASC NULLS LAST,
                rt.sort_order ASC,
                rt.created_at DESC`,
-            [user.id, completedFilter, limit, horizonDays, completedLookbackDays]
+            [user.id, completedFilter, limit, completedLookbackDays]
           );
         } else {
           // Simple lite query without collaboration features, but with group/category joins
@@ -2445,8 +2447,8 @@ module.exports = async function handler(req, res) {
                WHERE ($2::boolean IS NULL OR t.completed = $2)
                  AND (
                    t.date IS NULL
-                   OR (COALESCE(t.completed, false) = true AND t.date >= CURRENT_DATE - ($5::int * INTERVAL '1 day'))
-                   OR (COALESCE(t.completed, false) = false AND t.date >= CURRENT_DATE AND t.date <= CURRENT_DATE + ($4::int * INTERVAL '1 day'))
+                   OR (COALESCE(t.completed, false) = true AND t.date >= CURRENT_DATE - ($4::int * INTERVAL '1 day'))
+                   OR (COALESCE(t.completed, false) = false AND COALESCE(t.date_end, t.date) >= CURRENT_DATE)
                  )
                ${dashboardOrderBy}
                LIMIT $3
@@ -2514,7 +2516,7 @@ module.exports = async function handler(req, res) {
                rt.time ASC NULLS LAST,
                rt.sort_order ASC,
                rt.created_at DESC`,
-            [user.id, completedFilter, limit, horizonDays, completedLookbackDays]
+            [user.id, completedFilter, limit, completedLookbackDays]
           );
         }
 
